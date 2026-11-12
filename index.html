@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>日常の冒険録 - Step 1</title>
+  <!-- 物語の雰囲気を出す明朝体フォントを読み込み -->
+  <link href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;700&display=swap" rel="stylesheet">
+  
+  <style>
+    /* 1. 全体の背景（机の上のような落ち着いた濃い茶色） */
+    body {
+      background-color: #2c241d;
+      color: #3e2f23;
+      font-family: 'Shippori Mincho', serif;
+      display: flex;
+      justify-content: center;
+      padding: 40px 16px;
+      margin: 0;
+    }
+
+    /* 2. 羊皮紙のシート（内側の影で紙の質感と古びたフチを表現） */
+    .parchment {
+      background-color: #f4ecd8;
+      background-image: radial-gradient(circle at center, rgba(255,255,255,0.2) 0%, rgba(180,150,100,0.25) 100%);
+      box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5), inset 0 0 40px rgba(139, 105, 56, 0.35);
+      border-radius: 6px;
+      width: 100%;
+      max-width: 500px;
+      padding: 32px 24px;
+      box-sizing: border-box;
+    }
+
+    h1 {
+      text-align: center;
+      font-size: 1.5rem;
+      border-bottom: 1px solid rgba(62, 47, 35, 0.3);
+      padding-bottom: 12px;
+      margin-top: 0;
+      letter-spacing: 0.1em;
+    }
+
+    /* 3. クエスト入力フォーム */
+    .quest-form {
+      display: flex;
+      flex-direction: column;
+      gap: 12px;
+      margin-bottom: 24px;
+      padding-bottom: 20px;
+      border-bottom: 1px dashed rgba(62, 47, 35, 0.3);
+    }
+
+    input[type="text"] {
+      background: rgba(255, 255, 255, 0.5);
+      border: 1px solid #a89478;
+      border-radius: 4px;
+      padding: 10px 12px;
+      font-family: inherit;
+      font-size: 1rem;
+      color: #3e2f23;
+    }
+
+    input[type="text"]:focus {
+      outline: none;
+      border-color: #2e4a3e;
+    }
+
+    /* 星の選択エリア */
+    .star-selector {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 0.9rem;
+    }
+
+    .stars {
+      display: flex;
+      gap: 4px;
+      cursor: pointer;
+    }
+
+    .star {
+      font-size: 1.4rem;
+      color: #c59b27; /* アンティークゴールド */
+      user-select: none;
+      transition: transform 0.1s;
+    }
+
+    .star:hover {
+      transform: scale(1.15);
+    }
+
+    /* 追加ボタン */
+    button.add-btn {
+      background-color: #2e4a3e; /* 深い森のグリーン */
+      color: #f4ecd8;
+      border: none;
+      border-radius: 4px;
+      padding: 10px;
+      font-family: inherit;
+      font-size: 1rem;
+      cursor: pointer;
+      transition: background-color 0.2s;
+    }
+
+    button.add-btn:hover {
+      background-color: #3d6152;
+    }
+
+    /* 4. クエスト一覧 */
+    .quest-list {
+      list-style: none;
+      padding: 0;
+      margin: 0;
+      display: flex;
+      flex-direction: column;
+      gap: 10px;
+    }
+
+    .quest-item {
+      background: rgba(255, 255, 255, 0.35);
+      border: 1px solid rgba(62, 47, 35, 0.2);
+      border-radius: 4px;
+      padding: 12px 14px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      cursor: pointer;
+      transition: all 0.25s ease;
+    }
+
+    .quest-item:hover {
+      background: rgba(255, 255, 255, 0.6);
+    }
+
+    /* 完了した時の見た目 */
+    .quest-item.completed {
+      opacity: 0.55;
+      text-decoration: line-through;
+      background: rgba(62, 47, 35, 0.08);
+    }
+
+    .quest-stars {
+      color: #c59b27;
+      font-size: 0.95rem;
+      letter-spacing: 2px;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="parchment">
+    <h1>今日の冒険録</h1>
+
+    <!-- クエスト追加エリア -->
+    <div class="quest-form">
+      <input type="text" id="questInput" placeholder="今日やってみる小さなこと...">
+      
+      <div class="star-selector">
+        <span>今の自分にとっての重さ：</span>
+        <div class="stars" id="starContainer">
+          <!-- JavaScriptで星を生成します -->
+        </div>
+      </div>
+
+      <button class="add-btn" id="addBtn">羊皮紙に記す</button>
+    </div>
+
+    <!-- クエストが表示されるリスト -->
+    <ul class="quest-list" id="questList"></ul>
+  </div>
+
+  <script>
+    // --- 状態（State）を管理する変数 ---
+    let selectedStars = 3; // デフォルトは星3つ
+
+    // --- HTMLの要素を取得 ---
+    const starContainer = document.getElementById('starContainer');
+    const questInput = document.getElementById('questInput');
+    const addBtn = document.getElementById('addBtn');
+    const questList = document.getElementById('questList');
+
+    // --- 1. 星の選択UIを描画する関数 ---
+    function renderStars() {
+      starContainer.innerHTML = ''; // 一旦中身を空にする
+      for (let i = 1; i <= 5; i++) {
+        const starSpan = document.createElement('span');
+        starSpan.className = 'star';
+        // 選ばれている数以下なら「★」、それより大きければ「☆」
+        starSpan.textContent = i <= selectedStars ? '★' : '☆';
+        
+        // 星がクリックされた時の処理
+        starSpan.addEventListener('click', () => {
+          selectedStars = i;
+          renderStars(); // 星の見た目を更新
+        });
+
+        starContainer.appendChild(starSpan);
+      }
+    }
+
+    // --- 2. クエストをリストに追加する関数 ---
+    function addQuest() {
+      const text = questInput.value.trim();
+      if (text === '') return; // 空文字なら何もしない
+
+      // 新しいリスト項目（li）を作成
+      const li = document.createElement('li');
+      li.className = 'quest-item';
+
+      // 星の文字を作成（例：★★★☆☆）
+      const starsText = '★'.repeat(selectedStars) + '☆'.repeat(5 - selectedStars);
+
+      // liの中にテキストと星を入れる
+      li.innerHTML = `
+        <span>${text}</span>
+        <span class="quest-stars">${starsText}</span>
+      `;
+
+      // クエストがクリックされたら完了状態（completedクラス）を切り替え
+      li.addEventListener('click', () => {
+        li.classList.toggle('completed');
+      });
+
+      // リストに追加して、入力欄と星をリセット
+      questList.appendChild(li);
+      questInput.value = '';
+      selectedStars = 3; // デフォルトの星3に戻す
+      renderStars();
+    }
+
+    // --- イベントの登録 ---
+    addBtn.addEventListener('click', addQuest);
+
+    // Enterキーでも追加できるようにする
+    questInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') addQuest();
+    });
+
+    // --- 最初の画面表示時に星を描画 ---
+    renderStars();
+  </script>
+
+</body>
+</html>
