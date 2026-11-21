@@ -2,7 +2,7 @@
    冒険日誌 Todooo
    - データは localStorage のみに保存（サーバー不要）
    - 景色・家具はすべて SVG で描画、音は Web Audio API で合成
-   - 神託（週・月のふりかえり）は Gemini API（キー未設定時は内蔵の文面）
+   - 週・月のふりかえりは Gemini API（キー未設定時は内蔵の文面）
    ========================================================= */
 'use strict';
 
@@ -93,8 +93,8 @@ const CATS = [
 const cat = (id) => CATS.find((c) => c.id === id) || CATS[2];
 
 const QTYPES = {
-  daily: { name: 'デイリー', desc: '今日のクエスト' },
-  weekly: { name: 'ウィークリー', desc: '1週間の予定から' },
+  daily: { name: 'デイリー', desc: '今日やること' },
+  weekly: { name: 'ウィークリー', desc: '曜日を指定' },
   urgent: { name: '緊急', desc: '今日中・報酬1.5倍' },
 };
 
@@ -113,23 +113,23 @@ const TITLES = [
 // ホームに置ける家具・飾り（少しずつ華やかに）
 // pos: l=中心の横位置(%) b=下からの位置(%) t=上からの位置(%) w=幅（画面の大きさに比例）
 const DECOR = [
-  { id: 'f_flowers', scene: 'field', name: '野の花', desc: '足もとに小さな花が咲く', price: 30, lv: 1, pos: { l: 22, b: 13, w: 22 } },
-  { id: 'f_sign', scene: 'field', name: '道しるべの看板', desc: '旅の行き先を示す木の看板', price: 60, lv: 1, pos: { l: 83, b: 14, w: 11 } },
-  { id: 'f_tree', scene: 'field', name: '若木', desc: 'まだ細い、これから育つ木', price: 100, lv: 2, pos: { l: 71, b: 29, w: 15 } },
-  { id: 'f_fire', scene: 'field', name: '焚き火', desc: 'ゆらゆら燃える小さな火', price: 150, lv: 3, pos: { l: 33, b: 17, w: 12 } },
-  { id: 'f_tent', scene: 'field', name: '旅のテント', desc: '今夜の寝床', price: 220, lv: 4, pos: { l: 13, b: 25, w: 24 } },
-  { id: 'f_sheep', scene: 'field', name: 'ひつじ', desc: 'のんびり草を食べている', price: 300, lv: 5, pos: { l: 58, b: 35, w: 13 } },
-  { id: 'f_mill', scene: 'field', name: '風車', desc: '遠くの丘でくるくる回る', price: 420, lv: 7, pos: { l: 88, b: 43, w: 11 } },
-  { id: 'f_shrine', scene: 'field', name: '光る祠', desc: '小さな精霊がすむ石の祠', price: 560, lv: 10, pos: { l: 40, b: 41, w: 7 } },
-  { id: 'h_lantern', scene: 'house', name: '吊りランタン', desc: '部屋をあたたかく照らす', price: 30, lv: 1, pos: { l: 40, t: 0, w: 6, z: 95 } },
-  { id: 'h_rug', scene: 'house', name: '毛皮の敷物', desc: 'ふかふかの床', price: 60, lv: 1, pos: { l: 50, b: 7, w: 36, z: 2 } },
-  { id: 'h_desk', scene: 'house', name: '木の机と椅子', desc: '書きものをするための机', price: 100, lv: 2, pos: { l: 13, b: 17, w: 23 } },
-  { id: 'h_plant', scene: 'house', name: '植木鉢', desc: '窓辺で育つ緑', price: 130, lv: 3, pos: { l: 91, b: 24, w: 8 } },
-  { id: 'h_shelf', scene: 'house', name: '本棚', desc: '旅の記録と物語の本', price: 190, lv: 4, pos: { l: 76, b: 35, w: 15 } },
-  { id: 'h_weapon', scene: 'house', name: '剣と盾の壁飾り', desc: '冒険者のしるし', price: 260, lv: 5, pos: { l: 50, b: 56, w: 15 } },
-  { id: 'h_fire', scene: 'house', name: '暖炉', desc: 'ぱちぱち燃える石の暖炉', price: 360, lv: 6, pos: { l: 28, b: 35, w: 20 } },
-  { id: 'h_chest', scene: 'house', name: '宝箱', desc: '集めた宝物をしまう箱', price: 460, lv: 8, pos: { l: 66, b: 14, w: 11 } },
-  { id: 'h_cat', scene: 'house', name: 'ねこ', desc: '気づいたら住みついていた', price: 600, lv: 10, pos: { l: 38, b: 13, w: 8 } },
+  { id: 'f_flowers', scene: 'field', name: '野の花', desc: '足もとに小さな花が咲きます', price: 30, lv: 1, pos: { l: 22, b: 13, w: 22 } },
+  { id: 'f_sign', scene: 'field', name: '道しるべの看板', desc: '行き先を示す木の看板です', price: 60, lv: 1, pos: { l: 83, b: 14, w: 11 } },
+  { id: 'f_tree', scene: 'field', name: '若木', desc: 'これから育っていく若い木です', price: 100, lv: 2, pos: { l: 71, b: 29, w: 15 } },
+  { id: 'f_fire', scene: 'field', name: '焚き火', desc: '小さな火がゆらゆらと燃えます', price: 150, lv: 3, pos: { l: 33, b: 17, w: 12 } },
+  { id: 'f_tent', scene: 'field', name: '旅のテント', desc: '旅の途中で休むためのテントです', price: 220, lv: 4, pos: { l: 13, b: 25, w: 24 } },
+  { id: 'f_sheep', scene: 'field', name: 'ひつじ', desc: 'のんびりと草を食べています', price: 300, lv: 5, pos: { l: 58, b: 35, w: 13 } },
+  { id: 'f_mill', scene: 'field', name: '風車', desc: '遠くの丘で羽根が回ります', price: 420, lv: 7, pos: { l: 88, b: 43, w: 11 } },
+  { id: 'f_shrine', scene: 'field', name: '光る祠', desc: 'やわらかく光る石の祠です', price: 560, lv: 10, pos: { l: 40, b: 41, w: 7 } },
+  { id: 'h_lantern', scene: 'house', name: '吊りランタン', desc: '部屋をあたたかく照らします', price: 30, lv: 1, pos: { l: 40, t: 0, w: 6, z: 95 } },
+  { id: 'h_rug', scene: 'house', name: '毛皮の敷物', desc: '床に敷くやわらかな毛皮です', price: 60, lv: 1, pos: { l: 50, b: 7, w: 36, z: 2 } },
+  { id: 'h_desk', scene: 'house', name: '木の机と椅子', desc: '書きものができる机と椅子です', price: 100, lv: 2, pos: { l: 13, b: 17, w: 23 } },
+  { id: 'h_plant', scene: 'house', name: '植木鉢', desc: '部屋に緑を添えます', price: 130, lv: 3, pos: { l: 91, b: 24, w: 8 } },
+  { id: 'h_shelf', scene: 'house', name: '本棚', desc: '本を並べられる棚です', price: 190, lv: 4, pos: { l: 76, b: 35, w: 15 } },
+  { id: 'h_weapon', scene: 'house', name: '剣と盾の壁飾り', desc: '壁に飾る剣と盾です', price: 260, lv: 5, pos: { l: 50, b: 56, w: 15 } },
+  { id: 'h_fire', scene: 'house', name: '暖炉', desc: '石造りの暖炉です', price: 360, lv: 6, pos: { l: 28, b: 35, w: 20 } },
+  { id: 'h_chest', scene: 'house', name: '宝箱', desc: '宝物をしまっておく箱です', price: 460, lv: 8, pos: { l: 66, b: 14, w: 11 } },
+  { id: 'h_cat', scene: 'house', name: 'ねこ', desc: '部屋でくつろぐねこです', price: 600, lv: 10, pos: { l: 38, b: 13, w: 8 } },
 ];
 
 const SOUNDS = [
@@ -145,8 +145,8 @@ const CATALOG = [...SOUNDS, ...DECOR];
 const item = (id) => CATALOG.find((c) => c.id === id);
 
 const TREASURES = {
-  環境音のかけら: { icon: 'gem', desc: 'ショップで音と交換できる' },
-  金のどんぐり: { icon: 'acorn', desc: '拾ったときに +20 コイン' },
+  環境音のかけら: { icon: 'gem', desc: 'ショップで音と交換できます' },
+  金のどんぐり: { icon: 'acorn', desc: '手に入れると 20 コインもらえます' },
 };
 
 /* ---------------------------------------------------------
@@ -254,13 +254,13 @@ function gain(exp, coins) {
       m.classList.add('pop');
       setTimeout(() => m.classList.remove('pop'), 900);
       showModal(`
-        <div class="modal-head big">LEVEL UP!</div>
+        <div class="modal-head big">レベルアップ</div>
         <div class="modal-icon">${ICON.up}</div>
         <h2>Lv.${before} → Lv.${after}</h2>
         <div class="reward-list">
           ${newTitles.map((t) => `<div class="reward-line"><span>新しい称号</span><b>${esc(t)}</b></div>`).join('')}
-          ${unlocked.length ? `<div class="reward-line"><span>ショップに入荷</span><b>${unlocked.map(esc).join('・')}</b></div>` : ''}
-          ${state.chapterPending ? '<div class="reward-line"><span>月の神託</span><b>今月分が開けられます</b></div>' : ''}
+          ${unlocked.length ? `<div class="reward-line"><span>ショップに追加</span><b>${unlocked.map(esc).join('・')}</b></div>` : ''}
+          ${state.chapterPending ? '<div class="reward-line"><span>月のふりかえり</span><b>今月分を見られます</b></div>' : ''}
         </div>
       `);
     }, 900);
@@ -306,7 +306,7 @@ function addQuest(data) {
   state.quests.push(q);
   save();
   Sound.sfx('write');
-  toast(`「${q.title}」を巻物に書きました`);
+  toast(`「${q.title}」を追加しました`);
 }
 
 function completeQuest(id, el) {
@@ -364,11 +364,11 @@ function celebrate(el, r) {
     renderSheet();
     renderScroll();
   }, 700);
-  toast(`${r.rest ? '休息クエスト' : r.urgent ? '緊急クエスト' : 'クエスト'}クリア！　<b>EXP+${r.exp}</b>${r.boosted ? '（×2）' : ''}　<b>コイン+${r.coins}</b>`, true);
+  toast(`完了しました　<b>EXP +${r.exp}</b>${r.boosted ? '（2倍）' : ''}・<b>コイン +${r.coins}</b>`, true);
   if (r.drop) {
     const t = TREASURES[r.drop];
     setTimeout(() => {
-      showModal(`<div class="modal-head">レアアイテム獲得！</div><div class="modal-icon">${ICON[t.icon]}</div><h2>${esc(r.drop)}</h2><p>${esc(t.desc)}</p>`);
+      showModal(`<div class="modal-head">アイテムを入手しました</div><div class="modal-icon">${ICON[t.icon]}</div><h2>${esc(r.drop)}</h2><p>${esc(t.desc)}</p>`);
     }, 1100);
   }
 }
@@ -388,21 +388,21 @@ function dailyBonus() {
   const cleared = purgeExpired();
   state.lastOpen = t;
   if (!state.firstOpen) state.firstOpen = t;
-  const lines = [`<div class="reward-line"><span>ログインボーナス</span><b>EXP+10 / コイン+10</b></div>`];
+  const lines = [`<div class="reward-line"><span>ログインボーナス</span><b>EXP +10・コイン +10</b></div>`];
   let exp = 10;
   if (rested) {
     exp += rested * 10;
     state.tailwind = Math.min(3, state.tailwind + 1);
-    lines.push(`<div class="reward-line"><span>おかえりボーナス（${rested}日分）</span><b>EXP+${rested * 10}</b></div>`);
-    lines.push(`<div class="reward-line"><span>休息バフ</span><b>次のクエスト EXP×2</b></div>`);
+    lines.push(`<div class="reward-line"><span>おかえりボーナス（${rested}日分）</span><b>EXP +${rested * 10}</b></div>`);
+    lines.push(`<div class="reward-line"><span>休息ボーナス</span><b>次のクエストの EXP が2倍</b></div>`);
   }
   gain(exp, 10);
   save();
   let npc;
-  if (firstEver) npc = 'よく来たな、旅人よ。足もとの巻物を開いてみるといい。';
-  else if (rested) npc = pick(['おかえり。休んでいた分もちゃんと経験値になっているぞ。', 'よく戻ったな。休むのも冒険のうちだ。']);
-  else npc = pick(['今日もよく来たな。', '新しい一日だ。気楽にいこう。', 'さて、今日はどうする？休むのもありだぞ。']);
-  if (cleared && !firstEver) npc += '　昨日の巻物は片づけて、新しい巻物を置いておいたぞ。';
+  if (firstEver) npc = 'ようこそ。ホームの巻物をタップすると、クエストを追加できます。';
+  else if (rested) npc = 'おかえりなさい。休んでいた日の分も EXP として受け取れます。';
+  else npc = pick(['今日もようこそ。', '新しい一日が始まりました。', '休むことも大切なクエストです。']);
+  if (cleared && !firstEver) npc += '昨日のクエストは片づけました。';
   showModal(`
     <div class="modal-head">${rested ? 'おかえりボーナス' : 'ログインボーナス'}</div>
     <div class="modal-icon">${ICON.sun}</div>
@@ -483,7 +483,7 @@ function nextModal() {
 }
 function confirmModal(title, body, okLabel, onOk) {
   showModal(`<div class="modal-head">${title}</div><p>${body}</p>`, {
-    buttons: [{ label: 'やめる' }, { label: okLabel, cls: 'red', onClick: onOk }],
+    buttons: [{ label: 'キャンセル' }, { label: okLabel, cls: 'red', onClick: onOk }],
   });
 }
 
@@ -491,24 +491,24 @@ function confirmModal(title, body, okLabel, onOk) {
    遊び方
    --------------------------------------------------------- */
 const TUTORIAL = [
-  ['scroll', 'クエストの巻物', '足もとに落ちている<b>巻物</b>をタップすると開きます。<br>やることを書いて、終わったら「クリア」。<br><b>EXP</b> と <b>コイン</b> がもらえます。'],
-  ['calendar', 'デイリー・ウィークリー・緊急', '<b>デイリー</b>：今日やること<br><b>ウィークリー</b>：1週間の予定に曜日ごとに置く<br><b>緊急</b>：今日中にやりたいこと（報酬1.5倍）<br>日付が変わると、その日のクエストは片づきます。'],
-  ['rest', '休むのもクエスト', '「休息クエスト」は押すだけでクリア。<br>休んだあとは<b>次のクエストのEXPが2倍</b>。<br>忘れたくないことは「<b>覚え書き</b>」に残せます（消えません）。'],
-  ['study', '冒険日誌', 'クリアしたクエストの<b>系統</b>（学び・絆・鍛錬など）で、<br>カレンダーに「<b>学びの日</b>」「<b>絆の日</b>」と記録されます。'],
-  ['house', '少しずつ、にぎやかに', 'コインで<b>家具や飾り</b>を買うと、草原や家に置かれます。<br>最初は何もない場所が、少しずつ自分の場所に。<br>右上の🔊で音のON/OFF、「？」でこの説明を見返せます。'],
+  ['scroll', 'クエストを追加する', 'ホームの<b>巻物</b>をタップすると、クエストの一覧が開きます。<br>やることを追加して、終わったら「完了」をタップします。<br>完了すると <b>EXP</b> と <b>コイン</b> がもらえます。'],
+  ['calendar', '3種類のクエスト', '<b>デイリー</b>：今日やること<br><b>ウィークリー</b>：1週間の中で曜日を決めて追加<br><b>緊急</b>：今日中にやりたいこと（報酬1.5倍）<br>日付が変わると、その日のクエストは自動で片づきます。'],
+  ['rest', '休むこともクエストです', '「休息」をタップするだけで完了になります。<br>休んだあとは、<b>次のクエストの EXP が2倍</b>になります。<br>忘れたくないことは「<b>覚え書き</b>」に残せます（自動で消えません）。'],
+  ['study', '冒険日誌', '完了したクエストの<b>系統</b>（学び・絆・鍛錬など）から、<br>カレンダーに「<b>学びの日</b>」「<b>絆の日</b>」のように記録されます。'],
+  ['house', '少しずつ部屋を飾る', 'コインで<b>家具や飾り</b>を購入すると、草原や家に置かれます。<br>右上の🔊で音の設定、「？」でこの説明をいつでも確認できます。'],
 ];
 function showTutorial() {
   TUTORIAL.forEach(([icon, title, body], i) => {
     const last = i === TUTORIAL.length - 1;
     showModal(
-      `<div class="modal-head">遊び方 ${i + 1}/${TUTORIAL.length}</div>
+      `<div class="modal-head">使い方 ${i + 1}/${TUTORIAL.length}</div>
        <div class="modal-icon">${ICON[icon]}</div>
        <h2>${title}</h2><p>${body}</p>
        <div class="steps">${TUTORIAL.map((_, j) => `<i class="${j === i ? 'on' : ''}"></i>`).join('')}</div>`,
       {
         buttons: [
           {
-            label: last ? '冒険をはじめる' : 'つぎへ',
+            label: last ? 'はじめる' : '次へ',
             cls: last ? 'green' : '',
             onClick() {
               if (last) {
@@ -829,7 +829,7 @@ const Sound = (() => {
       media = { el, src };
     } catch (e) {
       console.warn(e);
-      toast('音源を開けなかった。もう一度読み込んでみてね。');
+      toast('音楽ファイルを開けませんでした。もう一度追加してください。');
     }
   }
   function stopLocal() {
@@ -1730,11 +1730,11 @@ function questCard(q) {
     <div class="qicon" style="color:${c.color}">${ICON[c.id]}</div>
     <div class="qbody">
       <div class="qtitle">${esc(q.title)}</div>
-      <div class="qsub"><span class="stars">${'★'.repeat(q.stars)}</span>${tags.map((t) => `<span>${t}</span>`).join('')}<span class="reward">EXP+${exp} コイン+${coins}</span></div>
+      <div class="qsub"><span class="stars">${'★'.repeat(q.stars)}</span>${tags.map((t) => `<span>${t}</span>`).join('')}<span class="reward">EXP +${exp}・コイン +${coins}</span></div>
     </div>
     <div class="qside">
-      ${done ? '<span class="owned">CLEAR</span>' : `<button class="btn-game${q.type === 'urgent' ? ' red' : ''}" data-done="${q.id}">クリア</button>`}
-      ${done && !q.repeat ? '' : `<button class="qdel" data-del="${q.id}">${q.repeat ? '毎日をやめる' : '消す'}</button>`}
+      ${done ? '<span class="owned">完了済み</span>' : `<button class="btn-game${q.type === 'urgent' ? ' red' : ''}" data-done="${q.id}">完了</button>`}
+      ${done && !q.repeat ? '' : `<button class="qdel" data-del="${q.id}">${q.repeat ? '繰り返しを停止' : '削除'}</button>`}
     </div>
   </li>`;
 }
@@ -1743,8 +1743,8 @@ function restCard() {
   return `<li class="qcard is-rest${done ? ' is-done' : ''}">
     <div class="qicon" style="color:#bfe6e0">${ICON.rest}</div>
     <div class="qbody"><div class="qtitle">今日はゆっくり休む</div>
-      <div class="qsub"><span>押すだけでクリア。休むのも立派な冒険。</span><span class="reward">EXP+10 コイン+5 休息バフ</span></div></div>
-    <div class="qside">${done ? '<span class="owned">CLEAR</span>' : '<button class="btn-game green" data-rest>休む</button>'}</div>
+      <div class="qsub"><span>タップで完了。休むことも大切です。</span><span class="reward">EXP +10・コイン +5・次の EXP 2倍</span></div></div>
+    <div class="qside">${done ? '<span class="owned">完了済み</span>' : '<button class="btn-game green" data-rest>休む</button>'}</div>
   </li>`;
 }
 const sortQ = (list) => [...list].sort((a, b) => isDoneToday(a) - isDoneToday(b) || b.stars - a.stars);
@@ -1767,14 +1767,14 @@ function sheetToday() {
   const sec = (title, color, sub, list, empty) =>
     `<div class="qsection"><h3 class="qsection-head"><i class="dot" style="background:${color}"></i>${title}<small>${sub}</small></h3>
       ${list.length ? `<ul class="qlist">${list.map(questCard).join('')}</ul>` : `<p class="qempty">${empty}</p>`}</div>`;
-  const buff = state.tailwind > 0 ? `<div class="buff">休息バフ発動中：次のクエスト <b>EXP×2</b>（残り${state.tailwind}回）</div>` : '';
+  const buff = state.tailwind > 0 ? `<div class="buff">休息ボーナス：次のクエストの EXP が <b>2倍</b>（あと${state.tailwind}回）</div>` : '';
   return `${buff}
     ${urgent.length ? sec('緊急クエスト', '#a8432f', '今日中・報酬1.5倍', urgent, '') : ''}
-    ${sec('デイリークエスト', '#c39a32', '今日やること', daily, qs.length ? 'なし' : 'まだ何も書かれていません。下の「＋ クエストを書く」からどうぞ。')}
+    ${sec('デイリークエスト', '#c39a32', '今日やること', daily, qs.length ? 'ありません' : 'クエストはまだありません。「＋ クエストを追加」から追加できます。')}
     ${weekly.length ? sec('ウィークリークエスト', '#5b84c4', '今日の予定・今週中', weekly, '') : ''}
-    <div class="qsection"><h3 class="qsection-head"><i class="dot" style="background:#4a9a94"></i>休息クエスト<small>いつでもOK</small></h3><ul class="qlist">${restCard()}</ul></div>
-    <button class="add-quest" data-add="daily"><span>＋</span>クエストを書く</button>
-    <p class="sheet-note">日付が変わると、今日のクエストは片づきます（「毎日」にしたデイリーは明日また出ます）。<br>忘れたくないことは「覚え書き」へ。</p>`;
+    <div class="qsection"><h3 class="qsection-head"><i class="dot" style="background:#4a9a94"></i>休息<small>いつでも</small></h3><ul class="qlist">${restCard()}</ul></div>
+    <button class="add-quest" data-add="daily"><span>＋</span>クエストを追加</button>
+    <p class="sheet-note">日付が変わると、今日のクエストは自動で片づきます（繰り返し設定のデイリーは翌日も表示されます）。<br>残しておきたいことは「覚え書き」に追加してください。</p>`;
 }
 
 function sheetWeek() {
@@ -1792,22 +1792,22 @@ function sheetWeek() {
     const list = weekly.filter((q) => q.date === d);
     cells += `<div class="wday${d === t ? ' is-today' : ''}${past ? ' is-past' : ''}">
       <div class="wday-head"><b style="${i === 0 ? 'color:#b8452f' : i === 6 ? 'color:#3f6aa8' : ''}">${WEEKDAYS[i]}</b><small>${parseDay(d).getMonth() + 1}/${parseDay(d).getDate()}</small>${d === t ? '<span class="today-tag">今日</span>' : ''}</div>
-      <div class="wday-body">${list.map((q) => wq(q, d)).join('')}${past ? (list.length ? '' : '<small class="fine">おつかれさま</small>') : `<button class="wadd" data-wadd="${d}">＋ 追加</button>`}</div>
+      <div class="wday-body">${list.map((q) => wq(q, d)).join('')}${past ? (list.length ? '' : '<small class="fine">なし</small>') : `<button class="wadd" data-wadd="${d}">＋ 追加</button>`}</div>
     </div>`;
   }
   const any = weekly.filter((q) => q.anyWeek === sun);
-  cells += `<div class="wday anytime"><div class="wday-head"><b>今週中ならいつでも</b><small>この週のあいだ「今日」のページに出ます</small></div>
+  cells += `<div class="wday anytime"><div class="wday-head"><b>今週中</b><small>この週のあいだ「今日」に表示されます</small></div>
     <div class="wday-body">${any.map((q) => wq(q, null)).join('')}<button class="wadd" data-wany="${sun}">＋ 追加</button></div></div>`;
   return `<div class="week-nav"><button class="${weekOffset === 0 ? 'is-on' : ''}" data-woff="0">今週</button><span>${fmtDay(sun)} 〜 ${fmtDay(addDays(sun, 6))}</span><button class="${weekOffset === 1 ? 'is-on' : ''}" data-woff="1">来週</button></div>
     <div class="week-grid">${cells}</div>
-    <p class="sheet-note">ここに置いたクエストは、その日になると「今日」のページに出てきます。過ぎた日のクエストは自然に片づきます。</p>`;
+    <p class="sheet-note">追加したクエストは、その日になると「今日」に表示されます。過ぎた日のクエストは自動で片づきます。</p>`;
 }
 
 function sheetMemo() {
   const memos = [...state.memos].reverse();
-  return `<p class="sheet-note" style="margin:0 0 10px">忘れたくないことを書いておく場所。<b>期限もノルマもなく、日付が変わっても消えません。</b></p>
-    <form class="memo-form" id="memoForm"><input type="text" id="memoInput" maxlength="80" placeholder="例：〇〇さんの誕生日は3月" autocomplete="off"><button class="btn-game" type="submit">書く</button></form>
-    ${memos.length ? `<div class="memo-list">${memos.map((m) => `<div class="memo"><span class="memo-text">${esc(m.text)}</span><span class="memo-actions"><button data-memoq="${m.id}">今日のクエストにする</button><button data-memodel="${m.id}">消す</button></span></div>`).join('')}</div>` : '<p class="qempty" style="text-align:center">まだ覚え書きはありません。</p>'}`;
+  return `<p class="sheet-note" style="margin:0 0 10px">忘れたくないことを残しておけます。<b>期限はなく、日付が変わっても消えません。</b></p>
+    <form class="memo-form" id="memoForm"><input type="text" id="memoInput" maxlength="80" placeholder="例：〇〇さんの誕生日は3月" autocomplete="off"><button class="btn-game" type="submit">追加</button></form>
+    ${memos.length ? `<div class="memo-list">${memos.map((m) => `<div class="memo"><span class="memo-text">${esc(m.text)}</span><span class="memo-actions"><button data-memoq="${m.id}">クエストにする</button><button data-memodel="${m.id}">削除</button></span></div>`).join('')}</div>` : '<p class="qempty" style="text-align:center">まだ覚え書きはありません。</p>'}`;
 }
 
 /* --- クエストを書く --- */
@@ -1825,7 +1825,7 @@ function openAddQuest(preset = {}) {
   if (f.type === 'weekly' && !f.date && !f.anyWeek) f.date = today() >= sun ? today() : sun;
   const t = today();
   showModal(
-    `<div class="modal-head">クエストを書く</div>
+    `<div class="modal-head">クエストを追加</div>
      <div class="form">
        <label>クエスト名<input type="text" id="qName" maxlength="40" value="${esc(f.title)}" placeholder="例：レポートを1ページ書く" autocomplete="off"></label>
        <div class="field">種類
@@ -1834,13 +1834,13 @@ function openAddQuest(preset = {}) {
          </div>
        </div>
        <div id="typeExtra"></div>
-       <div class="field">系統（カレンダーに「〇〇の日」と残ります）
+       <div class="field">系統（冒険日誌のカレンダーに反映されます）
          <div class="pick-row cats" id="pCat">
            ${CATS.map((c) => `<button type="button" class="pick" data-v="${c.id}" style="--c:${c.color}"><span style="color:${c.color}">${ICON[c.id]}</span>${c.name}</button>`).join('')}
          </div>
          <span class="hint" id="catDesc"></span>
        </div>
-       <div class="field">難しさ（自分の感覚でOK）
+       <div class="field">難しさ
          <div class="star-picker" id="pStars">${Array.from({ length: 8 }, (_, i) => `<button type="button" data-v="${i + 1}" aria-label="★${i + 1}">★</button>`).join('')}<span class="star-label" id="starLabel"></span></div>
        </div>
      </div>`,
@@ -1849,14 +1849,14 @@ function openAddQuest(preset = {}) {
       buttons: [
         { label: 'キャンセル' },
         {
-          label: '巻物に書く',
+          label: '追加',
           cls: 'green',
           onClick(root) {
             const name = $('#qName', root);
             f.title = name.value.trim();
             if (!f.title) {
               name.focus();
-              name.placeholder = 'クエスト名を入れてください';
+              name.placeholder = 'クエスト名を入力してください';
               return false;
             }
             if (f.type === 'weekly' && !f.date && !f.anyWeek) {
@@ -1886,19 +1886,19 @@ function openAddQuest(preset = {}) {
           $('#catDesc', root).textContent = `${cat(f.cat).name}：${cat(f.cat).desc}`;
           $$('#pStars button', root).forEach((b) => b.classList.toggle('on', +b.dataset.v <= f.stars));
           const r = rewardFor({ stars: f.stars, type: f.type }, false);
-          $('#starLabel', root).innerHTML = `★${f.stars}　<b>EXP+${r.exp}</b> / コイン+${r.coins}`;
+          $('#starLabel', root).innerHTML = `★${f.stars}　<b>EXP +${r.exp}</b>・コイン +${r.coins}`;
           const extra = $('#typeExtra', root);
           if (f.type === 'daily') {
-            extra.innerHTML = `<label class="check"><input type="checkbox" id="qRepeat" ${f.repeat ? 'checked' : ''}> 毎日くりかえす（習慣にしたいこと）</label>`;
+            extra.innerHTML = `<label class="check"><input type="checkbox" id="qRepeat" ${f.repeat ? 'checked' : ''}> 毎日繰り返す</label>`;
           } else if (f.type === 'weekly') {
-            extra.innerHTML = `<div class="field">いつやる？（${fmtDay(sun)}〜の週）
+            extra.innerHTML = `<div class="field">曜日（${fmtDay(sun)}からの週）
               <div class="pick-row days" id="pDay">${Array.from({ length: 7 }, (_, i) => {
                 const d = addDays(sun, i);
                 return `<button type="button" class="pick" data-v="${d}" ${d < t ? 'disabled' : ''}>${WEEKDAYS[i]}<small>${parseDay(d).getDate()}日</small></button>`;
               }).join('')}<button type="button" class="pick" data-v="any">今週中<small>いつでも</small></button></div></div>`;
             $$('#pDay .pick', root).forEach((b) => b.classList.toggle('is-on', b.dataset.v === 'any' ? !!f.anyWeek : b.dataset.v === f.date));
           } else {
-            extra.innerHTML = '<p class="hint" style="margin:0">今日中にやりたい大事なこと。巻物のいちばん上に出て、報酬が1.5倍になります。</p>';
+            extra.innerHTML = '<p class="hint" style="margin:0">今日中にやりたいことです。一覧のいちばん上に表示され、報酬が1.5倍になります。</p>';
           }
         };
         root.addEventListener('click', (e) => {
@@ -2002,12 +2002,12 @@ function renderJournal() {
   const t = today();
   $('#monthLabel').innerHTML = `<small>${y}年</small>${m}月`;
   const monthDays = Object.keys(byDay).filter((d) => d.startsWith(calMonth)).length;
-  $('#bookSub').textContent = monthDays ? `この月に冒険した日：${monthDays}日` : 'クエストをクリアすると、その日が「〇〇の日」として残ります';
+  $('#bookSub').textContent = monthDays ? `記録のある日：${monthDays}日` : 'クエストを完了すると、その日の記録が表示されます';
   const firstMonth = state.firstOpen ? monthKey(state.firstOpen) : monthKey();
   $('#prevMonth').disabled = calMonth <= firstMonth;
   $('#nextMonth').disabled = calMonth >= monthKey();
 
-  let html = `<div class="cal-row cal-head">${WEEKDAYS.map((w) => `<span>${w}</span>`).join('')}<span class="wk-label">週の<br>神託</span></div>`;
+  let html = `<div class="cal-row cal-head">${WEEKDAYS.map((w) => `<span>${w}</span>`).join('')}<span class="wk-label">週の<br>まとめ</span></div>`;
   let cur = dayKey(new Date(y, m - 1, 1 - first.getDay()));
   while (cur <= last) {
     const sun = cur;
@@ -2028,7 +2028,7 @@ function renderJournal() {
       cur = addDays(cur, 1);
     }
     const st = weekOracleState(sun);
-    row += `<div class="week-oracle">${st === 'none' ? '' : `<button class="seal-btn is-${st}" data-week="${sun}" aria-label="週の神託">${sealIcon(st)}</button>`}</div>`;
+    row += `<div class="week-oracle">${st === 'none' ? '' : `<button class="seal-btn is-${st}" data-week="${sun}" aria-label="週のふりかえり">${sealIcon(st)}</button>`}</div>`;
     html += `<div class="cal-row">${row}</div>`;
   }
   $('#calendar').innerHTML = html;
@@ -2038,7 +2038,7 @@ function renderJournal() {
   $('#monthOracle').innerHTML =
     mst === 'none'
       ? ''
-      : `<span><b>月の神託</b>　${mst === 'locked' ? '月末に届きます' : mst === 'ready' ? '届いています！' : '受け取り済み'}</span><button class="seal-btn is-${mst}" data-month="${calMonth}" aria-label="月の神託">${sealIcon(mst)}</button>`;
+      : `<span><b>月のふりかえり</b>　${mst === 'locked' ? '月末に届きます' : mst === 'ready' ? '届いています' : '確認済み'}</span><button class="seal-btn is-${mst}" data-month="${calMonth}" aria-label="月のふりかえり">${sealIcon(mst)}</button>`;
 
   renderDayDetail(byDay);
   renderMonthStats(byDay);
@@ -2058,9 +2058,9 @@ function renderDayDetail(byDay) {
         return `<div class="detail-item"><span><span style="color:${c.color};width:18px;display:inline-flex">${ICON[c.id]}</span>${esc(e.t)}</span><span>★${e.stars}　EXP+${e.exp}</span></div>`;
       })
       .join('');
-  } else if (selectedDay < t && state.firstOpen && selectedDay >= state.firstOpen) body = '<p class="note">記録なし。おやすみの日です。</p>';
-  else if (selectedDay < t) body = '<p class="note">冒険を始める前の日です。</p>';
-  else if (selectedDay === t) body = '<p class="note">今日の記録はまだありません。クエストをクリアすると、ここに残ります。</p>';
+  } else if (selectedDay < t && state.firstOpen && selectedDay >= state.firstOpen) body = '<p class="note">記録はありません。</p>';
+  else if (selectedDay < t) body = '<p class="note">利用を始める前の日です。</p>';
+  else if (selectedDay === t) body = '<p class="note">今日の記録はまだありません。クエストを完了すると、ここに表示されます。</p>';
   else body = '<p class="note">まだ先の日です。</p>';
   $('#dayDetail').innerHTML = `<h3>${fmtDay(selectedDay)} の記録</h3>${body}`;
 }
@@ -2074,27 +2074,27 @@ function renderMonthStats(byDay) {
   const rows = CATS.filter((c) => count[c.id])
     .map((c) => `<div class="stat-row"><span style="color:${c.color}">${ICON[c.id]}</span><span>${c.name}</span><span class="stat-bar"><span style="width:${(count[c.id] / max) * 100}%;background:${c.color}"></span></span><small>${count[c.id]}回</small></div>`)
     .join('');
-  $('#monthStats').innerHTML = `<h3>この月の冒険</h3>${rows || '<p class="note">まだ記録はありません。</p>'}`;
+  $('#monthStats').innerHTML = `<h3>この月の記録</h3>${rows || '<p class="note">まだ記録はありません。</p>'}`;
 }
 
 function renderLegend() {
-  $('#legendBox').innerHTML = `<h3>系統の見かた</h3>
+  $('#legendBox').innerHTML = `<h3>系統について</h3>
     <div class="legend">${CATS.map((c) => `<div class="legend-item"><span style="color:${c.color}">${ICON[c.id]}</span><span>${c.name}の日<small>${c.desc}</small></span></div>`).join('')}</div>
-    <p class="fine" style="margin-top:10px">その日にクリアしたクエストの系統（★の多さ）で決まります。2つが同じくらいなら「学びと絆の日」のようになります。金の点はクリアした数です。</p>`;
+    <p class="fine" style="margin-top:10px">完了したクエストの系統と★の数から、その日の系統が決まります。2つが同程度の場合は「学びと絆の日」のように表示されます。金色の点は完了した数です。</p>`;
 }
 
 /* =========================================================
-   神託（週・月のふりかえり）
+   週・月のふりかえり
    ========================================================= */
-const ORACLE_SYSTEM = `あなたはファンタジーRPG「冒険日誌」に登場する森の神様です。プレイヤー（旅人）の記録を見て、短い手紙を書きます。
+const ORACLE_SYSTEM = `あなたは自己管理アプリ「冒険日誌」で、ユーザーの1週間（または1か月）のふりかえりを書きます。
 ルール：
-- RPGのNPCのような、短くわかりやすい話し言葉で書く（「〜だな」「〜だぞ」「よくやった」など）。
-- 詩的な比喩、大げさな表現、長い前置きは使わない。
-- 達成の数で評価しない。少ない週や休息が多い週は「よく休んだな。休むのも立派な冒険だ」と労う。
-- クエスト名を具体的に挙げて褒める。小さなことでも「よくやった」と言う。
-- どんな系統（学び・務め・暮らし・絆・鍛錬・創作・休息）が多かったかに触れる。
-- アドバイス、改善案、「もっと」「次は頑張ろう」は書かない。
-- マークダウン記号は使わない。最後に「― 森の神様」と署名する。`;
+- 丁寧で落ち着いた「です・ます」調で、短くわかりやすく書く。
+- 比喩や大げさな表現、長い前置きは使わない。
+- 完了した数で評価しない。記録が少ない期間や休息が多い期間は「しっかり休めたこと」を肯定する。
+- クエスト名を具体的に挙げて、取り組んだことを認める。
+- どの系統（学び・務め・暮らし・絆・鍛錬・創作・休息）が多かったかに触れる。
+- 助言、改善案、「もっと」「次は頑張りましょう」などの表現は使わない。
+- マークダウン記号や署名は使わない。`;
 
 const entriesBetween = (from, to) => state.log.filter((e) => e.d >= from && e.d <= to);
 function summarize(entries) {
@@ -2138,17 +2138,16 @@ async function callGemini(prompt) {
 function localWeekLetter(entries) {
   const name = state.settings.name || '旅人';
   const s = summarize(entries);
-  const lines = [`${name}よ、今週もよく来たな。`];
-  if (!entries.length) lines.push('今週は静かな週だったな。休めたなら、それで十分だ。');
+  const lines = [`${name}さん、今週もおつかれさまでした。`];
+  if (!entries.length) lines.push('今週は記録がありませんでした。ゆっくり休めたなら、それで十分です。');
   else {
-    if (s.top && s.top.id !== 'rest') lines.push(`今週は「${s.top.name}」のクエストが多かったな。`);
-    if (s.rest && s.rest >= s.quests.length) lines.push('よく休んだな。休むのも立派な冒険だ。');
-    else if (s.rest) lines.push(`休息も${s.rest}回とれているな。いい調子だ。`);
-    if (s.names.length) lines.push(`${s.names.slice(0, 3).map((n) => `「${n}」`).join('、')}、ちゃんと見ていたぞ。よくやった。`);
-    if (s.big.length) lines.push(`特に「${s.big[0]}」は大仕事だったな。見事だ。`);
+    if (s.top && s.top.id !== 'rest') lines.push(`今週は「${s.top.name}」のクエストが多い1週間でした。`);
+    if (s.rest && s.rest >= s.quests.length) lines.push('しっかり休めた1週間でした。休むことも大切なクエストです。');
+    else if (s.rest) lines.push(`休息も${s.rest}回とれています。`);
+    if (s.names.length) lines.push(`${s.names.slice(0, 3).map((n) => `「${n}」`).join('、')}を完了しました。よく取り組みましたね。`);
+    if (s.big.length) lines.push(`特に「${s.big[0]}」は大きな仕事でした。`);
   }
-  lines.push(pick(['また来週も待っているぞ。', '気が向いたら、また顔を見せてくれ。']));
-  lines.push('― 森の神様');
+  lines.push(pick(['来週も、自分のペースで進めていきましょう。', 'また気が向いたときに開いてください。']));
   return lines.join('\n');
 }
 function localMonthLetter(entries) {
@@ -2156,13 +2155,12 @@ function localMonthLetter(entries) {
   const s = summarize(entries);
   const { lv } = levelInfo();
   const lines = [];
-  if (!entries.length) lines.push(`${name}よ、今月は静かに力をためる月だったようだな。`);
-  else if (s.top) lines.push(`${name}よ、今月は「${s.top.name}」の月だったようだな。`);
+  if (!entries.length) lines.push(`${name}さん、今月は記録がありませんでした。休む時間も大切です。`);
+  else if (s.top) lines.push(`${name}さん、今月は「${s.top.name}」が中心の1か月でした。`);
   const fav = mostCommon(s.quests.map((e) => e.t));
-  if (fav) lines.push(`「${fav[0]}」を${fav[1]}回もやっているな。大事にしている習慣なのだろう。いいことだ。`);
-  if (s.rest) lines.push(`休息も${s.rest}回。自分を休ませられるのは、強い旅人の証だ。`);
-  lines.push(`今のおまえはLv.${lv}「${titleFor(lv)}」。この記録は消えない。`);
-  lines.push('― 森の神様');
+  if (fav) lines.push(`「${fav[0]}」を${fav[1]}回完了しています。大切にしている習慣なのかもしれません。`);
+  if (s.rest) lines.push(`休息も${s.rest}回とれています。`);
+  lines.push(`現在はレベル${lv}、称号は「${titleFor(lv)}」です。これまでの記録はずっと残ります。`);
   return lines.join('\n');
 }
 
@@ -2172,13 +2170,13 @@ async function makeLetter(kind, from, to) {
   if (state.settings.geminiKey) {
     const prompt =
       kind === 'week'
-        ? `旅人の名前：${name}\n期間：${fmtDay(from)}〜${fmtDay(to)}\n記録：\n${entriesAsText(entries)}\n\nこの一週間について、神様からの手紙を150〜250字で書いてください。`
-        : `旅人の名前：${name}\nレベル：${levelInfo().lv}（称号「${titleFor(levelInfo().lv)}」）\n期間：${fmtDay(from)}〜${fmtDay(to)}\n記録：\n${entriesAsText(entries)}\n\nこの1か月をふりかえる手紙を200〜300字で書いてください。今月がどんな系統の月だったかをひとことで表し、大事にしていそうな習慣を挙げてください。`;
+        ? `旅人の名前：${name}\n期間：${fmtDay(from)}〜${fmtDay(to)}\n記録：\n${entriesAsText(entries)}\n\nこの1週間のふりかえりを150〜250字で書いてください。`
+        : `旅人の名前：${name}\nレベル：${levelInfo().lv}（称号「${titleFor(levelInfo().lv)}」）\n期間：${fmtDay(from)}〜${fmtDay(to)}\n記録：\n${entriesAsText(entries)}\n\nこの1か月のふりかえりを200〜300字で書いてください。どの系統が中心の月だったかと、大切にしていそうな習慣に触れてください。`;
     try {
       return { text: await callGemini(prompt), ai: true };
     } catch (e) {
       console.warn(e);
-      toast('AIにつながらなかったため、通常の神託を表示します');
+      toast('AI に接続できなかったため、標準の文章を表示します');
     }
   }
   return { text: kind === 'week' ? localWeekLetter(entries) : localMonthLetter(entries), ai: false };
@@ -2186,18 +2184,18 @@ async function makeLetter(kind, from, to) {
 function letterRange(key) {
   if (key.startsWith('w:')) {
     const sun = key.slice(2);
-    return { kind: 'week', from: sun, to: addDays(sun, 6), title: `週の神託　${fmtDay(sun)}〜${fmtDay(addDays(sun, 6))}` };
+    return { kind: 'week', from: sun, to: addDays(sun, 6), title: `週のふりかえり　${fmtDay(sun)}〜${fmtDay(addDays(sun, 6))}` };
   }
   const mk = key.slice(2);
   const [y, m] = mk.split('-').map(Number);
-  return { kind: 'month', from: `${mk}-01`, to: dayKey(new Date(y, m, 0)), title: `月の神託　${y}年${m}月` };
+  return { kind: 'month', from: `${mk}-01`, to: dayKey(new Date(y, m, 0)), title: `月のふりかえり　${y}年${m}月` };
 }
 function letterBody(key) {
   const r = letterRange(key);
   const s = summarize(entriesBetween(r.from, r.to));
   const L = state.letters[key];
   const cats = CATS.filter((c) => s.byCat[c.id]).map((c) => `<span style="color:${c.color}">${c.name}${s.byCat[c.id]}</span>`).join('　');
-  return `${cats ? `<p style="font-weight:800;font-size:.84rem">${cats}</p>` : ''}<div class="letter">${esc(L.text)}</div>${L.ai ? '<p class="fine">この手紙は Gemini が書きました</p>' : ''}`;
+  return `${cats ? `<p style="font-weight:800;font-size:.84rem">${cats}</p>` : ''}<div class="letter">${esc(L.text)}</div>${L.ai ? '<p class="fine">この文章は Gemini が作成しました</p>' : ''}`;
 }
 let letterBusy = false;
 async function openLetter(key) {
@@ -2209,7 +2207,7 @@ async function openLetter(key) {
   if (letterBusy) return;
   letterBusy = true;
   Sound.sfx('paper');
-  showModal(`<div class="modal-head">${r.title}</div><div class="modal-icon">${ICON.letter}</div><div id="letterSlot"><p class="loading">手紙をひらいています…</p></div>`, { buttons: [{ label: 'とじる' }] });
+  showModal(`<div class="modal-head">${r.title}</div><div class="modal-icon">${ICON.letter}</div><div id="letterSlot"><p class="loading">読み込んでいます…</p></div>`, { buttons: [{ label: '閉じる' }] });
   const { text, ai } = await makeLetter(r.kind, r.from, r.to < today() ? r.to : today());
   const bonus = r.kind === 'week' ? 15 : 30;
   state.letters[key] = { text, ai, date: today() };
@@ -2219,8 +2217,8 @@ async function openLetter(key) {
   letterBusy = false;
   Sound.sfx('letter');
   const slot = $('#letterSlot');
-  if (slot) slot.innerHTML = `${letterBody(key)}<div class="reward-line"><span>神託の報酬</span><b>コイン+${bonus}</b></div>`;
-  else toast(`神託が届きました　<b>コイン+${bonus}</b>`, true);
+  if (slot) slot.innerHTML = `${letterBody(key)}<div class="reward-line"><span>ふりかえりの報酬</span><b>コイン +${bonus}</b></div>`;
+  else toast(`ふりかえりが届きました　<b>コイン +${bonus}</b>`, true);
   renderHUD();
   renderJournal();
 }
@@ -2234,20 +2232,20 @@ function decorCard(d) {
   const lv = levelInfo().lv;
   const locked = !owned && lv < d.lv;
   let foot;
-  if (owned) foot = `<span class="owned">設置済み</span><button class="btn-mini" data-visit="${d.scene}">見に行く</button>`;
-  else if (locked) foot = `<span class="locked">Lv.${d.lv} で入荷</span>`;
-  else foot = `<span class="price">${d.price} コイン</span><button class="btn-game" data-buy="${d.id}" ${state.coins < d.price ? 'disabled' : ''}>購入する</button>`;
+  if (owned) foot = `<span class="owned">設置済み</span><button class="btn-mini" data-visit="${d.scene}">見る</button>`;
+  else if (locked) foot = `<span class="locked">Lv.${d.lv} で解放</span>`;
+  else foot = `<span class="price">${d.price} コイン</span><button class="btn-game" data-buy="${d.id}" ${state.coins < d.price ? 'disabled' : ''}>購入</button>`;
   return `<div class="qcard scard${locked ? ' is-locked' : ''}"><div class="qicon ${d.scene}">${ART[d.id]()}</div>
-    <div class="qbody"><div class="qtitle">${locked ? '？？？' : esc(d.name)}</div><div class="qsub"><span>${locked ? 'レベルが上がると入荷します' : esc(d.desc)}</span></div><div class="sfoot">${foot}</div></div></div>`;
+    <div class="qbody"><div class="qtitle">${locked ? '？？？' : esc(d.name)}</div><div class="qsub"><span>${locked ? 'レベルが上がると購入できます' : esc(d.desc)}</span></div><div class="sfoot">${foot}</div></div></div>`;
 }
 function soundCard(c) {
   const owned = state.owned.includes(c.id);
   let foot;
-  if (owned) foot = `<span class="owned">所持中</span><button class="btn-mini" data-listen="${c.id}">♪ 鳴らす</button>`;
+  if (owned) foot = `<span class="owned">所持中</span><button class="btn-mini" data-listen="${c.id}">再生</button>`;
   else
     foot = `<button class="btn-mini" data-preview="${c.id}">試聴</button>
-      ${c.frag ? `<button class="btn-mini" data-trade="${c.id}" ${state.fragments < c.frag ? 'disabled' : ''}>かけら${c.frag}個で交換</button>` : ''}
-      <span class="price">${c.price} コイン</span><button class="btn-game" data-buy="${c.id}" ${state.coins < c.price ? 'disabled' : ''}>購入する</button>`;
+      ${c.frag ? `<button class="btn-mini" data-trade="${c.id}" ${state.fragments < c.frag ? 'disabled' : ''}>かけら${c.frag}個と交換</button>` : ''}
+      <span class="price">${c.price} コイン</span><button class="btn-game" data-buy="${c.id}" ${state.coins < c.price ? 'disabled' : ''}>購入</button>`;
   return `<div class="qcard scard"><div class="qicon sound" style="color:var(--price)">${ICON[c.icon]}</div><div class="qbody"><div class="qtitle">${esc(c.name)}</div><div class="qsub"><span>${esc(c.desc)}</span></div><div class="sfoot">${foot}</div></div></div>`;
 }
 function renderShop() {
@@ -2257,7 +2255,7 @@ function renderShop() {
   if (shopTab === 'house' || shopTab === 'field') {
     const list = DECOR.filter((d) => d.scene === shopTab).sort((a, b) => a.price - b.price);
     const n = list.filter((d) => state.owned.includes(d.id)).length;
-    body = `<p class="shop-lead">買ったものは${shopTab === 'house' ? '冒険者の家' : '草原'}に置かれます（${n}/${list.length}）。レベルが上がると新しい品が入荷します。</p><div class="shop-grid">${list.map(decorCard).join('')}</div>`;
+    body = `<p class="shop-lead">購入したアイテムは${shopTab === 'house' ? '冒険者の家' : '草原'}に置かれます（${n}/${list.length}）。レベルが上がると購入できるアイテムが増えます。</p><div class="shop-grid">${list.map(decorCard).join('')}</div>`;
   } else if (shopTab === 'sound') {
     body = `<div class="shop-section"><h3>BGM</h3><div class="shop-grid">${SOUNDS.filter((c) => c.cat === 'bgm').map(soundCard).join('')}</div></div>
       <div class="shop-section"><h3>環境音</h3><div class="shop-grid">${SOUNDS.filter((c) => c.cat === 'amb').map(soundCard).join('')}</div></div>`;
@@ -2268,7 +2266,7 @@ function renderShop() {
     const lv = levelInfo().lv;
     body = `<div class="shop-section"><h3>アイテム</h3><div class="shop-grid">${Object.entries(TREASURES)
       .map(([name, t]) => `<div class="qcard scard"><div class="qicon sound" style="color:var(--price)">${ICON[t.icon]}</div><div class="qbody"><div class="qtitle">${esc(name)}</div><div class="qsub"><span>${esc(t.desc)}</span></div><div class="sfoot"><span class="price">× ${counts[name] || 0}</span></div></div></div>`)
-      .join('')}</div><p class="fine" style="margin-top:6px">クエストをクリアすると、ときどき手に入ります。</p></div>
+      .join('')}</div><p class="fine" style="margin-top:6px">クエストを完了すると、まれに手に入ります。</p></div>
       <div class="shop-section"><h3>称号</h3><div class="title-list">${TITLES.map(([l, t]) => (lv >= l ? `<span class="title-chip">${esc(t)}</span>` : `<span class="title-chip is-locked">？？？（Lv.${l}）</span>`)).join('')}</div></div>`;
   }
   $('#shopBoard').innerHTML = wallet + body;
@@ -2292,12 +2290,12 @@ function buy(id, withFragments) {
     newDecor = id;
     showModal(`<div class="modal-head">購入しました</div><div class="modal-art">${ART[id]()}</div><h2>${esc(c.name)}</h2><p>${c.scene === 'house' ? '冒険者の家' : '草原'}に置きました。</p>`, {
       buttons: [
-        { label: 'とじる', onClick: () => { newDecor = id; } },
-        { label: '見に行く', cls: 'green', onClick: () => visitScene(c.scene) },
+        { label: '閉じる', onClick: () => { newDecor = id; } },
+        { label: '見る', cls: 'green', onClick: () => visitScene(c.scene) },
       ],
     });
   } else {
-    showModal(`<div class="modal-head">購入しました</div><div class="modal-icon">${ICON[c.icon]}</div><h2>${esc(c.name)}</h2><p>右上の🔊から鳴らせます。</p>`);
+    showModal(`<div class="modal-head">購入しました</div><div class="modal-icon">${ICON[c.icon]}</div><h2>${esc(c.name)}</h2><p>右上の🔊から再生できます。</p>`);
   }
 }
 function visitScene(scene) {
@@ -2314,24 +2312,24 @@ function renderSettings() {
   $('#settingsBoard').innerHTML = `
     <form class="form" id="settingsForm">
       <label>プレイヤー名<input type="text" name="name" maxlength="20" value="${esc(s.name)}"></label>
-      <label>Gemini API キー（なくても遊べます）
+      <label>Gemini API キー（任意）
         <input type="password" name="geminiKey" value="${esc(s.geminiKey)}" placeholder="AIza..." autocomplete="off">
-        <span class="hint">入れると「神託」の手紙を AI が書きます。キーはこの端末にだけ保存され、手紙を作るときに Google へ直接送られます。</span>
+        <span class="hint">入力すると、ふりかえりの文章を AI が作成します。キーはこの端末にのみ保存され、文章の作成時に Google に直接送信されます。</span>
       </label>
       <label>モデル名<input type="text" name="model" value="${esc(s.model)}"></label>
-      <button class="btn-game green wide" type="submit">保存する</button>
+      <button class="btn-game green wide" type="submit">保存</button>
       <hr style="border:none;border-top:2px dashed var(--paper-line);opacity:.4;width:100%">
       <div class="row-btns">
         <button type="button" class="btn-plain" id="soundSetBtn">音の設定</button>
-        <button type="button" class="btn-plain" id="tutorialBtn">遊び方を見る</button>
+        <button type="button" class="btn-plain" id="tutorialBtn">使い方</button>
         <button type="button" class="btn-plain" id="exportBtn">データを書き出す</button>
         <button type="button" class="btn-plain" id="importDataBtn">データを読み込む</button>
-        <button type="button" class="btn-plain danger" id="resetBtn">最初からやり直す</button>
+        <button type="button" class="btn-plain danger" id="resetBtn">すべてのデータを削除</button>
       </div>
-      <p class="fine">データはこのブラウザにだけ保存されています。機種変更のときは「書き出す」で保存してください。</p>
+      <p class="fine">データはこのブラウザにのみ保存されます。機種変更の際は「データを書き出す」でバックアップしてください。</p>
       <hr style="border:none;border-top:2px dashed var(--paper-line);opacity:.4;width:100%">
       <div class="field">ホームの背景画像
-        <span class="hint">好きな絵をホームの背景にできます。画像はこの端末の中だけに保存され、どこにも送信されません。横長の絵がおすすめです。</span>
+        <span class="hint">好きな画像をホームの背景に設定できます。画像はこの端末にのみ保存され、外部には送信されません。横長の画像がおすすめです。</span>
       </div>
       ${['field', 'house']
         .map(
@@ -2354,26 +2352,26 @@ function renderSoundPanel() {
   const ownedAmb = SOUNDS.filter((c) => c.cat === 'amb' && state.owned.includes(c.id));
   $('#soundPanel').innerHTML = `
     <h3>音の設定</h3>
-    <div class="sw-row master"><span>すべての音<small>OFFにすると何も鳴りません</small></span>${sw('master', S.master)}</div>
+    <div class="sw-row master"><span>すべての音<small>オフにするとすべての音が止まります</small></span>${sw('master', S.master)}</div>
     <div class="sw-row"><span>BGM</span>${sw('bgm', S.bgm)}</div>
     <div class="sub-opts${S.bgm && S.master ? '' : ' off'}">
       <div class="track-opts">
         ${ownedBgm.map((c) => `<button class="track-opt${state.audio.bgm === c.id ? ' is-on' : ''}" data-bgm="${c.id}">${esc(c.name)}</button>`).join('')}
-        ${LocalTracks.list.map((t) => `<button class="track-opt${state.audio.bgm === 'local:' + t.id ? ' is-on' : ''}" data-bgm="local:${t.id}"><span>${esc(t.name)}</span><small data-unlink="${t.id}" title="一覧から外す">✕</small></button>`).join('')}
+        ${LocalTracks.list.map((t) => `<button class="track-opt${state.audio.bgm === 'local:' + t.id ? ' is-on' : ''}" data-bgm="local:${t.id}"><span>${esc(t.name)}</span><small data-unlink="${t.id}" title="削除">✕</small></button>`).join('')}
       </div>
       <div class="slider-row"><span>音量</span><input type="range" min="0" max="1" step="0.01" value="${state.audio.bgmVol}" data-vol="bgmVol" aria-label="BGM音量"></div>
-      <button class="btn-plain" id="importBtn" style="margin-top:8px">＋ 自分の音楽ファイルを追加</button>
+      <button class="btn-plain" id="importBtn" style="margin-top:8px">＋ 端末の音楽を追加</button>
     </div>
-    <div class="sw-row"><span>環境音<small>いくつでも重ねられます</small></span>${sw('amb', S.amb)}</div>
+    <div class="sw-row"><span>環境音<small>複数同時に再生できます</small></span>${sw('amb', S.amb)}</div>
     <div class="sub-opts${S.amb && S.master ? '' : ' off'}">
       <div class="track-opts">${ownedAmb.map((c) => `<button class="track-opt${state.audio.amb.includes(c.id) ? ' is-on' : ''}" data-amb="${c.id}">${esc(c.name)}</button>`).join('')}</div>
       <div class="slider-row"><span>音量</span><input type="range" min="0" max="1" step="0.01" value="${state.audio.ambVol}" data-vol="ambVol" aria-label="環境音の音量"></div>
     </div>
-    <div class="sw-row"><span>効果音<small>クリア音・紙の音など</small></span>${sw('sfx', S.sfx)}</div>
+    <div class="sw-row"><span>効果音<small>完了時の音など</small></span>${sw('sfx', S.sfx)}</div>
     <div class="sub-opts${S.sfx && S.master ? '' : ' off'}">
       <div class="slider-row"><span>音量</span><input type="range" min="0" max="1" step="0.01" value="${state.audio.sfxVol}" data-vol="sfxVol" aria-label="効果音の音量"></div>
     </div>
-    <p class="fine">BGM・環境音はショップで増やせます。</p>`;
+    <p class="fine">BGM と環境音はショップで追加できます。</p>`;
 }
 function toggleSoundPanel(open) {
   const p = $('#soundPanel');
@@ -2463,7 +2461,7 @@ function bindEvents() {
     if (del) {
       const q = state.quests.find((x) => x.id === del.dataset.del);
       if (q)
-        confirmModal('クエストを消す', `「${esc(q.title)}」を巻物から消しますか？<br><small class="fine">これまでの記録は冒険日誌に残ります。</small>`, '消す', () => {
+        confirmModal('クエストを削除', `「${esc(q.title)}」を削除しますか？<br><small class="fine">これまでの記録は冒険日誌に残ります。</small>`, '削除', () => {
           state.quests = state.quests.filter((x) => x.id !== q.id);
           save();
           renderSheet();
@@ -2525,13 +2523,13 @@ function bindEvents() {
     }
     const wk = e.target.closest('[data-week]');
     if (wk) {
-      if (weekOracleState(wk.dataset.week) === 'locked') toast(`この週の神託は ${fmtDay(addDays(wk.dataset.week, 6))} に届きます`);
+      if (weekOracleState(wk.dataset.week) === 'locked') toast(`週のふりかえりは ${fmtDay(addDays(wk.dataset.week, 6))} に届きます`);
       else openLetter('w:' + wk.dataset.week);
       return;
     }
     const mo = e.target.closest('[data-month]');
     if (mo) {
-      if (monthOracleState(mo.dataset.month) === 'locked') toast('月の神託は月末に届きます（Lv.5ごとにも届きます）');
+      if (monthOracleState(mo.dataset.month) === 'locked') toast('月のふりかえりは月末に届きます（レベルが5上がるごとにも届きます）');
       else openLetter('m:' + mo.dataset.month);
     }
   });
@@ -2552,7 +2550,7 @@ function bindEvents() {
     if (b.dataset.visit) visitScene(b.dataset.visit);
     if (b.dataset.preview) {
       Sound.preview(b.dataset.preview);
-      toast('試聴中（数秒で止まります）');
+      toast('試聴中です（数秒で停止します）');
     }
     if (b.dataset.listen) {
       const id = b.dataset.listen;
@@ -2567,7 +2565,7 @@ function bindEvents() {
       save();
       Sound.sync();
       renderHUD();
-      toast('再生しました（右上の🔊で調整できます）');
+      toast('再生しています。右上の🔊で調整できます。');
     }
   });
 
@@ -2635,7 +2633,7 @@ function bindEvents() {
       input.click();
     }
     if (id === 'resetBtn') {
-      confirmModal('最初からやり直す', 'すべての記録・コイン・家具が消えます。<br>本当によろしいですか？', '消去する', () => {
+      confirmModal('すべてのデータを削除', 'すべての記録、コイン、家具が削除されます。<br>この操作は取り消せません。', '削除', () => {
         localStorage.removeItem(STORE_KEY);
         location.reload();
       });
