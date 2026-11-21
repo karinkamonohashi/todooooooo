@@ -1620,6 +1620,7 @@ function renderHUD() {
   $('#expFill').style.width = Math.round((into / need) * 100) + '%';
   $('.expbar').title = `次のレベルまで EXP ${need - into}`;
   $('#coinNum').textContent = state.coins.toLocaleString();
+  $('#clearNum').textContent = state.clears.toLocaleString();
   const muted = !state.sound.master;
   $('#soundBtn').innerHTML = muted ? ICON.mute : ICON.speaker;
   $('#soundBtn').classList.toggle('is-muted', muted);
@@ -1672,26 +1673,20 @@ function renderScroll() {
    ========================================================= */
 let sheetTab = 'today';
 let weekOffset = 0;
+// ホームの巻物をタップ → クエスト一覧へ（紙をめくる音）
 function openSheet(tab) {
   if (tab) sheetTab = tab;
   Sound.sfx('paper');
   state.openedScroll = true;
   save();
-  const ov = $('#scrollOverlay');
-  $('#scrollSheet').classList.remove('closing');
-  ov.hidden = false;
-  renderSheet();
   renderScroll();
-}
-function closeSheet() {
-  const ov = $('#scrollOverlay');
-  if (ov.hidden) return;
-  Sound.sfx('paperClose');
-  $('#scrollSheet').classList.add('closing');
-  setTimeout(() => {
-    ov.hidden = true;
-    renderScroll();
-  }, 330);
+  if (isDesktop()) {
+    renderSheet();
+    const board = $('.quest-board');
+    board.classList.remove('flash');
+    void board.offsetWidth;
+    board.classList.add('flash');
+  } else showView('quest');
 }
 
 function questCard(q) {
@@ -1725,8 +1720,8 @@ function restCard() {
 const sortQ = (list) => [...list].sort((a, b) => isDoneToday(a) - isDoneToday(b) || b.stars - a.stars);
 
 function renderSheet() {
-  if ($('#scrollOverlay').hidden) return;
-  $('#sheetDate').textContent = `クエストの巻物　${fmtDay(today())}`;
+  const tp = parseDay(today());
+  $('#dateBanner').textContent = `${tp.getFullYear()}/${pad(tp.getMonth() + 1)}/${pad(tp.getDate())}（${WEEKDAYS[tp.getDay()]}）`;
   $$('#sheetTabs .stab').forEach((b) => b.classList.toggle('is-on', b.dataset.tab === sheetTab));
   const box = $('#sheetContent');
   if (sheetTab === 'today') box.innerHTML = sheetToday();
@@ -2359,23 +2354,34 @@ function toggleSoundPanel(open) {
 /* =========================================================
    画面切り替え
    ========================================================= */
+const isDesktop = () => matchMedia('(min-width: 1000px)').matches;
 let currentView = 'home';
+let currentPane = 'home';
+function applyViews() {
+  const d = isDesktop();
+  $$('.view').forEach((v) => {
+    const n = v.id.slice(5);
+    v.hidden = d ? !(n === 'quest' || n === currentPane) : n !== currentView;
+  });
+  $$('.nav-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.view === (d ? currentPane : currentView)));
+}
 function showView(name) {
   currentView = name;
-  document.body.dataset.view = name;
-  $$('.page').forEach((p) => (p.hidden = p.id !== `page-${name}`));
-  $$('.nav-btn').forEach((b) => b.classList.toggle('is-active', b.dataset.view === name));
+  if (name !== 'quest') currentPane = name;
+  else if (isDesktop()) currentView = currentPane;
+  applyViews();
   toggleSoundPanel(false);
-  if (name === 'home') renderScene();
-  if (name === 'journal') renderJournal();
-  if (name === 'shop') renderShop();
-  if (name === 'settings') renderSettings();
-  window.scrollTo({ top: 0 });
+  const target = isDesktop() ? currentPane : currentView;
+  if (target === 'home') renderScene();
+  if (target === 'journal') renderJournal();
+  if (target === 'shop') renderShop();
+  if (target === 'settings') renderSettings();
+  renderSheet();
+  if (!isDesktop()) window.scrollTo({ top: 0 });
 }
 function renderAll() {
   renderHUD();
   showView(currentView);
-  renderSheet();
 }
 
 /* =========================================================
@@ -2402,10 +2408,6 @@ function bindEvents() {
   });
 
   // 巻物
-  $('#sheetClose').addEventListener('click', closeSheet);
-  $('#scrollOverlay').addEventListener('click', (e) => {
-    if (e.target.id === 'scrollOverlay') closeSheet();
-  });
   $('#sheetTabs').addEventListener('click', (e) => {
     const b = e.target.closest('.stab');
     if (b && b.dataset.tab !== sheetTab) {
@@ -2679,8 +2681,13 @@ function bindEvents() {
     if (!p.hidden && document.contains(e.target) && !p.contains(e.target) && !e.target.closest('#soundBtn')) toggleSoundPanel(false);
   });
 
-  document.addEventListener('keydown', (e) => {
-    if (e.key === 'Escape' && !modalOpen) closeSheet();
+  let wasDesktop = isDesktop();
+  window.addEventListener('resize', () => {
+    if (isDesktop() !== wasDesktop) {
+      wasDesktop = isDesktop();
+      if (wasDesktop && currentView === 'quest') currentView = currentPane;
+      renderAll();
+    }
   });
 
   // 最初の操作で、前回ONにしていた音を鳴らし直す（ブラウザの自動再生制限のため）
