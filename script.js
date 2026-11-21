@@ -1543,6 +1543,74 @@ const ART = {
 };
 
 /* =========================================================
+   背景・家具の画像（あれば絵を使い、なければSVGで描く）
+   優先順：① 設定で選んだ画像（この端末の中だけ）
+          ② images/manifest.json に書かれた画像
+          ③ SVG
+   ========================================================= */
+const ImageStore = (() => {
+  const custom = {}; // field / house → objectURL
+  let manifest = { field: null, house: null, items: {} };
+  const DB = 'todooo-images';
+  const idb = () =>
+    new Promise((res, rej) => {
+      const r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('bg', { keyPath: 'id' });
+      r.onsuccess = () => res(r.result);
+      r.onerror = () => rej(r.error);
+    });
+  async function init() {
+    try {
+      const res = await fetch('images/manifest.json', { cache: 'no-cache' });
+      if (res.ok) {
+        const m = await res.json();
+        const fix = (f) => (f ? 'images/' + f : null);
+        manifest = { field: fix(m.field), house: fix(m.house), items: {} };
+        Object.entries(m.items || {}).forEach(([k, v]) => (manifest.items[k] = fix(v)));
+      }
+    } catch (e) {
+      /* manifest なし：SVGで描く */
+    }
+    try {
+      const db = await idb();
+      const all = await new Promise((res, rej) => {
+        const r = db.transaction('bg').objectStore('bg').getAll();
+        r.onsuccess = () => res(r.result);
+        r.onerror = () => rej(r.error);
+      });
+      all.forEach((rec) => (custom[rec.id] = URL.createObjectURL(rec.blob)));
+    } catch (e) {
+      console.warn('image store unavailable', e);
+    }
+  }
+  async function setCustom(id, file) {
+    const db = await idb();
+    await new Promise((res, rej) => {
+      const tx = db.transaction('bg', 'readwrite');
+      tx.objectStore('bg').put({ id, blob: file });
+      tx.oncomplete = res;
+      tx.onerror = () => rej(tx.error);
+    });
+    if (custom[id]) URL.revokeObjectURL(custom[id]);
+    custom[id] = URL.createObjectURL(file);
+  }
+  async function clearCustom(id) {
+    const db = await idb();
+    db.transaction('bg', 'readwrite').objectStore('bg').delete(id);
+    if (custom[id]) URL.revokeObjectURL(custom[id]);
+    delete custom[id];
+  }
+  return {
+    init,
+    setCustom,
+    clearCustom,
+    bg: (scene) => custom[scene] || manifest[scene],
+    hasCustom: (scene) => !!custom[scene],
+    item: (id) => manifest.items[id] || null,
+  };
+})();
+
+/* =========================================================
    HUD
    ========================================================= */
 function renderHUD() {
@@ -1567,7 +1635,12 @@ function renderScene(fade = false) {
   const time = timeOfDay();
   lastTime = time;
   const bg = $('#sceneBg');
-  bg.innerHTML = state.scene === 'field' ? fieldBG(time) : houseBG(time);
+  const photo = ImageStore.bg(state.scene);
+  bg.innerHTML = photo
+    ? `<img class="scene-photo" src="${esc(photo)}" alt=""><div class="scene-tint t-${time}"></div>`
+    : state.scene === 'field'
+      ? fieldBG(time)
+      : houseBG(time);
   if (fade) {
     bg.classList.remove('fade');
     void bg.offsetWidth;
@@ -1577,7 +1650,7 @@ function renderScene(fade = false) {
     .map((d) => {
       const p = d.pos;
       const v = p.b !== undefined ? `bottom:${p.b}%` : `top:${p.t}%`;
-      return `<div class="scene-item${d.id === newDecor ? ' is-new' : ''}" style="left:${p.l}%;${v};--w:${p.w};z-index:${p.z ?? 100 - Math.round(p.b ?? 60)}" title="${esc(d.name)}">${ART[d.id]()}</div>`;
+      return `<div class="scene-item${d.id === newDecor ? ' is-new' : ''}" style="left:${p.l}%;${v};--w:${p.w};z-index:${p.z ?? 100 - Math.round(p.b ?? 60)}" title="${esc(d.name)}">${ImageStore.item(d.id) ? `<img src="${esc(ImageStore.item(d.id))}" alt="">` : ART[d.id]()}</div>`;
     })
     .join('');
   newDecor = null;
@@ -2231,6 +2304,18 @@ function renderSettings() {
         <button type="button" class="btn-plain danger" id="resetBtn">最初からやり直す</button>
       </div>
       <p class="fine">データはこのブラウザにだけ保存されています。機種変更のときは「書き出す」で保存してください。</p>
+      <hr style="border:none;border-top:2px dashed var(--paper-line);opacity:.4;width:100%">
+      <div class="field">ホームの背景画像
+        <span class="hint">好きな絵をホームの背景にできます。画像はこの端末の中だけに保存され、どこにも送信されません。横長の絵がおすすめです。</span>
+      </div>
+      ${['field', 'house']
+        .map(
+          (sc) => `<div class="row-btns" style="align-items:center"><b style="min-width:4em">${sc === 'field' ? '草原' : '家'}</b>
+        <button type="button" class="btn-plain" data-bgpick="${sc}">画像を選ぶ</button>
+        ${ImageStore.hasCustom(sc) ? `<button type="button" class="btn-plain" data-bgclear="${sc}">元に戻す</button><span class="fine">設定中</span>` : ''}</div>`,
+        )
+        .join('')}
+      <input type="file" id="bgFile" accept="image/*" hidden>
     </form>`;
 }
 
@@ -2465,6 +2550,29 @@ function bindEvents() {
   });
   $('#settingsBoard').addEventListener('click', (e) => {
     const id = e.target.closest('button')?.id;
+    const bgPick = e.target.closest('[data-bgpick]');
+    if (bgPick) {
+      const input = $('#bgFile');
+      input.value = '';
+      input.onchange = async () => {
+        const f = input.files[0];
+        if (!f) return;
+        try {
+          await ImageStore.setCustom(bgPick.dataset.bgpick, f);
+          toast('ホームの背景を変えました');
+          renderSettings();
+        } catch (err) {
+          toast('画像を保存できませんでした');
+        }
+      };
+      input.click();
+      return;
+    }
+    const bgClear = e.target.closest('[data-bgclear]');
+    if (bgClear) {
+      ImageStore.clearCustom(bgClear.dataset.bgclear).then(renderSettings);
+      return;
+    }
     if (id === 'soundSetBtn') {
       e.stopPropagation();
       toggleSoundPanel(true);
@@ -2602,5 +2710,7 @@ function bindEvents() {
   if (!state.tutorialDone) showTutorial();
   dailyBonus();
   renderAll();
+  await ImageStore.init();
+  if (currentView === 'home') renderScene();
   await LocalTracks.restore();
 })();
