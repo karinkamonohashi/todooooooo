@@ -2,44 +2,133 @@
 <html lang="ja">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>日常の冒険録 - Step 1</title>
-    <!-- 物語の雰囲気を出す明朝体フォントを読み込み -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#2c241d" />
+    <title>冒険日誌 Todooo</title>
+    <link rel="preconnect" href="https://fonts.googleapis.com" />
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Shippori+Mincho:wght@400;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=Klee+One:wght@400;600&family=Shippori+Mincho:wght@400;600;700&display=swap"
       rel="stylesheet"
     />
-
-    <!-- ★外部のCSSファイルを読み込む -->
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body>
-    <div class="parchment">
-      <h1>今日の冒険録</h1>
-
-      <!-- クエスト追加エリア -->
-      <div class="quest-form">
-        <input
-          type="text"
-          id="questInput"
-          placeholder="今日やってみる小さなこと..."
-        />
-
-        <div class="star-selector">
-          <span>今の自分にとっての重さ：</span>
-          <div class="stars" id="starContainer">
-            <!-- JavaScriptで星を生成します -->
+  <body data-theme="theme_parchment">
+    <div class="desk">
+      <main class="journal" id="journal">
+        <!-- ===== ヘッダー：神様からの挨拶 ===== -->
+        <header class="journal-head">
+          <div class="head-top">
+            <span class="date-label" id="todayLabel"></span>
+            <button class="icon-btn" id="settingsBtn" aria-label="設定">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 8.5a3.5 3.5 0 1 0 0 7 3.5 3.5 0 0 0 0-7Zm8.4 4.6-.1-2.2 2-1.6-2-3.4-2.4.9a7.7 7.7 0 0 0-1.9-1.1L15.6 3h-4l-.4 2.7c-.7.3-1.3.6-1.9 1.1l-2.4-.9-2 3.4 2 1.6a7 7 0 0 0 0 2.2l-2 1.6 2 3.4 2.4-.9c.6.5 1.2.8 1.9 1.1l.4 2.7h4l.4-2.7c.7-.3 1.3-.6 1.9-1.1l2.4.9 2-3.4-2-1.6Z" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>
+            </button>
           </div>
-        </div>
+          <h1 class="book-title">冒険日誌</h1>
+          <p class="greeting" id="greeting"></p>
+          <div class="status-row">
+            <span class="chip" id="levelChip"></span>
+            <span class="chip chip-coin" id="coinChip"></span>
+            <span class="chip chip-wind" id="windChip" hidden></span>
+          </div>
+        </header>
 
-        <button class="add-btn" id="addBtn">羊皮紙に記す</button>
-      </div>
+        <!-- ===== ① 羊皮紙のクエスト画面 ===== -->
+        <section class="view" id="view-quest" aria-label="クエスト">
+          <div class="lantern-strip" id="lanternStrip" aria-label="今週の灯り"></div>
+          <p class="lantern-msg" id="lanternMsg"></p>
 
-      <!-- クエストが表示されるリスト -->
-      <ul class="quest-list" id="questList"></ul>
+          <ul class="quest-list" id="restList"></ul>
+
+          <h2 class="section-title">今日の頁</h2>
+          <ul class="quest-list" id="questList"></ul>
+
+          <form class="quest-form" id="questForm" autocomplete="off">
+            <input type="text" id="questInput" maxlength="60" placeholder="今日やってみる小さなこと..." />
+            <div class="form-row">
+              <span class="form-label">今の自分にとっての重さ</span>
+              <div class="weight-picker" id="weightPicker" role="radiogroup">
+                <button type="button" class="weight-opt" data-w="10" role="radio">ふわりと軽い<small>10 EXP</small></button>
+                <button type="button" class="weight-opt" data-w="30" role="radio">ちょっとした冒険<small>30 EXP</small></button>
+                <button type="button" class="weight-opt" data-w="50" role="radio">大仕事<small>50 EXP</small></button>
+              </div>
+            </div>
+            <div class="form-row">
+              <span class="form-label">頁の種類</span>
+              <div class="type-picker" id="typePicker" role="radiogroup">
+                <button type="button" class="type-opt" data-type="once" role="radio">今日だけ</button>
+                <button type="button" class="type-opt" data-type="daily" role="radio">毎日の習慣</button>
+              </div>
+            </div>
+            <button class="primary-btn" type="submit">羊皮紙に記す</button>
+          </form>
+        </section>
+
+        <!-- ===== ④ 成長の軌跡 ===== -->
+        <section class="view" id="view-trail" aria-label="成長の軌跡" hidden>
+          <div class="card status-card" id="statusCard"></div>
+          <div class="card garden-card">
+            <h2 class="card-title">冒険の庭</h2>
+            <div class="garden-wrap" id="gardenWrap"></div>
+            <p class="card-note" id="gardenNote"></p>
+          </div>
+          <div class="card" id="titleCard"></div>
+          <div class="card" id="treasureCard"></div>
+          <div class="card" id="footprintCard"></div>
+        </section>
+
+        <!-- ===== ③ 旅の雑貨店 ===== -->
+        <section class="view" id="view-shop" aria-label="旅の雑貨店" hidden>
+          <div class="shop-head">
+            <h2 class="card-title">旅の雑貨店</h2>
+            <p class="shop-keeper" id="shopKeeper"></p>
+            <div class="wallet" id="wallet"></div>
+          </div>
+          <h3 class="section-title">音のしずく</h3>
+          <div class="shop-grid" id="shopSounds"></div>
+          <h3 class="section-title">神様の部屋の壁紙</h3>
+          <div class="shop-grid" id="shopThemes"></div>
+        </section>
+
+        <!-- ===== ⑤ AI振り返り ===== -->
+        <section class="view" id="view-oracle" aria-label="神託" hidden>
+          <div class="card oracle-card" id="oracleWeekly"></div>
+          <div class="card oracle-card" id="oracleChapter"></div>
+          <div class="card" id="oracleArchive"></div>
+        </section>
+      </main>
     </div>
 
-    <!-- ★外部のJavaScriptファイルを読み込む（bodyの閉じタグの直前に置く） -->
+    <!-- ===== タブ ===== -->
+    <nav class="tabbar" id="tabbar">
+      <button class="tab is-active" data-view="quest"><span class="tab-ico">✒</span>日誌</button>
+      <button class="tab" data-view="trail"><span class="tab-ico">❦</span>軌跡</button>
+      <button class="tab" data-view="shop"><span class="tab-ico">⚖</span>雑貨店</button>
+      <button class="tab" data-view="oracle"><span class="tab-ico">✉</span>神託</button>
+    </nav>
+
+    <!-- ===== ② ミニプレイヤー ===== -->
+    <button class="lantern-btn" id="lanternBtn" aria-label="音楽プレイヤーを開く" aria-expanded="false">
+      <svg viewBox="0 0 40 48" aria-hidden="true">
+        <path d="M14 6h12M20 2v4" stroke="currentColor" stroke-width="2" stroke-linecap="round" />
+        <path d="M12 10h16l3 6v20l-3 6H12l-3-6V16Z" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round" />
+        <path class="lantern-flame" d="M20 18c3 4 4 7 4 9a4 4 0 0 1-8 0c0-2 1-5 4-9Z" />
+      </svg>
+    </button>
+    <div class="player" id="player" hidden></div>
+
+    <!-- ===== モーダル・演出 ===== -->
+    <div class="modal" id="modal" hidden>
+      <div class="modal-card" role="dialog" aria-modal="true">
+        <div id="modalBody"></div>
+        <button class="primary-btn" id="modalClose">頁をめくる</button>
+      </div>
+    </div>
+    <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
+    <div class="toast" id="toast" role="status" aria-live="polite"></div>
+    <input type="file" id="fileFallback" accept="audio/*" multiple hidden />
+    <input type="file" id="backupFile" accept="application/json" hidden />
+
     <script src="script.js"></script>
   </body>
 </html>
