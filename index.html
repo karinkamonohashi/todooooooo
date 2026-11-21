@@ -3,7 +3,7 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-    <meta name="theme-color" content="#8f7b68" />
+    <meta name="theme-color" content="#3e2f23" />
     <title>冒険日誌 Todooo</title>
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -13,114 +13,124 @@
     />
     <link rel="stylesheet" href="style.css" />
   </head>
-  <body data-theme="theme_parchment">
-    <div class="app">
-      <!-- ===== 上部ステータス ===== -->
-      <header class="topbar">
-        <div class="nameplate" title="いまの称号"><span id="titleName">-</span></div>
-        <div class="medal" title="レベル">
-          <div class="medal-ring"><span id="lvNum">1</span></div>
-          <div class="expbar" aria-label="次のレベルまで"><span id="expFill"></span></div>
-        </div>
-        <div class="counters">
-          <div class="counter" title="コイン（ショップで使えます）">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2 20 12 12 22 4 12Z" class="ico-fill" /><path d="M12 6 16.5 12 12 18 7.5 12Z" class="ico-hi" /></svg>
-            <b id="coinNum">0</b><small>コイン</small>
-          </div>
-          <div class="counter" title="これまでにクリアした回数">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12.5 9.5 18 20 6.5" class="ico-line" /></svg>
-            <b id="clearNum">0</b><small>回</small>
-          </div>
-        </div>
-        <button class="help-btn" id="helpBtn" aria-label="遊び方">？</button>
-      </header>
+  <body data-view="home">
+    <!-- ===== ホーム（草原／冒険者の家） ===== -->
+    <main class="scene" id="scene" aria-label="ホーム">
+      <div class="scene-bg" id="sceneBg"></div>
+      <div class="scene-items" id="sceneItems"></div>
+      <button class="quest-scroll" id="questScroll" aria-label="クエストの巻物を開く">
+        <span class="scroll-art" id="scrollArt"></span>
+        <span class="scroll-badge" id="scrollBadge" hidden></span>
+        <span class="scroll-hint" id="scrollHint">タップして開く</span>
+      </button>
+      <button class="scene-switch" id="sceneSwitch"></button>
+    </main>
 
-      <!-- ===== ナビ ===== -->
-      <nav class="navbar" id="navbar">
-        <button class="nav-btn" data-view="quest">
-          <span class="nav-medal"><svg viewBox="0 0 24 24"><path d="M6 4h12v16H6z M9 8h6 M9 12h6 M9 16h4" class="ico-line" /></svg></span>
-          <span class="nav-label">クエスト</span>
-        </button>
-        <button class="nav-btn" data-view="journal">
-          <span class="nav-medal"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5" class="ico-line" /><circle cx="9" cy="15" r="1.6" class="ico-fill" /><circle cx="15" cy="15" r="1.6" class="ico-fill" /></svg></span>
-          <span class="nav-label">冒険日誌</span>
-        </button>
-        <button class="nav-btn" data-view="shop">
-          <span class="nav-medal"><svg viewBox="0 0 24 24"><path d="M3 5h3l2 10h10l2-7H7 M9 19.5a1.2 1.2 0 1 0 0 .1 M17 19.5a1.2 1.2 0 1 0 0 .1" class="ico-line" /></svg></span>
-          <span class="nav-label">ショップ</span>
-        </button>
-        <button class="nav-btn" data-view="settings">
-          <span class="nav-medal"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" class="ico-line" /><path d="M12 2.5v3 M12 18.5v3 M2.5 12h3 M18.5 12h3 M5.3 5.3l2.1 2.1 M16.6 16.6l2.1 2.1 M5.3 18.7l2.1-2.1 M16.6 7.4l2.1-2.1" class="ico-line" /></svg></span>
-          <span class="nav-label">設定</span>
-        </button>
-      </nav>
-
-      <!-- ===== クエスト ===== -->
-      <section class="view" id="view-quest" aria-label="クエスト">
-        <div class="banner" id="dateBanner"></div>
-        <div class="buff" id="buff" hidden></div>
-        <div class="folder-tabs" id="questTabs">
-          <button class="ftab" data-qtab="once">単発</button>
-          <button class="ftab" data-qtab="daily">デイリー</button>
+    <!-- ===== 上部ステータス ===== -->
+    <header class="hud">
+      <div class="hud-left">
+        <div class="medal-ring" title="レベル"><span id="lvNum">1</span></div>
+        <div class="hud-name">
+          <div class="nameplate" id="titleName">-</div>
+          <div class="expbar" title="次のレベルまで"><span id="expFill"></span></div>
         </div>
-        <div class="board">
-          <ul class="quest-list" id="restList"></ul>
-          <ul class="quest-list" id="questList"></ul>
-          <button class="add-quest" id="addQuestBtn"><span>＋</span> クエストを追加</button>
-          <details class="cleared" id="clearedBox">
-            <summary>クリア済みのクエスト <span id="clearedCount"></span></summary>
-            <ul class="quest-list" id="clearedList"></ul>
-          </details>
+      </div>
+      <div class="hud-right">
+        <div class="counter" title="コイン">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" class="ico-coin" /><path d="M12 7v10M9 9.5h4.5a1.5 1.5 0 0 1 0 3h-3a1.5 1.5 0 0 0 0 3H15" class="ico-coin-mark" /></svg>
+          <b id="coinNum">0</b>
         </div>
-      </section>
+        <button class="hud-btn" id="soundBtn" aria-label="音の設定"></button>
+        <button class="hud-btn" id="helpBtn" aria-label="遊び方">？</button>
+      </div>
+    </header>
 
-      <!-- ===== 冒険日誌（カレンダー） ===== -->
-      <section class="view" id="view-journal" aria-label="冒険日誌" hidden>
+    <!-- ===== ページ ===== -->
+    <section class="page" id="page-journal" hidden>
+      <div class="page-inner">
         <div class="banner">冒険日誌</div>
-        <div class="book" id="book">
-          <div class="deco deco-vine" aria-hidden="true"></div>
-          <div class="deco deco-stars" aria-hidden="true"></div>
-          <div class="book-head">
-            <div class="deco-crown" aria-hidden="true">♛</div>
+        <div class="journal-layout">
+          <div class="book" id="book">
             <div class="month-nav">
               <button class="month-arrow" id="prevMonth" aria-label="前の月">‹</button>
               <h2 id="monthLabel"></h2>
               <button class="month-arrow" id="nextMonth" aria-label="次の月">›</button>
             </div>
             <p class="book-sub" id="bookSub"></p>
+            <div class="calendar" id="calendar"></div>
+            <div class="month-oracle" id="monthOracle"></div>
           </div>
-          <div class="calendar" id="calendar"></div>
-          <div class="month-oracle" id="monthOracle"></div>
+          <aside class="journal-side">
+            <div class="frame-box" id="dayDetail"></div>
+            <div class="frame-box" id="monthStats"></div>
+            <div class="frame-box" id="legendBox"></div>
+          </aside>
         </div>
-        <div class="journal-side">
-          <div class="frame-box" id="dayDetail"></div>
-          <div class="frame-box" id="decoBox"></div>
-          <div class="frame-box" id="legendBox"></div>
-        </div>
-      </section>
+      </div>
+    </section>
 
-      <!-- ===== ショップ ===== -->
-      <section class="view" id="view-shop" aria-label="ショップ" hidden>
+    <section class="page" id="page-shop" hidden>
+      <div class="page-inner">
         <div class="banner">ショップ</div>
         <div class="folder-tabs" id="shopTabs">
-          <button class="ftab" data-stab="shop">ショップ</button>
+          <button class="ftab" data-stab="house">家の家具</button>
+          <button class="ftab" data-stab="field">草原の飾り</button>
+          <button class="ftab" data-stab="sound">音</button>
           <button class="ftab" data-stab="items">持ち物</button>
         </div>
         <div class="board" id="shopBoard"></div>
-      </section>
+      </div>
+    </section>
 
-      <!-- ===== 設定 ===== -->
-      <section class="view" id="view-settings" aria-label="設定" hidden>
+    <section class="page" id="page-settings" hidden>
+      <div class="page-inner narrow">
         <div class="banner">設定</div>
         <div class="board" id="settingsBoard"></div>
-      </section>
+      </div>
+    </section>
+
+    <!-- ===== ナビ ===== -->
+    <nav class="navbar" id="navbar">
+      <button class="nav-btn" data-view="home">
+        <span class="nav-medal"><svg viewBox="0 0 24 24"><path d="M4 11 12 4l8 7v9h-5v-6H9v6H4Z" class="ico-line" /></svg></span>
+        <span class="nav-label">ホーム</span>
+      </button>
+      <button class="nav-btn" data-view="journal">
+        <span class="nav-medal"><svg viewBox="0 0 24 24"><path d="M4 6h16v14H4z M4 10h16 M8 3v5 M16 3v5" class="ico-line" /><circle cx="9" cy="15" r="1.6" class="ico-fill" /><circle cx="15" cy="15" r="1.6" class="ico-fill" /></svg></span>
+        <span class="nav-label">冒険日誌</span>
+      </button>
+      <button class="nav-btn" data-view="shop">
+        <span class="nav-medal"><svg viewBox="0 0 24 24"><path d="M3 5h3l2 10h10l2-7H7 M9 19.5a1.2 1.2 0 1 0 0 .1 M17 19.5a1.2 1.2 0 1 0 0 .1" class="ico-line" /></svg></span>
+        <span class="nav-label">ショップ</span>
+      </button>
+      <button class="nav-btn" data-view="settings">
+        <span class="nav-medal"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.2" class="ico-line" /><path d="M12 2.5v3 M12 18.5v3 M2.5 12h3 M18.5 12h3 M5.3 5.3l2.1 2.1 M16.6 16.6l2.1 2.1 M5.3 18.7l2.1-2.1 M16.6 7.4l2.1-2.1" class="ico-line" /></svg></span>
+        <span class="nav-label">設定</span>
+      </button>
+    </nav>
+
+    <!-- ===== クエストの巻物（開いた状態） ===== -->
+    <div class="scroll-overlay" id="scrollOverlay" hidden>
+      <div class="scroll-sheet" id="scrollSheet" role="dialog" aria-modal="true" aria-label="クエストの巻物">
+        <div class="roller roller-top"></div>
+        <div class="sheet-body">
+          <div class="sheet-head">
+            <h2 id="sheetDate"></h2>
+            <button class="sheet-close" id="sheetClose" aria-label="巻物を閉じる">×</button>
+          </div>
+          <div class="sheet-tabs" id="sheetTabs">
+            <button class="stab" data-tab="today">今日</button>
+            <button class="stab" data-tab="week">1週間</button>
+            <button class="stab" data-tab="memo">覚え書き</button>
+          </div>
+          <div class="sheet-content" id="sheetContent"></div>
+        </div>
+        <div class="roller roller-bottom"></div>
+      </div>
     </div>
 
-    <!-- ===== 音楽ボタン & プレイヤー ===== -->
-    <button class="music-fab" id="musicFab" aria-label="BGM・環境音" aria-expanded="false">
-      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V6l10-2v12" class="ico-line" /><circle cx="6.5" cy="18" r="2.5" class="ico-fill" /><circle cx="16.5" cy="16" r="2.5" class="ico-fill" /></svg>
-    </button>
-    <div class="player" id="player" hidden></div>
+    <!-- ===== 音の設定 ===== -->
+    <div class="sound-panel" id="soundPanel" hidden></div>
 
     <!-- ===== モーダル・演出 ===== -->
     <div class="modal" id="modal" hidden>
