@@ -1,5 +1,5 @@
 {
-  "field": null,
-  "house": null,
+  "field": { "src": "field.jpg", "scroll": { "x": 0.664, "y": 0.796, "w": 0.23, "h": 0.09 } },
+  "house": { "src": "house.jpg", "scroll": { "x": 0.503, "y": 0.766, "w": 0.305, "h": 0.115 } },
   "items": {}
 }

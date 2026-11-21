@@ -1565,7 +1565,8 @@ const ImageStore = (() => {
       if (res.ok) {
         const m = await res.json();
         const fix = (f) => (f ? 'images/' + f : null);
-        manifest = { field: fix(m.field), house: fix(m.house), items: {} };
+        const bgOf = (v) => (!v ? null : typeof v === 'string' ? { src: fix(v), scroll: null } : { src: fix(v.src), scroll: v.scroll || null });
+        manifest = { field: bgOf(m.field), house: bgOf(m.house), items: {} };
         Object.entries(m.items || {}).forEach(([k, v]) => (manifest.items[k] = fix(v)));
       }
     } catch (e) {
@@ -1604,7 +1605,8 @@ const ImageStore = (() => {
     init,
     setCustom,
     clearCustom,
-    bg: (scene) => custom[scene] || manifest[scene],
+    // { src, scroll }：scroll は絵の中に描かれた巻物の位置（0〜1の割合）
+    bg: (scene) => (custom[scene] ? { src: custom[scene], scroll: null } : manifest[scene]),
     hasCustom: (scene) => !!custom[scene],
     item: (id) => manifest.items[id] || null,
   };
@@ -1637,8 +1639,10 @@ function renderScene(fade = false) {
   lastTime = time;
   const bg = $('#sceneBg');
   const photo = ImageStore.bg(state.scene);
+  scenePhoto = photo;
+  const objPos = photo && photo.scroll ? `${photo.scroll.x * 100}% ${photo.scroll.y * 100}%` : 'center 60%';
   bg.innerHTML = photo
-    ? `<img class="scene-photo" src="${esc(photo)}" alt=""><div class="scene-tint t-${time}"></div>`
+    ? `<img class="scene-photo" id="scenePhoto" src="${esc(photo.src)}" alt="" style="object-position:${objPos}"><div class="scene-tint t-${time}"></div>`
     : state.scene === 'field'
       ? fieldBG(time)
       : houseBG(time);
@@ -1659,8 +1663,34 @@ function renderScene(fade = false) {
   sw.innerHTML = state.scene === 'field' ? `${ICON.house}家に入る` : `${ICON.field}外に出る`;
   renderScroll();
 }
+// 絵に巻物が描かれているときは、その上に透明なボタンを重ねる
+let scenePhoto = null;
+function placeScroll() {
+  const btn = $('#questScroll');
+  const info = scenePhoto && scenePhoto.scroll;
+  const img = $('#scenePhoto');
+  btn.classList.toggle('painted', !!info);
+  if (!info) {
+    btn.style.cssText = '';
+    return;
+  }
+  if (!img || !img.naturalWidth) {
+    if (img) img.onload = placeScroll;
+    return;
+  }
+  const box = $('#scene').getBoundingClientRect();
+  const nw = img.naturalWidth;
+  const nh = img.naturalHeight;
+  const k = Math.max(box.width / nw, box.height / nh);
+  const w = nw * k;
+  const h = nh * k;
+  const ox = (box.width - w) * info.x;
+  const oy = (box.height - h) * info.y;
+  btn.style.cssText = `left:${ox + info.x * w}px;top:${oy + info.y * h}px;width:${info.w * w}px;height:${info.h * h}px`;
+}
 function renderScroll() {
   $('#scrollArt').innerHTML = SCROLL_ART;
+  placeScroll();
   const left = todayQuests().filter((q) => !isDoneToday(q)).length;
   const badge = $('#scrollBadge');
   badge.hidden = left === 0;
@@ -2399,6 +2429,7 @@ function bindEvents() {
   });
 
   // ホーム
+  if ('ResizeObserver' in window) new ResizeObserver(() => placeScroll()).observe($('#scene'));
   $('#questScroll').addEventListener('click', () => openSheet('today'));
   $('#sceneSwitch').addEventListener('click', () => {
     state.scene = state.scene === 'field' ? 'house' : 'field';
