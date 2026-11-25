@@ -625,6 +625,7 @@ const Sound = (() => {
       const AC = window.AudioContext || window.webkitAudioContext;
       if (!AC) return null;
       ctx = new AC();
+      setTimeout(() => preloadSfx(), 0);
       master = ctx.createGain();
       master.gain.value = 0.9;
       master.connect(ctx.destination);
@@ -775,6 +776,7 @@ const Sound = (() => {
   /* --- BGM シーケンサー --- */
   // 本物の音源ファイル。Web Audio で読み込むので、ループのつなぎ目に隙間ができない
   const AUDIO_FILES = {
+    bgm_air: 'audio/celtic-whispers.mp3',
     bgm_dance: 'audio/achaidh-cheide.mp3',
     bgm_night: 'audio/dream-culture.mp3',
     amb_fire: 'audio/fireplace.mp3',
@@ -1079,9 +1081,30 @@ const Sound = (() => {
   }
 
   /* --- 効果音 --- */
+  // 効果音のファイル（あればファイルを鳴らし、なければ合成音）
+  const SFX_FILES = {
+    paper: ['audio/sfx-paper.mp3', 0.9],
+    paperClose: ['audio/sfx-paper.mp3', 0.6],
+    levelup: ['audio/sfx-levelup.mp3', 0.8],
+    buy: ['audio/sfx-buy.mp3', 0.8],
+  };
   function sfx(kind) {
     if (!state.sound.master || !state.sound.sfx) return;
     if (!ensure()) return;
+    if (SFX_FILES[kind]) {
+      const [url, vol] = SFX_FILES[kind];
+      loadBuf(url)
+        .then((buf) => {
+          const src = ctx.createBufferSource();
+          src.buffer = buf;
+          const g = ctx.createGain();
+          g.gain.value = vol;
+          src.connect(g).connect(sfxBus);
+          src.start();
+        })
+        .catch(() => {});
+      return;
+    }
     const t = ctx.currentTime + 0.02;
     const N = (n) => noteFreq(n);
     switch (kind) {
@@ -1169,6 +1192,9 @@ const Sound = (() => {
 
   /* --- 状態に合わせて鳴らす／止める --- */
   let curBgm = null;
+  function preloadSfx() {
+    Object.values(SFX_FILES).forEach(([url]) => loadBuf(url).catch(() => {}));
+  }
   function sync() {
     const wantAny = state.sound.master && ((state.sound.bgm && state.audio.bgm) || (state.sound.amb && state.audio.amb.length));
     if (!ctx && !wantAny) return;
@@ -3249,7 +3275,9 @@ function renderSettings() {
       <input type="file" id="bgFile" accept="image/*" hidden>
       <hr style="border:none;border-top:2px dashed var(--paper-line);opacity:.4;width:100%">
       <div class="field">音楽・効果音のクレジット
+        <span class="hint">「古き丘の調べ」Celtic Whispers — Alexander Nakarada (www.creatorchords.com) Licensed under Creative Commons: By Attribution 4.0</span>
         <span class="hint">「旅立ちのケルティックダンス」Achaidh Cheide ／「星降る夜のハープ」Dream Culture<br>Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0<br>https://creativecommons.org/licenses/by/4.0/</span>
+        <span class="hint">効果音：Pixabay（レベルアップ・購入の音）、紙の音</span>
         <span class="hint">「焚き火」Fireplace Sound loop（OpenGameArt.org, CC0）</span>
       </div>
     </form>`;
