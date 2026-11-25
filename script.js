@@ -26,7 +26,29 @@ const parseDay = (k) => {
   const [y, m, d] = k.split('-').map(Number);
   return new Date(y, m - 1, d);
 };
-const today = () => (DEBUG_TODAY && /^\d{4}-\d\d-\d\d$/.test(DEBUG_TODAY) ? DEBUG_TODAY : dayKey());
+// お試しモード（設定から開始。終わると開始前の状態に戻る）
+const TEST_KEY = 'todooo.test';
+let testMode = (() => {
+  try {
+    return JSON.parse(localStorage.getItem(TEST_KEY)) || null;
+  } catch (e) {
+    return null;
+  }
+})();
+const saveTest = () => {
+  try {
+    localStorage.setItem(TEST_KEY, JSON.stringify(testMode));
+  } catch (e) {
+    /* noop */
+  }
+};
+const realToday = () => (DEBUG_TODAY && /^\d{4}-\d\d-\d\d$/.test(DEBUG_TODAY) ? DEBUG_TODAY : dayKey());
+const today = () => {
+  if (!testMode || !testMode.dayOffset) return realToday();
+  const d = parseDay(realToday());
+  d.setDate(d.getDate() + testMode.dayOffset);
+  return dayKey(d);
+};
 const nowHour = () => (DEBUG_HOUR !== null && DEBUG_HOUR !== '' ? +DEBUG_HOUR : new Date().getHours());
 const daysBetween = (a, b) => Math.round((parseDay(b) - parseDay(a)) / 86400000);
 const addDays = (k, n) => {
@@ -79,7 +101,7 @@ const ICON = {
 };
 
 /* ---------------------------------------------------------
-   クエストの系統（カレンダーの「〇〇の日」になる）
+   クエストのジャンル（カレンダーの「〇〇の日」になる）
    --------------------------------------------------------- */
 const CATS = [
   { id: 'study', name: '学び', desc: '勉強・読書・調べもの', color: '#5b84c4' },
@@ -272,7 +294,7 @@ function gain(exp, coins) {
    - デイリー／緊急：その日だけ。日付が変わると消える
    - デイリー（毎日）：毎日また出てくる
    - ウィークリー：1週間の予定の、決めた曜日だけ（「今週中」はその週のあいだ）
-   - 覚え書き：消えない。クエストではないのでノルマもない
+   - メモ：消えない。クエストではないのでノルマもない
    --------------------------------------------------------- */
 const isDoneToday = (q) => q.done.includes(today());
 function isToday(q) {
@@ -491,11 +513,11 @@ function confirmModal(title, body, okLabel, onOk) {
    遊び方
    --------------------------------------------------------- */
 const TUTORIAL = [
-  ['scroll', 'クエストを追加する', 'ホームの<b>巻物</b>をタップすると、クエストの一覧が開きます。<br>やることを追加して、終わったら「完了」をタップします。<br>完了すると <b>EXP</b> と <b>コイン</b> がもらえます。'],
-  ['calendar', '3種類のクエスト', '<b>デイリー</b>：今日やること<br><b>ウィークリー</b>：1週間の中で曜日を決めて追加<br><b>緊急</b>：今日中にやりたいこと（報酬1.5倍）<br>日付が変わると、その日のクエストは自動で片づきます。'],
-  ['rest', '休むこともクエストです', '「休息」をタップするだけで完了になります。<br>休んだあとは、<b>次のクエストの EXP が2倍</b>になります。<br>忘れたくないことは「<b>覚え書き</b>」に残せます（自動で消えません）。'],
-  ['study', '冒険日誌', '完了したクエストの<b>系統</b>（学び・絆・鍛錬など）から、<br>カレンダーに「<b>学びの日</b>」「<b>絆の日</b>」のように記録されます。'],
-  ['house', '少しずつ部屋を飾る', 'コインで<b>家具や飾り</b>を購入すると、草原や家に置かれます。<br>右上の🔊で音の設定、「？」でこの説明をいつでも確認できます。'],
+  ['scroll', 'クエストを追加する', 'ホームの<b>巻物</b>をタップして、やることを追加します。<br>終わったら「完了」。<b>EXP</b> と <b>コイン</b> がもらえます。'],
+  ['calendar', '3種類のクエスト', '<b>デイリー</b>：今日やること<br><b>ウィークリー</b>：曜日を決めてやること<br><b>緊急</b>：今日中にやりたいこと（報酬1.5倍）<br>日付が変わると、その日のクエストは片づきます。'],
+  ['rest', '休むこともクエスト', '「休む」をタップするだけで完了です。<br>休んだあとは、次のクエストの <b>EXP が2倍</b>になります。<br>忘れたくないことは「<b>メモ</b>」に書いておけます。'],
+  ['study', '冒険日誌', '完了したクエストのジャンルで、<br>カレンダーに「<b>学びの日</b>」「<b>絆の日</b>」のように記録されます。'],
+  ['house', 'ショップ', 'コインで<b>家具や飾り</b>を買うと、草原や家に置かれます。<br>右上の🔊で音の設定、「？」でこの説明を見られます。'],
 ];
 function showTutorial() {
   TUTORIAL.forEach(([icon, title, body], i) => {
@@ -1218,6 +1240,7 @@ function mulberry32(a) {
   };
 }
 function timeOfDay() {
+  if (testMode && testMode.time && testMode.time !== 'auto') return testMode.time;
   const h = nowHour();
   if (h >= 5 && h < 10) return 'morning';
   if (h >= 10 && h < 16) return 'day';
@@ -1895,6 +1918,7 @@ function renderHUD() {
   $('#expFill').style.width = Math.round((into / need) * 100) + '%';
   $('.expbar').title = `次のレベルまで EXP ${need - into}`;
   $('#coinNum').textContent = state.coins.toLocaleString();
+  $('#testBadge').hidden = !testMode;
   $('#clearNum').textContent = state.clears.toLocaleString();
   const muted = !state.sound.master;
   $('#soundBtn').innerHTML = muted ? ICON.mute : ICON.speaker;
@@ -2043,7 +2067,7 @@ function openRequest(id) {
       <dl class="req-info">
         <dt>報酬</dt><dd>EXP +${exp}・コイン +${coins}</dd>
         <dt>期限</dt><dd>${deadlineOf(q)}</dd>
-        <dt>系統</dt><dd>${c.name}（${c.desc}）</dd>
+        <dt>ジャンル</dt><dd>${c.name}（${c.desc}）</dd>
         <dt>難しさ</dt><dd class="req-stars">${'★'.repeat(q.stars)}<span>${'★'.repeat(8 - q.stars)}</span></dd>
       </dl>
     </div>`,
@@ -2082,11 +2106,11 @@ function sheetToday() {
   const buff = state.tailwind > 0 ? `<div class="buff">休息ボーナス：次のクエストの EXP が <b>2倍</b>（あと${state.tailwind}回）</div>` : '';
   return `${buff}
     ${urgent.length ? sec('緊急クエスト', '#a8432f', '今日中・報酬1.5倍', urgent, '') : ''}
-    ${sec('デイリークエスト', '#c39a32', '今日やること', daily, qs.length ? 'ありません' : 'クエストはまだありません。「＋ クエストを追加」から追加できます。')}
+    ${sec('デイリークエスト', '#c39a32', '今日やること', daily, qs.length ? 'ありません' : 'クエストはまだありません。')}
     ${weekly.length ? sec('ウィークリークエスト', '#5b84c4', '今日の予定・今週中', weekly, '') : ''}
     <div class="qsection"><h3 class="qsection-head"><i class="dot" style="background:#4a9a94"></i>休息<small>いつでも</small></h3><ul class="qlist">${restCard()}</ul></div>
     <button class="add-quest" data-add="daily"><span>＋</span>クエストを追加</button>
-    <p class="sheet-note">日付が変わると、今日のクエストは自動で片づきます（繰り返し設定のデイリーは翌日も表示されます）。<br>残しておきたいことは「覚え書き」に追加してください。</p>`;
+    <p class="sheet-note">今日のクエストは、日付が変わると片づきます。<br>「毎日繰り返す」にしたものは、次の日も表示されます。</p>`;
 }
 
 function sheetWeek() {
@@ -2112,14 +2136,14 @@ function sheetWeek() {
     <div class="wday-body">${any.map((q) => wq(q, null)).join('')}<button class="wadd" data-wany="${sun}">＋ 追加</button></div></div>`;
   return `<div class="week-nav"><button class="${weekOffset === 0 ? 'is-on' : ''}" data-woff="0">今週</button><span>${fmtDay(sun)} 〜 ${fmtDay(addDays(sun, 6))}</span><button class="${weekOffset === 1 ? 'is-on' : ''}" data-woff="1">来週</button></div>
     <div class="week-grid">${cells}</div>
-    <p class="sheet-note">追加したクエストは、その日になると「今日」に表示されます。過ぎた日のクエストは自動で片づきます。</p>`;
+    <p class="sheet-note">追加したクエストは、その日になると「今日」に表示されます。</p>`;
 }
 
 function sheetMemo() {
   const memos = [...state.memos].reverse();
-  return `<p class="sheet-note" style="margin:0 0 10px">忘れたくないことを残しておけます。<b>期限はなく、日付が変わっても消えません。</b></p>
+  return `<p class="sheet-note" style="margin:0 0 10px">忘れたくないことを書いておけます。<b>日付が変わっても消えません。</b></p>
     <form class="memo-form" id="memoForm"><input type="text" id="memoInput" maxlength="80" placeholder="例：〇〇さんの誕生日は3月" autocomplete="off"><button class="btn-game" type="submit">追加</button></form>
-    ${memos.length ? `<div class="memo-list">${memos.map((m) => `<div class="memo"><span class="memo-text">${esc(m.text)}</span><span class="memo-actions"><button data-memoq="${m.id}">クエストにする</button><button data-memodel="${m.id}">削除</button></span></div>`).join('')}</div>` : '<p class="qempty" style="text-align:center">まだ覚え書きはありません。</p>'}`;
+    ${memos.length ? `<div class="memo-list">${memos.map((m) => `<div class="memo"><span class="memo-text">${esc(m.text)}</span><span class="memo-actions"><button data-memoq="${m.id}">クエストにする</button><button data-memodel="${m.id}">削除</button></span></div>`).join('')}</div>` : '<p class="qempty" style="text-align:center">メモはまだありません。</p>'}`;
 }
 
 /* --- クエストを書く --- */
@@ -2146,7 +2170,7 @@ function openAddQuest(preset = {}) {
          </div>
        </div>
        <div id="typeExtra"></div>
-       <div class="field">系統（冒険日誌のカレンダーに反映されます）
+       <div class="field">ジャンル（冒険日誌のカレンダーに反映されます）
          <div class="pick-row cats" id="pCat">
            ${CATS.map((c) => `<button type="button" class="pick" data-v="${c.id}" style="--c:${c.color}"><span style="color:${c.color}">${ICON[c.id]}</span>${c.name}</button>`).join('')}
          </div>
@@ -2210,7 +2234,7 @@ function openAddQuest(preset = {}) {
               }).join('')}<button type="button" class="pick" data-v="any">今週中<small>いつでも</small></button></div></div>`;
             $$('#pDay .pick', root).forEach((b) => b.classList.toggle('is-on', b.dataset.v === 'any' ? !!f.anyWeek : b.dataset.v === f.date));
           } else {
-            extra.innerHTML = '<p class="hint" style="margin:0">今日中にやりたいことです。一覧のいちばん上に表示され、報酬が1.5倍になります。</p>';
+            extra.innerHTML = '<p class="hint" style="margin:0">今日中にやりたいこと。いちばん上に表示され、報酬が1.5倍になります。</p>';
           }
         };
         root.addEventListener('click', (e) => {
@@ -2249,7 +2273,7 @@ function openAddQuest(preset = {}) {
 }
 
 /* =========================================================
-   冒険日誌（その日の「系統」を紋章で）
+   冒険日誌（その日の「ジャンル」を紋章で）
    ========================================================= */
 let emblemUid = 0;
 function dayInfo(entries) {
@@ -2294,14 +2318,14 @@ function weekOracleState(sun) {
   const end = addDays(sun, 6);
   if (!state.firstOpen || end < state.firstOpen) return 'none';
   if (state.letters['w:' + sun]) return 'read';
-  return today() < end ? 'locked' : 'ready';
+  return today() < end && !testMode ? 'locked' : 'ready';
 }
 function monthOracleState(mk) {
   const [y, m] = mk.split('-').map(Number);
   const last = dayKey(new Date(y, m, 0));
   if (!state.firstOpen || last < state.firstOpen) return 'none';
   if (state.letters['m:' + mk]) return 'read';
-  if (today() >= last || (mk === monthKey() && state.chapterPending)) return 'ready';
+  if (today() >= last || testMode || (mk === monthKey() && state.chapterPending)) return 'ready';
   return 'locked';
 }
 const sealIcon = (st) => (st === 'locked' ? ICON.lock : st === 'read' ? ICON.seal : ICON.letter);
@@ -2314,7 +2338,7 @@ function renderJournal() {
   const t = today();
   $('#monthLabel').innerHTML = `<small>${y}年</small>${m}月`;
   const monthDays = Object.keys(byDay).filter((d) => d.startsWith(calMonth)).length;
-  $('#bookSub').textContent = monthDays ? `記録のある日：${monthDays}日` : 'クエストを完了すると、その日の記録が表示されます';
+  $('#bookSub').textContent = monthDays ? `記録のある日：${monthDays}日` : 'クエストを完了すると、ここに記録されます';
   const firstMonth = state.firstOpen ? monthKey(state.firstOpen) : monthKey();
   $('#prevMonth').disabled = calMonth <= firstMonth;
   $('#nextMonth').disabled = calMonth >= monthKey();
@@ -2372,7 +2396,7 @@ function renderDayDetail(byDay) {
       .join('');
   } else if (selectedDay < t && state.firstOpen && selectedDay >= state.firstOpen) body = '<p class="note">記録はありません。</p>';
   else if (selectedDay < t) body = '<p class="note">利用を始める前の日です。</p>';
-  else if (selectedDay === t) body = '<p class="note">今日の記録はまだありません。クエストを完了すると、ここに表示されます。</p>';
+  else if (selectedDay === t) body = '<p class="note">今日の記録はまだありません。</p>';
   else body = '<p class="note">まだ先の日です。</p>';
   $('#dayDetail').innerHTML = `<h3>${fmtDay(selectedDay)} の記録</h3>${body}`;
 }
@@ -2390,9 +2414,9 @@ function renderMonthStats(byDay) {
 }
 
 function renderLegend() {
-  $('#legendBox').innerHTML = `<h3>系統について</h3>
+  $('#legendBox').innerHTML = `<h3>ジャンルについて</h3>
     <div class="legend">${CATS.map((c) => `<div class="legend-item"><span style="color:${c.color}">${ICON[c.id]}</span><span>${c.name}の日<small>${c.desc}</small></span></div>`).join('')}</div>
-    <p class="fine" style="margin-top:10px">完了したクエストの系統と★の数から、その日の系統が決まります。2つが同程度の場合は「学びと絆の日」のように表示されます。金色の点は完了した数です。</p>`;
+    <p class="fine" style="margin-top:10px">その日に完了したクエストのジャンルで決まります。金色の点は、完了した数です。</p>`;
 }
 
 /* =========================================================
@@ -2404,7 +2428,7 @@ const ORACLE_SYSTEM = `あなたは自己管理アプリ「冒険日誌」で、
 - 比喩や大げさな表現、長い前置きは使わない。
 - 完了した数で評価しない。記録が少ない期間や休息が多い期間は「しっかり休めたこと」を肯定する。
 - クエスト名を具体的に挙げて、取り組んだことを認める。
-- どの系統（学び・務め・暮らし・絆・鍛錬・創作・休息）が多かったかに触れる。
+- どのジャンル（学び・務め・暮らし・絆・鍛錬・創作・休息）が多かったかに触れる。
 - 助言、改善案、「もっと」「次は頑張りましょう」などの表現は使わない。
 - マークダウン記号や署名は使わない。`;
 
@@ -2426,7 +2450,7 @@ function mostCommon(arr) {
   return best && best[1] >= 2 ? best : null;
 }
 const entriesAsText = (entries) =>
-  entries.length ? entries.map((e) => `${fmtDay(e.d)} 「${e.t}」 系統:${cat(e.cat).name} ★${e.stars}`).join('\n') : '（記録なし）';
+  entries.length ? entries.map((e) => `${fmtDay(e.d)} 「${e.t}」 ジャンル:${cat(e.cat).name} ★${e.stars}`).join('\n') : '（記録なし）';
 
 async function callGemini(prompt) {
   const { geminiKey, model } = state.settings;
@@ -2483,7 +2507,7 @@ async function makeLetter(kind, from, to) {
     const prompt =
       kind === 'week'
         ? `旅人の名前：${name}\n期間：${fmtDay(from)}〜${fmtDay(to)}\n記録：\n${entriesAsText(entries)}\n\nこの1週間のふりかえりを150〜250字で書いてください。`
-        : `旅人の名前：${name}\nレベル：${levelInfo().lv}（称号「${titleFor(levelInfo().lv)}」）\n期間：${fmtDay(from)}〜${fmtDay(to)}\n記録：\n${entriesAsText(entries)}\n\nこの1か月のふりかえりを200〜300字で書いてください。どの系統が中心の月だったかと、大切にしていそうな習慣に触れてください。`;
+        : `旅人の名前：${name}\nレベル：${levelInfo().lv}（称号「${titleFor(levelInfo().lv)}」）\n期間：${fmtDay(from)}〜${fmtDay(to)}\n記録：\n${entriesAsText(entries)}\n\nこの1か月のふりかえりを200〜300字で書いてください。どのジャンルが中心の月だったかと、大切にしていそうな習慣に触れてください。`;
     try {
       return { text: await callGemini(prompt), ai: true };
     } catch (e) {
@@ -2623,12 +2647,13 @@ function renderSettings() {
   const s = state.settings;
   $('#settingsBoard').innerHTML = `
     <form class="form" id="settingsForm">
+      <div class="test-box">${testPanel()}</div>
       <label>プレイヤー名<input type="text" name="name" maxlength="20" value="${esc(s.name)}"></label>
       <label>Gemini API キー（任意）
         <input type="password" name="geminiKey" value="${esc(s.geminiKey)}" placeholder="AIza..." autocomplete="off">
-        <span class="hint">入力すると、ふりかえりの文章を AI が作成します。キーはこの端末にのみ保存され、文章の作成時に Google に直接送信されます。</span>
+        <span class="hint">入力すると、ふりかえりを AI が書きます。キーはこの端末にだけ保存され、ふりかえりを作るときだけ Google に送られます。</span>
       </label>
-      <label>モデル名<input type="text" name="model" value="${esc(s.model)}"></label>
+      <label>AI のモデル名（ふつうは変更不要）<input type="text" name="model" value="${esc(s.model)}"></label>
       <button class="btn-game green wide" type="submit">保存</button>
       <hr style="border:none;border-top:2px dashed var(--paper-line);opacity:.4;width:100%">
       <div class="row-btns">
@@ -2638,10 +2663,10 @@ function renderSettings() {
         <button type="button" class="btn-plain" id="importDataBtn">データを読み込む</button>
         <button type="button" class="btn-plain danger" id="resetBtn">すべてのデータを削除</button>
       </div>
-      <p class="fine">データはこのブラウザにのみ保存されます。機種変更の際は「データを書き出す」でバックアップしてください。</p>
+      <p class="fine">データはこの端末のブラウザにだけ保存されます。機種変更のときは「データを書き出す」で保存してください。</p>
       <hr style="border:none;border-top:2px dashed var(--paper-line);opacity:.4;width:100%">
       <div class="field">ホームの背景画像
-        <span class="hint">好きな画像をホームの背景に設定できます。画像はこの端末にのみ保存され、外部には送信されません。横長の画像がおすすめです。</span>
+        <span class="hint">好きな画像をホームの背景にできます。画像はこの端末にだけ保存されます。</span>
       </div>
       ${['field', 'house']
         .map(
@@ -2652,6 +2677,49 @@ function renderSettings() {
         .join('')}
       <input type="file" id="bgFile" accept="image/*" hidden>
     </form>`;
+}
+function testPanel() {
+  if (!testMode)
+    return `<div class="field">お試しモード
+        <span class="hint">コインとレベルを増やして、すべての機能を試せます。終わると、始める前の状態に戻ります。</span></div>
+      <div class="row-btns"><button type="button" class="btn-plain" id="testStart">お試しモードを始める</button></div>`;
+  const times = [['auto', '自動'], ['morning', '朝'], ['day', '昼'], ['evening', '夕方'], ['night', '夜']];
+  return `<div class="field">お試しモード中
+      <span class="hint">今の日付：${fmtDay(today())}</span></div>
+    <div class="field">時間帯
+      <div class="row-btns">${times.map(([k, v]) => `<button type="button" class="btn-plain${(testMode.time || 'auto') === k ? ' is-on' : ''}" data-testtime="${k}">${v}</button>`).join('')}</div></div>
+    <div class="row-btns">
+      <button type="button" class="btn-plain" id="testNextDay">次の日に進める</button>
+      <button type="button" class="btn-plain" id="testCoins">コインを追加</button>
+      <button type="button" class="btn-plain danger" id="testEnd">お試しモードを終わる</button>
+    </div>`;
+}
+function startTest() {
+  try {
+    localStorage.setItem(STORE_KEY + '.backup', JSON.stringify(state));
+  } catch (e) {
+    toast('お試しモードを始められませんでした');
+    return;
+  }
+  testMode = { time: 'auto', dayOffset: 0 };
+  saveTest();
+  let exp = 0;
+  for (let lv = 1; lv < 12; lv++) exp += stepFor(lv);
+  state.exp = Math.max(state.exp, exp);
+  state.coins = Math.max(state.coins, 99999);
+  state.fragments = Math.max(state.fragments, 50);
+  save();
+  renderAll();
+  toast('お試しモードを始めました');
+}
+function endTest() {
+  confirmModal('お試しモードを終わる', 'お試しモード中の変更はすべて取り消され、始める前の状態に戻ります。', '終わる', () => {
+    const backup = localStorage.getItem(STORE_KEY + '.backup');
+    if (backup) localStorage.setItem(STORE_KEY, backup);
+    localStorage.removeItem(STORE_KEY + '.backup');
+    localStorage.removeItem(TEST_KEY);
+    location.reload();
+  });
 }
 
 /* =========================================================
@@ -2664,7 +2732,7 @@ function renderSoundPanel() {
   const ownedAmb = SOUNDS.filter((c) => c.cat === 'amb' && state.owned.includes(c.id));
   $('#soundPanel').innerHTML = `
     <h3>音の設定</h3>
-    <div class="sw-row master"><span>すべての音<small>オフにするとすべての音が止まります</small></span>${sw('master', S.master)}</div>
+    <div class="sw-row master"><span>すべての音<small>オフにすると、すべての音が止まります</small></span>${sw('master', S.master)}</div>
     <div class="sw-row"><span>BGM</span>${sw('bgm', S.bgm)}</div>
     <div class="sub-opts${S.bgm && S.master ? '' : ' off'}">
       <div class="track-opts">
@@ -2930,6 +2998,31 @@ function bindEvents() {
       toggleSoundPanel(true);
     }
     if (id === 'tutorialBtn') showTutorial();
+    if (id === 'testStart') startTest();
+    if (id === 'testEnd') endTest();
+    if (id === 'testCoins') {
+      state.coins += 10000;
+      save();
+      renderHUD();
+      toast('コインを 10,000 追加しました');
+    }
+    if (id === 'testNextDay') {
+      testMode.dayOffset = (testMode.dayOffset || 0) + 1;
+      saveTest();
+      dailyBonus();
+      calMonth = monthKey();
+      selectedDay = today();
+      renderAll();
+      toast(`${fmtDay(today())} になりました`);
+    }
+    const tt = e.target.closest('[data-testtime]');
+    if (tt) {
+      testMode.time = tt.dataset.testtime;
+      saveTest();
+      renderSettings();
+      renderScene(true);
+      toast('時間帯を変えました');
+    }
     if (id === 'exportBtn') {
       const blob = new Blob([JSON.stringify({ ...state, settings: { ...state.settings, geminiKey: '' } }, null, 2)], { type: 'application/json' });
       const a = document.createElement('a');
