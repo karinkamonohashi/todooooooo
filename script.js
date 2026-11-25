@@ -159,7 +159,6 @@ const SOUNDS = [
   { id: 'amb_fire', cat: 'amb', icon: 'flame', name: '焚き火', desc: '環境音｜パチパチと薪がはぜる音', price: 0 },
   { id: 'amb_rain', cat: 'amb', icon: 'rain', name: '静寂の森の雨音', desc: '環境音｜葉に落ちる雨', price: 60, frag: 3 },
   { id: 'amb_wind', cat: 'amb', icon: 'wind', name: '丘をわたる風', desc: '環境音｜遠くまで吹き抜ける風', price: 50, frag: 2 },
-  { id: 'amb_tavern', cat: 'amb', icon: 'mug', name: '夜の酒場のざわめき', desc: '環境音｜話し声と杯の音', price: 80, frag: 3 },
   { id: 'bgm_dance', cat: 'bgm', icon: 'note', name: '旅立ちのケルティックダンス', desc: 'BGM｜笛が跳ねる軽快な曲', price: 100, frag: 4 },
   { id: 'bgm_night', cat: 'bgm', icon: 'stars', name: '星降る夜のハープ', desc: 'BGM｜寝る前向けの静かな曲', price: 90, frag: 4 },
 ];
@@ -238,6 +237,9 @@ function loadState() {
   }
 }
 let state = loadState();
+// 外した音（酒場）は持ち物・再生リストからも外す
+state.owned = state.owned.filter((id) => id !== 'amb_tavern');
+state.audio.amb = state.audio.amb.filter((id) => id !== 'amb_tavern');
 const save = () => {
   try {
     localStorage.setItem(STORE_KEY, JSON.stringify(state));
@@ -1085,7 +1087,7 @@ const Sound = (() => {
   const SFX_FILES = {
     paper: ['audio/sfx-paper.mp3', 0.9],
     paperClose: ['audio/sfx-paper.mp3', 0.6],
-    levelup: ['audio/sfx-levelup.mp3', 0.8],
+    complete: ['audio/sfx-levelup.mp3', 0.8], // クエスト達成の音
     buy: ['audio/sfx-buy.mp3', 0.8],
     talk: ['audio/sfx-talk.mp3', 0.7],
   };
@@ -2854,7 +2856,6 @@ const Say = (() => {
     box.classList.remove('is-done');
     text.textContent = '';
     live.textContent = line; // 読み上げは1行まとめて
-    Sound.sfx('talk'); // 会話の窓の音
     if (reducedMotion() || cur.opts.instant) return finishLine();
     const step = () => {
       shown++;
@@ -2876,6 +2877,7 @@ const Say = (() => {
   function advance() {
     if (!cur) return;
     if (!done) return finishLine();
+    Sound.sfx('talk'); // タップして次へ進むときの音
     cur.i++;
     if (cur.i < cur.lines.length) return showLine();
     const fin = cur;
@@ -3279,7 +3281,7 @@ function renderSettings() {
       <div class="field">音楽・効果音のクレジット
         <span class="hint">「古き丘の調べ」Celtic Whispers — Alexander Nakarada (www.creatorchords.com) Licensed under Creative Commons: By Attribution 4.0</span>
         <span class="hint">「旅立ちのケルティックダンス」Achaidh Cheide ／「星降る夜のハープ」Dream Culture<br>Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0<br>https://creativecommons.org/licenses/by/4.0/</span>
-        <span class="hint">効果音：Pixabay（レベルアップ・購入の音）、紙の音</span>
+        <span class="hint">効果音：Pixabay（クエスト達成・購入の音）、紙の音、会話の窓の音</span>
         <span class="hint">「焚き火」Fireplace Sound loop（OpenGameArt.org, CC0）</span>
       </div>
     </form>`;

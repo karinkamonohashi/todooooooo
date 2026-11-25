@@ -6,7 +6,7 @@
 | 旅立ちのケルティックダンス | Achaidh Cheide | Kevin MacLeod | CC BY 4.0（作者名の表記が必要） | https://incompetech.com |
 | 星降る夜のハープ | Dream Culture | Kevin MacLeod | CC BY 4.0（作者名の表記が必要） | https://incompetech.com |
 | 焚き火 | Fireplace Sound loop (fire.wav) | OpenGameArt の投稿者 | CC0 | https://opengameart.org/content/fireplace-sound-loop |
-| レベルアップの音 | level_clear | u_u4pf5h7zip | Pixabay Content License | https://pixabay.com |
+| クエスト達成の音 | level_clear | u_u4pf5h7zip | Pixabay Content License | https://pixabay.com |
 | 購入の音 | purchase-success | freesound_gamestudio | Pixabay Content License | https://pixabay.com |
 | 紙の音 | （ユーザーが用意。入手元は確認中） | | | |
 | 会話の窓の音 | （ユーザーが用意。入手元は確認中） | | | |
