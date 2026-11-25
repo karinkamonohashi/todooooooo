@@ -1830,3 +1830,77 @@ button.chest-slot:hover { background: rgba(255, 230, 190, 0.08); }
 .shelf-item.is-buying .si-art { animation: item-bought 0.56s ease; }
 @keyframes item-bought { 40% { transform: translateY(-8px) scale(1.08); filter: drop-shadow(0 0 10px rgba(245, 211, 74, 0.9)); } }
 @media (prefers-reduced-motion: reduce) { .shelf-item.is-buying .si-art { animation: none; } }
+
+/* ===== 画面の流れ：景色 → 巻物／地図（メニューなし・1画面ずつ） ===== */
+:root { --navh: 0px; }
+.navbar, .scene-switch, .ftab[data-stab="house"] { display: none !important; }
+.app { padding-bottom: env(safe-area-inset-bottom); }
+@media (min-width: 1000px) {
+  .app { display: block; height: auto; overflow: visible; }
+  .view { max-width: 1100px; margin: 0 auto; overflow: visible; padding: 18px 22px 40px; }
+  #view-quest { border-right: none; box-shadow: none; max-width: 980px; }
+  #view-settings { max-width: 720px; }
+}
+/* ホームは景色だけを画面いっぱいに */
+#view-home { padding: 0; max-width: none; }
+.scene-frame { height: calc(100dvh - 76px - env(safe-area-inset-top)); min-height: 360px; border: none; border-radius: 0; box-shadow: none; }
+@media (max-width: 560px) { .scene-frame { height: calc(100dvh - 66px - env(safe-area-inset-top)); } }
+.map-open {
+  position: absolute; z-index: 6;
+  right: max(16px, env(safe-area-inset-right)); bottom: calc(16px + env(safe-area-inset-bottom));
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 10px 14px 8px;
+  border: 2px solid var(--frame-light); border-radius: 14px;
+  background: rgba(46, 33, 24, 0.82);
+  color: #f6eedd;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.35);
+  backdrop-filter: blur(2px);
+}
+.map-open:hover { background: rgba(62, 45, 32, 0.9); }
+.map-open:focus-visible { outline: 3px solid var(--price); outline-offset: 2px; }
+.map-open-icon svg { width: 34px; height: 34px; color: var(--price); }
+.map-open-label { font-family: var(--font-head); font-size: 1rem; letter-spacing: 0.12em; }
+/* 戻る */
+.place-bar { display: flex; align-items: center; margin: 0 0 6px; }
+.back-btn {
+  display: inline-flex; align-items: center; gap: 6px;
+  padding: 6px 16px 6px 12px;
+  border: 2px solid var(--paper-line); border-radius: 99px;
+  background: var(--paper); color: var(--ink);
+  font-weight: 800; font-size: 0.9rem;
+}
+.back-btn span { font-size: 1.3rem; line-height: 1; }
+.back-btn:hover { background: #fff8e6; }
+.back-btn:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+/* 仮の地図：紙と文字だけ */
+.town-board {
+  position: relative;
+  padding: 28px 18px 32px;
+  background-color: #ead9b0;
+  background-image:
+    var(--paper-tex),
+    linear-gradient(rgba(90, 70, 40, 0.1) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(90, 70, 40, 0.1) 1px, transparent 1px),
+    radial-gradient(ellipse at center, #f1e4c2 30%, #d9c391 100%);
+  background-size: 240px, 48px 48px, 48px 48px, 100% 100%;
+  border: 12px solid transparent;
+  border-image: repeating-linear-gradient(45deg, #5a4632 0 7px, #e3cfa3 7px 14px) 12;
+  box-shadow: inset 0 0 0 2px #5a4632, inset 0 0 40px rgba(110, 80, 40, 0.25), 0 8px 22px rgba(0, 0, 0, 0.25);
+}
+.town-note { margin: 0 0 18px; text-align: center; font-family: var(--font-head); color: #6b5640; letter-spacing: 0.1em; }
+.town-places { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 240px), 1fr)); gap: 18px; max-width: 640px; margin: 0 auto; }
+.town-place {
+  display: flex; flex-direction: column; align-items: center; gap: 6px;
+  padding: 22px 16px 18px;
+  border: 2px solid #5a4632; border-radius: 6px;
+  background: rgba(255, 250, 235, 0.7);
+  color: #3e2f23;
+  box-shadow: 0 3px 0 #5a4632;
+  transition: transform 0.12s ease, box-shadow 0.12s ease, background 0.12s ease;
+}
+.town-place:hover { transform: translateY(-2px); box-shadow: 0 5px 0 #5a4632; background: #fffaf0; }
+.town-place:active { transform: translateY(2px); box-shadow: 0 1px 0 #5a4632; }
+.town-place:focus-visible { outline: 3px solid var(--gold); outline-offset: 3px; }
+.tp-icon svg { width: 44px; height: 44px; color: #8a5a1f; }
+.tp-name { font-family: var(--font-head); font-size: 1.5rem; letter-spacing: 0.1em; }
+.tp-desc { font-size: 0.84rem; color: #7a6553; font-weight: 700; }

@@ -2261,7 +2261,7 @@ function stampNote(note, id) {
   Sound.sfx('stamp');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   setTimeout(() => {
-    const target = $('.nav-btn[data-view="journal"]');
+    const target = [$('#mapOpen'), $('#view-quest .back-btn')].find((x) => x && x.offsetParent);
     if (target && !reduce) {
       const a = note.getBoundingClientRect();
       const b = target.getBoundingClientRect();
@@ -3022,7 +3022,7 @@ async function openLetter(key) {
 /* =========================================================
    ショップ
    ========================================================= */
-let shopTab = 'house';
+let shopTab = 'field';
 // 背景が絵のときは、同じ絵柄の家具の絵があるものだけ置く
 function decorPlaceable(d) {
   return !ImageStore.bg(d.scene) || !!ImageStore.item(d.id);
@@ -3338,7 +3338,8 @@ function toggleSoundPanel(open) {
 /* =========================================================
    画面切り替え
    ========================================================= */
-const isDesktop = () => matchMedia('(min-width: 1000px)').matches;
+// 画面は常に1つずつ（PCでも分割しない）
+const isDesktop = () => false;
 let currentView = 'home';
 let currentPane = 'home';
 function applyViews() {
@@ -3366,6 +3367,43 @@ function showView(name) {
 function renderAll() {
   renderHUD();
   showView(currentView);
+}
+
+
+/* =========================================================
+   場所の移動：ホーム → 巻物（クエスト）／地図 → ショップ・冒険日誌
+   各場所には「戻る」だけを置く
+   ========================================================= */
+const PLACE_BACK = { quest: 'home', map: 'home', shop: 'map', journal: 'map', settings: 'home' };
+const PLACE_BACK_LABEL = { home: '景色にもどる', map: '地図にもどる' };
+function setupPlaces() {
+  state.scene = 'field';
+  Object.entries(PLACE_BACK).forEach(([view, back]) => {
+    const sec = $(`#view-${view}`);
+    if (!sec || $('.place-bar', sec)) return;
+    const bar = document.createElement('div');
+    bar.className = 'place-bar';
+    bar.innerHTML = `<button class="back-btn" data-back="${back}"><span aria-hidden="true">‹</span>${PLACE_BACK_LABEL[back]}</button>`;
+    sec.prepend(bar);
+  });
+  document.addEventListener('click', (e) => {
+    const back = e.target.closest('[data-back]');
+    if (back) {
+      Sound.sfx('paperClose');
+      showView(back.dataset.back);
+      return;
+    }
+    const go = e.target.closest('.town-place[data-go]');
+    if (go) {
+      Sound.sfx('paper');
+      showView(go.dataset.go);
+    }
+  });
+  $('#mapOpen').addEventListener('click', () => {
+    Sound.sfx('paper');
+    showView('map');
+  });
+  $('#gearBtn').addEventListener('click', () => showView('settings'));
 }
 
 /* =========================================================
@@ -3714,6 +3752,7 @@ function bindEvents() {
    ========================================================= */
 (async function init() {
   bindEvents();
+  setupPlaces();
   if (!state.tutorialDone) {
     state.tutorialDone = true;
     seedStarter();
