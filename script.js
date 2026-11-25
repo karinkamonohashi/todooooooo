@@ -299,6 +299,7 @@ function gain(exp, coins) {
 const isDoneToday = (q) => q.done.includes(today());
 function isToday(q) {
   const t = today();
+  if (q.tut) return !q.done.length || q.done.includes(t);
   if (q.type === 'daily') return q.repeat || q.date === t;
   if (q.type === 'urgent') return q.date === t;
   return q.date === t || q.anyWeek === sundayOf(t);
@@ -317,6 +318,7 @@ function purgeExpired() {
   const before = state.quests.length;
   state.quests = state.quests.filter((q) => {
     if (q.type === 'daily' && q.repeat) return true;
+    if (q.tut && !q.done.length) return true;
     if (q.anyWeek) return addDays(q.anyWeek, 6) >= t;
     return q.date >= t;
   });
@@ -325,10 +327,12 @@ function purgeExpired() {
 
 function addQuest(data) {
   const q = { id: uid(), done: [], created: today(), ...data };
+  pinnedNew = q.id;
   state.quests.push(q);
   save();
   Sound.sfx('write');
   toast(`「${q.title}」を追加しました`);
+  if (!q.tut) setTimeout(() => autoTut(2), 600);
 }
 
 function completeQuest(id, el) {
@@ -1050,6 +1054,34 @@ const Sound = (() => {
         break;
       case 'letter':
         ['F#5', 'A5', 'D6'].forEach((n, i) => bell(t + i * 0.22, N(n), 3, 0.05, sfxBus));
+        break;
+      case 'stamp': {
+        // はんこの「ポン」
+        const o = ctx.createOscillator();
+        o.frequency.setValueAtTime(150, t);
+        o.frequency.exponentialRampToValueAtTime(55, t + 0.12);
+        const g = ctx.createGain();
+        env(g, t, 0.55, 0.004, 0.18);
+        o.connect(g).connect(sfxBus);
+        o.start(t);
+        o.stop(t + 0.25);
+        const src = ctx.createBufferSource();
+        src.buffer = noise('white');
+        const lp = ctx.createBiquadFilter();
+        lp.type = 'lowpass';
+        lp.frequency.value = 900;
+        const ng = ctx.createGain();
+        env(ng, t, 0.3, 0.002, 0.06);
+        src.connect(lp).connect(ng).connect(sfxBus);
+        src.start(t, Math.random() * 3, 0.1);
+        break;
+      }
+      case 'night':
+        ['A5', 'F#5', 'D5', 'A4'].forEach((n, i) => harp(t + i * 0.28, N(n), 2.2, 0.12, sfxBus));
+        break;
+      case 'morning':
+        ['D5', 'A5', 'D6'].forEach((n, i) => bell(t + i * 0.18, N(n), 2.5, 0.06, sfxBus));
+        harp(t + 0.5, N('F#6'), 2, 0.08, sfxBus);
         break;
       case 'paper':
       case 'paperClose': {
@@ -2004,6 +2036,7 @@ let weekOffset = 0;
 // ホームの巻物をタップ → クエスト一覧へ（紙をめくる音）
 function openSheet(tab) {
   if (tab) sheetTab = tab;
+  setTimeout(() => autoTut(1), 700);
   Sound.sfx('paper');
   state.openedScroll = true;
   save();
@@ -2052,10 +2085,21 @@ function openRequest(id) {
   const buttons = [{ label: '閉じる' }];
   if (!done && isToday(q))
     buttons.push({
-      label: '完了',
+      label: '達成のはんこを押す',
       cls: q.type === 'urgent' ? 'red' : 'green',
-      onClick() {
-        completeQuest(q.id, $('#modalActions [data-mi="1"]'));
+      onClick(root) {
+        const paper = $('.req', root);
+        const mark = document.createElement('span');
+        mark.className = 'stamp-mark';
+        mark.textContent = '達成';
+        paper.appendChild(mark);
+        Sound.sfx('stamp');
+        $$('#modalActions button').forEach((b) => (b.disabled = true));
+        setTimeout(() => {
+          completeQuest(q.id, mark);
+          nextModal();
+        }, 700);
+        return false;
       },
     });
   showModal(
@@ -2090,27 +2134,135 @@ function renderSheet() {
   $('#dateBanner').textContent = `${tp.getFullYear()}/${pad(tp.getMonth() + 1)}/${pad(tp.getDate())}（${WEEKDAYS[tp.getDay()]}）`;
   $$('#sheetTabs .stab').forEach((b) => b.classList.toggle('is-on', b.dataset.tab === sheetTab));
   const box = $('#sheetContent');
+  $('.quest-board').classList.toggle('is-wood', sheetTab === 'today');
   if (sheetTab === 'today') box.innerHTML = sheetToday();
   if (sheetTab === 'week') box.innerHTML = sheetWeek();
   if (sheetTab === 'memo') box.innerHTML = sheetMemo();
 }
 
+const tiltOf = (id) => ((([...id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 7) - 3) * 0.7).toFixed(1);
+function noteCard(q) {
+  const c = cat(q.cat);
+  const { exp, coins } = rewardFor(q, state.tailwind > 0);
+  const meta = [q.repeat ? '毎日' : '', q.anyWeek ? '今週中' : ''].filter(Boolean).join('・');
+  return `<li class="note${q.type === 'urgent' ? ' is-urgent' : ''}${q.tut ? ' is-tut' : ''}${q.id === pinnedNew ? ' pin-in' : ''}" style="--tilt:${tiltOf(q.id)}deg" data-note="${q.id}">
+    <span class="pin" aria-hidden="true"></span>
+    ${q.type === 'urgent' ? '<span class="note-tag">緊急</span>' : ''}
+    <button class="note-body" data-open="${q.id}" aria-label="${esc(q.title)} の依頼書を開く">
+      <span class="note-icon" style="color:${c.color}">${ICON[c.id]}</span>
+      <span class="note-title">${esc(q.title)}</span>
+      <span class="note-stars">${'★'.repeat(q.stars)}</span>
+      <span class="note-reward">EXP +${exp}・コイン +${coins}${meta ? `<br>${meta}` : ''}</span>
+    </button>
+    <button class="stamp-btn" data-done="${q.id}" aria-label="${esc(q.title)} を達成にする"><span>達成</span></button>
+    ${q.tut ? '' : `<button class="note-del" data-del="${q.id}" aria-label="${esc(q.title)} を削除">×</button>`}
+  </li>`;
+}
+function restNote() {
+  if (restDoneToday()) return '';
+  return `<li class="note is-rest" style="--tilt:-1.2deg">
+    <span class="pin" aria-hidden="true"></span>
+    <div class="note-body">
+      <span class="note-icon" style="color:#3f8a86">${ICON.rest}</span>
+      <span class="note-title">宿屋で休む</span>
+      <span class="note-reward">今日はゆっくり休む<br>EXP +10・コイン +5・次の EXP 2倍</span>
+    </div>
+    <button class="stamp-btn inn" data-rest aria-label="宿屋で休む"><span>休む</span></button>
+  </li>`;
+}
+let pinnedNew = null;
 function sheetToday() {
   const qs = todayQuests();
-  const urgent = sortQ(qs.filter((q) => q.type === 'urgent'));
-  const daily = sortQ(qs.filter((q) => q.type === 'daily'));
-  const weekly = sortQ(qs.filter((q) => q.type === 'weekly'));
-  const sec = (title, color, sub, list, empty) =>
-    `<div class="qsection"><h3 class="qsection-head"><i class="dot" style="background:${color}"></i>${title}<small>${sub}</small></h3>
-      ${list.length ? `<ul class="qlist">${list.map(questCard).join('')}</ul>` : `<p class="qempty">${empty}</p>`}</div>`;
+  const open = (list) => list.filter((q) => !isDoneToday(q)).sort((x, y) => (y.tut ? 1 : 0) - (x.tut ? 1 : 0) || (x.tut || 0) - (y.tut || 0) || y.stars - x.stars);
+  const urgent = open(qs.filter((q) => q.type === 'urgent'));
+  const daily = open(qs.filter((q) => q.type === 'daily'));
+  const weekly = open(qs.filter((q) => q.type === 'weekly'));
+  const done = qs.filter(isDoneToday);
+  const sec = (title, list, extra = '') =>
+    list.length || extra ? `<div class="board-sec"><h3 class="plaque">${title}</h3><ul class="notes">${list.map(noteCard).join('')}${extra}</ul></div>` : '';
   const buff = state.tailwind > 0 ? `<div class="buff">休息ボーナス：次のクエストの EXP が <b>2倍</b>（あと${state.tailwind}回）</div>` : '';
+  const blank = `<li class="note is-blank" style="--tilt:0.8deg"><button class="note-body" data-add="daily"><span class="note-icon">${QUILL}</span><span class="note-title">依頼を書く</span></button></li>`;
+  const tray = done.length || restDoneToday()
+    ? `<details class="done-tray"><summary><span class="tray-stack" aria-hidden="true"></span>今日の達成　<b>${done.length + (restDoneToday() ? 1 : 0)}</b> 枚</summary>
+        <ul>${done.map((q) => `<li><span class="mini-stamp">達成</span>${esc(q.title)}</li>`).join('')}${restDoneToday() ? '<li><span class="mini-stamp">休息</span>宿屋で休んだ</li>' : ''}</ul></details>`
+    : '';
+  pinnedNew = null;
   return `${buff}
-    ${urgent.length ? sec('緊急クエスト', '#a8432f', '今日中・報酬1.5倍', urgent, '') : ''}
-    ${sec('デイリークエスト', '#c39a32', '今日やること', daily, qs.length ? 'ありません' : 'クエストはまだありません。')}
-    ${weekly.length ? sec('ウィークリークエスト', '#5b84c4', '今日の予定・今週中', weekly, '') : ''}
-    <div class="qsection"><h3 class="qsection-head"><i class="dot" style="background:#4a9a94"></i>休息<small>いつでも</small></h3><ul class="qlist">${restCard()}</ul></div>
-    <button class="add-quest" data-add="daily"><span>＋</span>クエストを追加</button>
-    <p class="sheet-note">今日のクエストは、日付が変わると片づきます。<br>「毎日繰り返す」にしたものは、次の日も表示されます。</p>`;
+    ${sec('緊急', urgent)}
+    ${sec('依頼', [...daily, ...weekly], blank + restNote())}
+    ${tray}
+    <p class="sheet-note">今日の依頼は、日付が変わると片づきます。<br>「毎日繰り返す」にしたものは、次の日も貼り出されます。</p>`;
+}
+const QUILL = svg('<path class="ico-line" d="M20 3C12 4 7 9 5 17 M20 3c-1 6-5 10-11 11 M5 17l-1 4 M9 21h11"/>');
+
+// はんこを押す → 依頼書が冒険日誌へ飛んでいく
+function stampNote(note, id) {
+  if (!note || note.classList.contains('is-stamped')) return;
+  note.classList.add('is-stamped');
+  note.querySelectorAll('button').forEach((b) => (b.disabled = true));
+  const mark = document.createElement('span');
+  mark.className = 'stamp-mark';
+  mark.textContent = '達成';
+  note.appendChild(mark);
+  Sound.sfx('stamp');
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  setTimeout(() => {
+    const target = $('.nav-btn[data-view="journal"]');
+    if (target && !reduce) {
+      const a = note.getBoundingClientRect();
+      const b = target.getBoundingClientRect();
+      note.style.setProperty('--fx', `${b.left + b.width / 2 - (a.left + a.width / 2)}px`);
+      note.style.setProperty('--fy', `${b.top + b.height / 2 - (a.top + a.height / 2)}px`);
+      note.classList.add('flying');
+    }
+    completeQuest(id, mark);
+  }, reduce ? 150 : 420);
+}
+// 最初のクエストを自動で達成にする
+function autoTut(n) {
+  const q = state.quests.find((x) => x.tut === n && !x.done.length);
+  if (!q) return;
+  const note = $(`[data-note="${q.id}"]`);
+  if (note && note.offsetParent) stampNote(note, q.id);
+  else completeQuest(q.id, document.body);
+}
+function seedStarter() {
+  if (state.starterSeeded) return;
+  state.starterSeeded = true;
+  const t = today();
+  [
+    [1, 'ホームの巻物を開く', 1],
+    [2, '自分の依頼を1つ書く', 2],
+    [3, 'この依頼書に「達成」のはんこを押す', 1],
+  ].forEach(([n, title, stars]) => state.quests.push({ id: uid(), tut: n, title, type: 'daily', cat: 'life', stars, date: t, done: [], created: t }));
+  save();
+}
+
+// 宿屋で休む：夜になって、朝が来る
+function innSequence(btn) {
+  if (restDoneToday() || $('.inn-overlay')) return;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const ov = document.createElement('div');
+  ov.className = 'inn-overlay';
+  ov.setAttribute('role', 'status');
+  ov.innerHTML = `<div class="inn-icon">${ICON.rest}</div><p class="inn-text">おやすみなさい</p>`;
+  document.body.appendChild(ov);
+  Sound.sfx('night');
+  requestAnimationFrame(() => ov.classList.add('is-night'));
+  const t1 = reduce ? 400 : 1900;
+  const t2 = reduce ? 400 : 1300;
+  setTimeout(() => {
+    ov.classList.add('is-morning');
+    ov.querySelector('.inn-icon').innerHTML = ICON.sun;
+    ov.querySelector('.inn-text').textContent = 'ゆっくり休めました';
+    Sound.sfx('morning');
+  }, t1);
+  setTimeout(() => {
+    ov.classList.add('is-out');
+    completeRest(btn);
+    renderSheet();
+  }, t1 + t2);
+  setTimeout(() => ov.remove(), t1 + t2 + 800);
 }
 
 function sheetWeek() {
@@ -2847,13 +2999,15 @@ function bindEvents() {
     if (open) return openRequest(open.dataset.open);
     const done = t.closest('[data-done]');
     if (done) {
+      const note = done.closest('.note');
+      if (note) return stampNote(note, done.dataset.done);
       done.disabled = true;
       return completeQuest(done.dataset.done, done);
     }
     const rest = t.closest('[data-rest]');
     if (rest) {
       rest.disabled = true;
-      return completeRest(rest);
+      return innSequence(rest);
     }
     const del = t.closest('[data-del]');
     if (del) {
@@ -3166,7 +3320,10 @@ function bindEvents() {
    ========================================================= */
 (async function init() {
   bindEvents();
-  if (!state.tutorialDone) showTutorial();
+  if (!state.tutorialDone) {
+    state.tutorialDone = true;
+    seedStarter();
+  }
   dailyBonus();
   renderAll();
   await ImageStore.init();
