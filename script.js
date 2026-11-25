@@ -1613,6 +1613,279 @@ const ImageStore = (() => {
 })();
 
 /* =========================================================
+   ホームの空気感（ただよう粒子）
+   草原：綿毛・花びら・光の粒／夕方は金色の光／夜はホタル
+   家：あたたかい光の中のほこり／夜はゆっくり昇る火の粉
+   キャンバス1枚・最大30fps。タブが裏にあるときやホームが
+   見えていないときは止める。動きを減らす設定では止まった絵だけ描く
+   ========================================================= */
+const Ambient = (() => {
+  // 場面と時間帯ごとの粒の組み合わせ（数は少なめに）
+  const MIX = {
+    'field-morning': [['seed', 6], ['petal', 4], ['mote', 8]],
+    'field-day': [['seed', 7], ['petal', 4], ['mote', 6]],
+    'field-evening': [['gold', 18], ['seed', 2]],
+    'field-night': [['firefly', 18]],
+    'house-morning': [['dust', 20]],
+    'house-day': [['dust', 20]],
+    'house-evening': [['dust', 18]],
+    'house-night': [['dust', 10], ['ember', 7]],
+  };
+  // ふんわり光る点は、あらかじめ描いておいた絵を使い回す（毎フレームのグラデーション生成を避ける）
+  const sprites = {};
+  function glow(key, rgb, core = 0.9) {
+    if (sprites[key]) return sprites[key];
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    const grad = g.createRadialGradient(32, 32, 0, 32, 32, 32);
+    grad.addColorStop(0, `rgba(${rgb},${core})`);
+    grad.addColorStop(0.18, `rgba(${rgb},${core * 0.75})`);
+    grad.addColorStop(0.45, `rgba(${rgb},${core * 0.22})`);
+    grad.addColorStop(1, `rgba(${rgb},0)`);
+    g.fillStyle = grad;
+    g.fillRect(0, 0, 64, 64);
+    return (sprites[key] = c);
+  }
+  // 綿毛（中心の種と、まわりの細い毛）
+  function seedSprite() {
+    if (sprites.seed) return sprites.seed;
+    const c = document.createElement('canvas');
+    c.width = c.height = 64;
+    const g = c.getContext('2d');
+    g.drawImage(glow('seedhalo', '255,255,255', 0.35), 0, 0);
+    g.strokeStyle = 'rgba(255,255,255,0.75)';
+    g.lineWidth = 1.2;
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      g.beginPath();
+      g.moveTo(32, 32);
+      g.lineTo(32 + Math.cos(a) * 15, 32 + Math.sin(a) * 15);
+      g.stroke();
+    }
+    g.fillStyle = 'rgba(255,253,240,0.95)';
+    g.beginPath();
+    g.arc(32, 32, 3, 0, Math.PI * 2);
+    g.fill();
+    return (sprites.seed = c);
+  }
+
+  let canvas = null;
+  let ctx = null;
+  let W = 0;
+  let H = 0;
+  let U = 1; // 画面の大きさに合わせた長さの単位
+  let parts = [];
+  let mode = '';
+  let raf = 0;
+  let last = 0;
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)');
+  const rnd = (a, b) => a + Math.random() * (b - a);
+
+  // 粒をひとつ作る（start：最初は画面のどこにでも置く／それ以外は画面の外から入ってくる）
+  function spawn(type, start) {
+    const p = { type, t: rnd(0, 100), ph: rnd(0, Math.PI * 2) };
+    if (type === 'seed' || type === 'petal') {
+      // 左から右へ、ゆっくり横切る
+      p.x = start ? rnd(0, W) : -rnd(10, 40) * U;
+      p.y = rnd(0.08, 0.7) * H;
+      p.vx = rnd(10, 18) * U;
+      p.vy = rnd(-1.5, 1.5) * U;
+      p.s = (type === 'seed' ? rnd(7, 11) : rnd(3, 4.5)) * U;
+      p.rot = rnd(0, Math.PI * 2);
+      p.vr = rnd(-0.6, 0.6);
+      p.col = type === 'petal' ? (Math.random() < 0.6 ? '#fbe3ea' : '#fff6f0') : null;
+    } else if (type === 'mote' || type === 'dust') {
+      // その場でふわふわ漂う
+      p.x = rnd(0, W);
+      p.y = rnd(0.05, 0.9) * H;
+      p.vx = rnd(-2, 2) * U;
+      p.vy = rnd(-2, 1) * U;
+      p.s = (type === 'mote' ? rnd(6, 10) : rnd(2.5, 5)) * U;
+      p.a = type === 'mote' ? rnd(0.4, 0.7) : rnd(0.3, 0.65);
+    } else if (type === 'gold' || type === 'ember') {
+      // 下からゆっくり昇り、だんだん消える
+      p.x = rnd(0.03, 0.97) * W;
+      p.y = start ? rnd(0.2, 1) * H : H + rnd(0, 20) * U;
+      p.vy = -(type === 'gold' ? rnd(5, 10) : rnd(4, 7)) * U;
+      p.s = (type === 'gold' ? rnd(8, 14) : rnd(5, 8)) * U;
+      p.life = rnd(14, 26);
+      p.age = start ? rnd(0, p.life) : 0;
+    } else if (type === 'firefly') {
+      p.x = rnd(0.05, 0.95) * W;
+      p.y = rnd(0.3, 0.92) * H;
+      p.dir = rnd(0, Math.PI * 2);
+      p.sp = rnd(5, 10) * U;
+      p.s = rnd(10, 15) * U;
+      p.cyc = rnd(5, 9); // 光ってから消えるまでの周期（秒）
+    }
+    return p;
+  }
+
+  function build() {
+    parts = [];
+    (MIX[mode] || []).forEach(([type, n]) => {
+      for (let i = 0; i < n; i++) parts.push(spawn(type, true));
+    });
+  }
+
+  function step(p, dt) {
+    p.t += dt;
+    const k = p.type;
+    if (k === 'seed' || k === 'petal') {
+      p.x += p.vx * dt;
+      p.y += (p.vy + Math.sin(p.t * 0.8 + p.ph) * 6 * U) * dt;
+      p.rot += p.vr * dt;
+      if (p.x > W + 40 * U || p.y < -40 * U || p.y > H + 40 * U) Object.assign(p, spawn(k, false));
+    } else if (k === 'mote' || k === 'dust') {
+      p.x += (p.vx + Math.sin(p.t * 0.3 + p.ph) * 2.5 * U) * dt;
+      p.y += (p.vy + Math.cos(p.t * 0.25 + p.ph) * 2 * U) * dt;
+      if (p.x < -20 || p.x > W + 20 || p.y < -20 || p.y > H + 20) Object.assign(p, spawn(k, true));
+    } else if (k === 'gold' || k === 'ember') {
+      p.age += dt;
+      p.y += p.vy * dt;
+      p.x += Math.sin(p.t * 0.6 + p.ph) * 4 * U * dt;
+      if (p.age > p.life || p.y < -20 * U) Object.assign(p, spawn(k, false));
+    } else if (k === 'firefly') {
+      // 向きを少しずつ変えながら、ゆっくりさまよう
+      p.dir += Math.sin(p.t * 0.5 + p.ph) * 0.9 * dt;
+      p.x += Math.cos(p.dir) * p.sp * dt;
+      p.y += Math.sin(p.dir) * p.sp * 0.6 * dt;
+      if (p.x < 0.02 * W || p.x > 0.98 * W) p.dir = Math.PI - p.dir;
+      if (p.y < 0.25 * H || p.y > 0.95 * H) p.dir = -p.dir;
+      p.x = Math.min(Math.max(p.x, 0), W);
+      p.y = Math.min(Math.max(p.y, 0), H);
+    }
+  }
+
+  function dot(img, x, y, s, a) {
+    if (a <= 0.01) return;
+    ctx.globalAlpha = Math.min(a, 1);
+    ctx.drawImage(img, x - s, y - s, s * 2, s * 2);
+  }
+
+  function draw() {
+    ctx.clearRect(0, 0, W, H);
+    for (const p of parts) {
+      const k = p.type;
+      if (k === 'seed') {
+        ctx.globalAlpha = 0.85;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.drawImage(seedSprite(), -p.s, -p.s, p.s * 2, p.s * 2);
+        ctx.restore();
+      } else if (k === 'petal') {
+        ctx.globalAlpha = 0.8;
+        ctx.fillStyle = p.col;
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate(p.rot);
+        ctx.scale(1, 0.55 + Math.sin(p.t * 1.3 + p.ph) * 0.35); // ひらひら裏返る
+        ctx.beginPath();
+        ctx.ellipse(0, 0, p.s, p.s * 0.6, 0, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.restore();
+      } else if (k === 'mote') {
+        dot(glow('mote', '255,238,180'), p.x, p.y, p.s, p.a * (0.6 + 0.4 * Math.sin(p.t * 0.7 + p.ph)));
+      } else if (k === 'dust') {
+        dot(glow('dust', '255,226,170', 0.85), p.x, p.y, p.s, p.a * (0.55 + 0.45 * Math.sin(p.t * 0.5 + p.ph)));
+      } else if (k === 'gold' || k === 'ember') {
+        const f = p.age / p.life;
+        const fade = Math.min(f / 0.15, 1) * Math.min((1 - f) / 0.4, 1); // ふわっと出て、ゆっくり消える
+        const img = k === 'gold' ? glow('gold', '255,196,90') : glow('ember', '255,140,60');
+        dot(img, p.x, p.y, p.s, (k === 'gold' ? 0.9 : 0.85) * fade * (0.75 + 0.25 * Math.sin(p.t * 2 + p.ph)));
+      } else if (k === 'firefly') {
+        // 光る時間と消えている時間をゆっくりくり返す
+        const c = Math.sin(((p.t + p.ph) / p.cyc) * Math.PI * 2);
+        dot(glow('firefly', '214,255,120'), p.x, p.y, p.s, Math.max(0, c) ** 1.5 * 0.9);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  // ホームが見えていて、タブが表に出ているときだけ動かす
+  function active() {
+    const v = document.getElementById('view-home');
+    return !!canvas && !!v && !v.hidden && !document.hidden && W > 0;
+  }
+
+  function loop(now) {
+    raf = 0;
+    if (!active() || reduce.matches) return;
+    raf = requestAnimationFrame(loop);
+    const dt = (now - last) / 1000;
+    if (dt < 1 / 31) return; // 30fps で十分
+    last = now;
+    const d = Math.min(dt, 0.1); // 復帰直後に粒が飛ばないように
+    for (const p of parts) step(p, d);
+    draw();
+  }
+
+  function resize() {
+    const box = canvas.parentElement.getBoundingClientRect();
+    const w = Math.round(box.width);
+    const h = Math.round(box.height);
+    if (!w || !h || (w === W && h === H)) return;
+    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    W = w;
+    H = h;
+    U = Math.min(W, H) / 400;
+    canvas.width = Math.round(W * dpr);
+    canvas.height = Math.round(H * dpr);
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    build();
+  }
+
+  function kick() {
+    if (!canvas) return;
+    resize();
+    if (!active()) return;
+    if (reduce.matches) {
+      // 動きを減らす設定：止まった粒をうっすら描くだけ
+      if (raf) cancelAnimationFrame(raf);
+      raf = 0;
+      draw();
+      return;
+    }
+    if (!raf) {
+      last = performance.now();
+      raf = requestAnimationFrame(loop);
+    }
+  }
+
+  function init() {
+    const scene = document.getElementById('scene');
+    const view = document.getElementById('view-home');
+    if (!scene || !view) return false;
+    canvas = document.createElement('canvas');
+    canvas.className = 'ambient-layer';
+    canvas.setAttribute('aria-hidden', 'true');
+    // 背景のすぐ上（家具・巻物より下）に重ねる
+    scene.insertBefore(canvas, document.getElementById('sceneItems'));
+    ctx = canvas.getContext('2d');
+    if ('ResizeObserver' in window) new ResizeObserver(kick).observe(scene);
+    new MutationObserver(kick).observe(view, { attributes: true, attributeFilter: ['hidden'] });
+    document.addEventListener('visibilitychange', kick);
+    if (reduce.addEventListener) reduce.addEventListener('change', kick);
+    return true;
+  }
+
+  // renderScene() の最後に呼ぶ：場面か時間帯が変わったら粒を入れ替える
+  function update(scene, time) {
+    if (!canvas && !init()) return;
+    const m = `${scene}-${time}`;
+    if (m !== mode) {
+      mode = m;
+      canvas.dataset.mode = m;
+      if (W) build();
+    }
+    kick();
+  }
+  return { update };
+})();
+
+/* =========================================================
    HUD
    ========================================================= */
 function renderHUD() {
@@ -1662,6 +1935,7 @@ function renderScene(fade = false) {
   const sw = $('#sceneSwitch');
   sw.innerHTML = state.scene === 'field' ? `${ICON.house}家に入る` : `${ICON.field}外に出る`;
   renderScroll();
+  Ambient.update(state.scene, time);
 }
 // 絵に巻物が描かれているときは、その上に透明なボタンを重ねる
 let scenePhoto = null;
