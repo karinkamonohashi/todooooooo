@@ -1423,6 +1423,7 @@ body.is-saying .toast { bottom: calc(var(--navh) + 168px + env(safe-area-inset-b
 @media (prefers-reduced-motion: reduce) {
   .say-box.is-in { animation: none; }
   .say-box.is-done .say-next { animation: none; }
+}
 /* ===== 道具屋・場所の看板・地図 ===== */
 
 /* --- 道具屋：板張りの店の中 --- */
