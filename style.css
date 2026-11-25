@@ -992,3 +992,17 @@ input[type='text']:focus, input[type='password']:focus { outline: none; border-c
 .test-badge { align-self: center; padding: 2px 10px; border-radius: 99px; background: #c4472e; color: #fff6e0; font-size: 0.74rem; font-weight: 800; white-space: nowrap; }
 .btn-plain.is-on { background: var(--plum); color: #f6eedd; border-color: var(--frame-light); }
 .test-box { display: flex; flex-direction: column; gap: 10px; padding: 12px 14px; border: 2px dashed #c4472e; border-radius: 8px; background: rgba(196, 71, 46, 0.06); }
+/* 月のリボン：文字を帯のまん中に、矢印は帯の外に */
+.book .month-nav { min-height: 56px; gap: 100px; }
+.book .month-nav h2 { line-height: 1.2; margin-top: 2px; }
+.map-ribbon { top: 15px; width: min(300px, 70%); height: 58px; }
+.book .month-arrow { width: 30px; height: 30px; font-size: 1.1rem; }
+@media (max-width: 560px) {
+  .book .month-nav { gap: 54px; }
+  .map-ribbon { width: 62%; top: 13px; }
+  .book .month-nav h2 { font-size: 1.25rem; }
+}
+@media (max-width: 560px) {
+  .book .month-nav { gap: 66px; }
+  .map-ribbon { width: 56%; }
+}
