@@ -1006,3 +1006,7 @@ input[type='text']:focus, input[type='password']:focus { outline: none; border-c
   .book .month-nav { gap: 66px; }
   .map-ribbon { width: 56%; }
 }
+
+/* 家の絵の色味を、草原の明るさに寄せる（同じ絵柄の絵が届くまでのつなぎ） */
+.scene-photo.is-house { filter: brightness(1.18) saturate(1.45) contrast(1.06) sepia(0.12); }
+.pending-note { color: var(--price); font-weight: 700; }
