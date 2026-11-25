@@ -1611,7 +1611,6 @@ body.is-saying .toast { bottom: calc(var(--navh) + 168px + env(safe-area-inset-b
 .shelf-item:hover .si-tag { animation: tag-swing 0.9s ease-out; }
 @keyframes tag-swing { 25% { transform: translateX(-50%) rotate(calc(var(--tilt) + 8deg)); } 55% { transform: translateX(-50%) rotate(calc(var(--tilt) - 5deg)); } 80% { transform: translateX(-50%) rotate(calc(var(--tilt) + 2deg)); } }
 /* 購入済み：品物がなくなり、ほこりの跡だけ残る */
-.shelf-item.is-owned .si-art::after { content: ''; width: 60%; height: 5px; border-radius: 50%; background: rgba(255, 235, 200, 0.12); }
 /* 買ったとき：品物が棚から持ち上がって消える */
 .shelf-item.is-leaving .si-art { animation: item-leave 0.56s cubic-bezier(.4, -0.2, .7, 1) forwards; }
 .shelf-item.is-leaving .si-tag { animation: tag-leave 0.5s ease-in forwards; }
@@ -1825,3 +1824,9 @@ button.chest-slot:hover { background: rgba(255, 230, 190, 0.08); }
 @media (prefers-reduced-motion: reduce) {
   .nav-btn.is-active, .shelf-item:hover .si-tag, .tm-pin, .tm-card, .purse.is-pay { animation: none; }
 }
+
+/* 買った品物も棚に残す（購入済みの札） */
+.shelf-item.is-owned .si-art { opacity: 1; filter: none; }
+.shelf-item.is-buying .si-art { animation: item-bought 0.56s ease; }
+@keyframes item-bought { 40% { transform: translateY(-8px) scale(1.08); filter: drop-shadow(0 0 10px rgba(245, 211, 74, 0.9)); } }
+@media (prefers-reduced-motion: reduce) { .shelf-item.is-buying .si-art { animation: none; } }
