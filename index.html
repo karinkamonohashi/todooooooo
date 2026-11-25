@@ -93,23 +93,30 @@
       <!-- ===== 冒険日誌 ===== -->
       <section class="view" id="view-journal" aria-label="冒険日誌" hidden>
         <div class="banner">冒険日誌</div>
-        <div class="journal-layout">
-          <div class="book" id="book">
-            <div class="map-ribbon" aria-hidden="true"></div>
-            <div class="month-nav">
-              <button class="month-arrow" id="prevMonth" aria-label="前の月">‹</button>
-              <h2 id="monthLabel"></h2>
-              <button class="month-arrow" id="nextMonth" aria-label="次の月">›</button>
+        <div class="tome" id="tome">
+          <!-- 革表紙の本を開いたところ：左が地図のカレンダー、右がその日の記録 -->
+          <div class="tome-spread" id="tomeSpread">
+            <div class="book tome-page is-left" id="book">
+              <div class="map-ribbon" aria-hidden="true"></div>
+              <div class="month-nav">
+                <button class="month-arrow" id="prevMonth" aria-label="前の月">‹</button>
+                <h2 id="monthLabel"></h2>
+                <button class="month-arrow" id="nextMonth" aria-label="次の月">›</button>
+              </div>
+              <p class="book-sub" id="bookSub"></p>
+              <div class="calendar" id="calendar"></div>
+              <div class="month-oracle" id="monthOracle"></div>
             </div>
-            <p class="book-sub" id="bookSub"></p>
-            <div class="calendar" id="calendar"></div>
-            <div class="month-oracle" id="monthOracle"></div>
+            <div class="tome-spine" aria-hidden="true"></div>
+            <aside class="journal-side tome-page is-right" id="tomeRight">
+              <div class="frame-box" id="dayDetail" aria-live="polite"></div>
+              <div class="frame-box" id="monthStats"></div>
+              <details class="tome-bookmark" id="tomeBookmark">
+                <summary>ジャンルの見かた</summary>
+                <div class="frame-box" id="legendBox"></div>
+              </details>
+            </aside>
           </div>
-          <aside class="journal-side">
-            <div class="frame-box" id="dayDetail"></div>
-            <div class="frame-box" id="monthStats"></div>
-            <div class="frame-box" id="legendBox"></div>
-          </aside>
         </div>
       </section>
 
@@ -142,6 +149,7 @@
         <div class="modal-actions" id="modalActions"></div>
       </div>
     </div>
+    <div class="say-layer" id="say" hidden></div>
     <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <input type="file" id="fileFallback" accept="audio/*" multiple hidden />
