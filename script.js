@@ -1087,6 +1087,7 @@ const Sound = (() => {
     paperClose: ['audio/sfx-paper.mp3', 0.6],
     levelup: ['audio/sfx-levelup.mp3', 0.8],
     buy: ['audio/sfx-buy.mp3', 0.8],
+    talk: ['audio/sfx-talk.mp3', 0.7],
   };
   function sfx(kind) {
     if (!state.sound.master || !state.sound.sfx) return;
@@ -2853,6 +2854,7 @@ const Say = (() => {
     box.classList.remove('is-done');
     text.textContent = '';
     live.textContent = line; // 読み上げは1行まとめて
+    Sound.sfx('talk'); // 会話の窓の音
     if (reducedMotion() || cur.opts.instant) return finishLine();
     const step = () => {
       shown++;
