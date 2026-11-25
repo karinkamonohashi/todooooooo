@@ -773,10 +773,62 @@ const Sound = (() => {
   const VOICES = { harp, whistle, bell };
 
   /* --- BGM シーケンサー --- */
+  // 本物の音源ファイル。Web Audio で読み込むので、ループのつなぎ目に隙間ができない
+  const AUDIO_FILES = {
+    bgm_dance: 'audio/achaidh-cheide.mp3',
+    bgm_night: 'audio/dream-culture.mp3',
+    amb_fire: 'audio/fireplace.mp3',
+  };
+  const bufCache = {};
+  function loadBuf(url) {
+    if (!bufCache[url])
+      bufCache[url] = fetch(url)
+        .then((r) => {
+          if (!r.ok) throw new Error(r.status);
+          return r.arrayBuffer();
+        })
+        .then((b) => ctx.decodeAudioData(b))
+        .catch((e) => {
+          delete bufCache[url];
+          throw e;
+        });
+    return bufCache[url];
+  }
+  // ファイルを鳴らし始め、止める関数を返す（読み込み前に止められても大丈夫）
+  function playFile(url, out, vol) {
+    let src = null;
+    let stopped = false;
+    loadBuf(url)
+      .then((buf) => {
+        if (stopped) return;
+        src = ctx.createBufferSource();
+        src.buffer = buf;
+        src.loop = true;
+        const g = ctx.createGain();
+        g.gain.value = vol;
+        src.connect(g).connect(out);
+        src.start();
+      })
+      .catch((e) => console.warn('音源を読み込めませんでした', url, e));
+    return () => {
+      stopped = true;
+      if (src) src.stop();
+    };
+  }
+
   function startBgm(id) {
     stopBgm();
     if (!ctx) return;
     if (id && id.startsWith('local:')) return startLocal(id.slice(6));
+    if (AUDIO_FILES[id]) {
+      const out = ctx.createGain();
+      out.gain.setValueAtTime(0.0001, ctx.currentTime);
+      out.gain.linearRampToValueAtTime(1, ctx.currentTime + 2.5);
+      out.connect(bgmBus);
+      const stop = playFile(AUDIO_FILES[id], out, 0.7);
+      bgm = { out, drones: [{ stop }], timer: null };
+      return;
+    }
     const def = TRACKS[id];
     if (!def) return;
     const out = ctx.createGain();
@@ -996,12 +1048,12 @@ const Sound = (() => {
   };
 
   function startAmb(id) {
-    if (!ctx || amb[id] || !AMB[id]) return;
+    if (!ctx || amb[id] || (!AMB[id] && !AUDIO_FILES[id])) return;
     const out = ctx.createGain();
     out.gain.setValueAtTime(0.0001, ctx.currentTime);
     out.gain.linearRampToValueAtTime(1, ctx.currentTime + 2);
     out.connect(ambBus);
-    amb[id] = { out, stop: AMB[id](out) };
+    amb[id] = { out, stop: AUDIO_FILES[id] ? playFile(AUDIO_FILES[id], out, 0.8) : AMB[id](out) };
   }
   function stopAmb(id) {
     const a = amb[id];
@@ -1140,7 +1192,7 @@ const Sound = (() => {
   function preview(id) {
     if (!ensure()) return;
     clearTimeout(previewTimer);
-    if (TRACKS[id]) {
+    if (TRACKS[id] || (AUDIO_FILES[id] && id.startsWith('bgm'))) {
       startBgm(id);
       curBgm = '__preview';
       previewTimer = setTimeout(() => {
@@ -1148,7 +1200,7 @@ const Sound = (() => {
         curBgm = null;
         sync();
       }, 7000);
-    } else if (AMB[id]) {
+    } else if (AMB[id] || AUDIO_FILES[id]) {
       startAmb(id);
       previewTimer = setTimeout(sync, 6000);
     }
@@ -3195,6 +3247,11 @@ function renderSettings() {
         )
         .join('')}
       <input type="file" id="bgFile" accept="image/*" hidden>
+      <hr style="border:none;border-top:2px dashed var(--paper-line);opacity:.4;width:100%">
+      <div class="field">音楽・効果音のクレジット
+        <span class="hint">「旅立ちのケルティックダンス」Achaidh Cheide ／「星降る夜のハープ」Dream Culture<br>Kevin MacLeod (incompetech.com) Licensed under Creative Commons: By Attribution 4.0<br>https://creativecommons.org/licenses/by/4.0/</span>
+        <span class="hint">「焚き火」Fireplace Sound loop（OpenGameArt.org, CC0）</span>
+      </div>
     </form>`;
 }
 function testPanel() {
