@@ -2975,51 +2975,152 @@ let shopTab = 'house';
 function decorPlaceable(d) {
   return !ImageStore.bg(d.scene) || !!ImageStore.item(d.id);
 }
+// 値札などに使う小さな金貨
+const SHOP_COIN = `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9" class="ico-coin"/><path d="M12 7.5 15.5 12 12 16.5 8.5 12Z" class="ico-coin-mark"/></svg>`;
+// 品物の状態：sale（売り物）／owned（購入済み）／locked（まだ並んでいない）
+function shopState(c) {
+  if (state.owned.includes(c.id)) return 'owned';
+  if (c.lv && levelInfo().lv < c.lv) return 'locked';
+  return 'sale';
+}
+// 棚に立たせる絵（家具は下ぞろえ、音は小瓶に入れる）
+function shelfArt(c) {
+  if (c.scene) return ART[c.id]().replace('<svg ', '<svg preserveAspectRatio="xMidYMax meet" ');
+  return `<span class="sound-jar"><i></i>${ICON[c.icon]}</span>`;
+}
+// 棚の一区画：品物と、棚板から下がる値札
+function shelfSlot(c) {
+  const st = shopState(c);
+  const tag =
+    st === 'locked'
+      ? `<span class="tag is-lock">${ICON.lock}Lv.${c.lv}</span>`
+      : st === 'owned'
+        ? `<span class="tag is-sold">購入済み</span>`
+        : `<span class="tag">${SHOP_COIN}<b>${c.price ? c.price.toLocaleString() : '無料'}</b></span>`;
+  const label = st === 'locked' ? `まだ並んでいない品物（Lv.${c.lv} で解放）` : `${c.name}（${st === 'owned' ? '購入済み' : c.price + ' コイン'}）`;
+  return `<button class="shelf-item is-${st}" data-item="${c.id}" aria-label="${esc(label)}" title="${esc(st === 'locked' ? '？？？' : c.name)}">
+    <span class="si-art${c.scene ? ' is-decor' : ' is-sound'}">${st === 'owned' ? '' : shelfArt(c)}</span>
+    <span class="si-tag">${tag}</span></button>`;
+}
 function decorCard(d) {
-  const owned = state.owned.includes(d.id);
-  const lv = levelInfo().lv;
-  const locked = !owned && lv < d.lv;
-  let foot;
-  const placeable = decorPlaceable(d);
-  if (owned && placeable) foot = `<span class="owned">設置済み</span><button class="btn-mini" data-visit="${d.scene}">見る</button>`;
-  else if (owned) foot = `<span class="owned">購入済み</span>`;
-  else if (locked) foot = `<span class="locked">Lv.${d.lv} で解放</span>`;
-  else foot = `<span class="price">${d.price} コイン</span><button class="btn-game" data-buy="${d.id}" ${state.coins < d.price ? 'disabled' : ''}>購入</button>`;
-  return `<div class="qcard scard${locked ? ' is-locked' : ''}"><div class="qicon ${d.scene}">${ART[d.id]()}</div>
-    <div class="qbody"><div class="qtitle">${locked ? '？？？' : esc(d.name)}</div><div class="qsub"><span>${locked ? 'レベルが上がると購入できます' : esc(d.desc)}</span>${!locked && !placeable ? '<span class="pending-note">絵ができたら置かれます</span>' : ''}</div><div class="sfoot">${foot}</div></div></div>`;
+  return shelfSlot(d);
 }
 function soundCard(c) {
-  const owned = state.owned.includes(c.id);
-  let foot;
-  if (owned) foot = `<span class="owned">所持中</span><button class="btn-mini" data-listen="${c.id}">再生</button>`;
-  else
-    foot = `<button class="btn-mini" data-preview="${c.id}">試聴</button>
-      ${c.frag ? `<button class="btn-mini" data-trade="${c.id}" ${state.fragments < c.frag ? 'disabled' : ''}>かけら${c.frag}個と交換</button>` : ''}
-      <span class="price">${c.price} コイン</span><button class="btn-game" data-buy="${c.id}" ${state.coins < c.price ? 'disabled' : ''}>購入</button>`;
-  return `<div class="qcard scard"><div class="qicon sound" style="color:var(--price)">${ICON[c.icon]}</div><div class="qbody"><div class="qtitle">${esc(c.name)}</div><div class="qsub"><span>${esc(c.desc)}</span></div><div class="sfoot">${foot}</div></div></div>`;
+  return shelfSlot(c);
+}
+// 棚（板の上に品物を並べる）
+function shelf(list, plaque) {
+  return `<div class="shelf">${plaque ? `<div class="shelf-plaque">${plaque}</div>` : ''}<div class="shelf-row">${list.join('')}</div></div>`;
 }
 function renderShop() {
   $$('#shopTabs .ftab').forEach((b) => b.classList.toggle('is-on', b.dataset.stab === shopTab));
-  const wallet = `<div class="wallet"><span>コイン <b>${state.coins.toLocaleString()}</b></span><span>環境音のかけら <b>${state.fragments}</b></span><span>Lv. <b>${levelInfo().lv}</b></span></div>`;
+  // カウンターの上：財布・かけらの袋・レベルの札
+  const wallet = `<div class="shop-counter"><div class="wallet">
+    <span class="purse" title="コイン"><i class="purse-bag"></i><span>コイン</span><b>${state.coins.toLocaleString()}</b></span>
+    <span class="purse is-frag" title="環境音のかけら"><i class="purse-bag">${ICON.gem}</i><span>かけら</span><b>${state.fragments}</b></span>
+    <span class="lv-plate" title="レベル">Lv.<b>${levelInfo().lv}</b></span></div></div>`;
   let body;
   if (shopTab === 'house' || shopTab === 'field') {
     const list = DECOR.filter((d) => d.scene === shopTab).sort((a, b) => a.price - b.price);
     const n = list.filter((d) => state.owned.includes(d.id)).length;
-    body = `<p class="shop-lead">購入したアイテムは${shopTab === 'house' ? '冒険者の家' : '草原'}に置かれます${ImageStore.bg(shopTab) ? '（絵ができたものから）' : ''}。購入済み ${n}/${list.length}。レベルが上がると購入できるアイテムが増えます。</p><div class="shop-grid">${list.map(decorCard).join('')}</div>`;
+    body = `<div class="shop-note">${shopTab === 'house' ? '家に置く家具' : '草原に置く飾り'}<small>購入済み ${n}/${list.length}</small></div>${shelf(list.map(decorCard))}`;
   } else if (shopTab === 'sound') {
-    body = `<div class="shop-section"><h3>BGM</h3><div class="shop-grid">${SOUNDS.filter((c) => c.cat === 'bgm').map(soundCard).join('')}</div></div>
-      <div class="shop-section"><h3>環境音</h3><div class="shop-grid">${SOUNDS.filter((c) => c.cat === 'amb').map(soundCard).join('')}</div></div>`;
+    body = shelf(SOUNDS.filter((c) => c.cat === 'bgm').map(soundCard), 'BGM') + shelf(SOUNDS.filter((c) => c.cat === 'amb').map(soundCard), '環境音');
   } else {
+    // 持ち物：宝箱の中と、称号の札
     const counts = {};
     state.treasures.forEach((t) => (counts[t.name] = (counts[t.name] || 0) + 1));
     counts['環境音のかけら'] = state.fragments;
     const lv = levelInfo().lv;
-    body = `<div class="shop-section"><h3>アイテム</h3><div class="shop-grid">${Object.entries(TREASURES)
-      .map(([name, t]) => `<div class="qcard scard"><div class="qicon sound" style="color:var(--price)">${ICON[t.icon]}</div><div class="qbody"><div class="qtitle">${esc(name)}</div><div class="qsub"><span>${esc(t.desc)}</span></div><div class="sfoot"><span class="price">× ${counts[name] || 0}</span></div></div></div>`)
-      .join('')}</div><p class="fine" style="margin-top:6px">クエストを完了すると、まれに手に入ります。</p></div>
-      <div class="shop-section"><h3>称号</h3><div class="title-list">${TITLES.map(([l, t]) => (lv >= l ? `<span class="title-chip">${esc(t)}</span>` : `<span class="title-chip is-locked">？？？（Lv.${l}）</span>`)).join('')}</div></div>`;
+    const mine = CATALOG.filter((c) => state.owned.includes(c.id));
+    body = `<div class="chest"><div class="chest-lid">宝箱</div><div class="chest-in">
+      ${Object.entries(TREASURES)
+        .map(([name, t]) => `<div class="chest-slot" title="${esc(t.desc)}"><span class="cs-icon">${ICON[t.icon]}</span><span class="cs-name">${esc(name)}</span><b>× ${counts[name] || 0}</b></div>`)
+        .join('')}
+      ${mine.map((c) => `<button class="chest-slot is-goods" data-item="${c.id}" title="${esc(c.name)}"><span class="cs-icon${c.scene ? ' is-art' : ''}">${c.scene ? ART[c.id]() : ICON[c.icon]}</span><span class="cs-name">${esc(c.name)}</span></button>`).join('')}
+      </div><p class="chest-note">宝物は、クエストを完了するとまれに手に入ります。</p></div>
+      <div class="title-board"><div class="shelf-plaque">称号</div><div class="title-list">${TITLES.map(([l, t]) => (lv >= l ? `<span class="title-chip">${esc(t)}</span>` : `<span class="title-chip is-locked">？？？（Lv.${l}）</span>`)).join('')}</div></div>`;
   }
-  $('#shopBoard').innerHTML = wallet + body;
+  $('#shopBoard').innerHTML = `<div class="shop-room is-${shopTab}">${wallet}<div class="shop-wall">${body}</div></div>`;
+}
+// 品物をタップしたときの小さな説明
+function openShopItem(id) {
+  const c = item(id);
+  if (!c) return;
+  const st = shopState(c);
+  const art = c.scene ? `<div class="modal-art shop-art${st === 'locked' ? ' is-locked' : ''}">${ART[id]()}</div>` : `<div class="modal-icon">${ICON[c.icon]}</div>`;
+  if (st === 'locked') {
+    showModal(`<div class="modal-head">道具屋</div>${art}<h2>？？？</h2><p class="shop-lock-note">${ICON.lock}Lv.${c.lv} で解放</p><p>レベルが上がると、店に並びます。</p>`);
+    return;
+  }
+  const where = c.scene ? (c.scene === 'house' ? '冒険者の家' : '草原') : '';
+  const pending = c.scene && !decorPlaceable(c) ? `<p class="pending-note">絵ができたら置かれます</p>` : '';
+  const extra = [];
+  if (!c.scene && st !== 'owned') extra.push(`<button class="btn-plain" data-sd="preview">試聴する</button>`);
+  if (!c.scene && st !== 'owned' && c.frag)
+    extra.push(`<button class="btn-plain" data-sd="trade" ${state.fragments < c.frag ? 'disabled' : ''}>${ICON.gem}かけら ${c.frag} 個と交換</button>`);
+  let info;
+  if (st === 'owned') info = `<p class="shop-owned">購入済み${c.scene ? `｜${where}に${decorPlaceable(c) ? '置いてあります' : '置かれます'}` : ''}</p>`;
+  else
+    info = `<p class="shop-price">${SHOP_COIN}<b>${c.price ? c.price.toLocaleString() : '無料'}</b>${c.price ? ' コイン' : ''}</p>${
+      state.coins < c.price ? `<p class="shop-short">あと ${(c.price - state.coins).toLocaleString()} コイン必要です</p>` : ''
+    }`;
+  const buttons = [{ label: '閉じる' }];
+  if (st === 'owned' && c.scene && decorPlaceable(c)) buttons.push({ label: '見る', cls: 'green', onClick: () => visitScene(c.scene) });
+  if (st === 'owned' && !c.scene) buttons.push({ label: '再生', cls: 'green', onClick: () => shopListen(id) });
+  if (st === 'sale' && state.coins >= c.price) buttons.push({ label: '購入', cls: 'green', onClick: () => shopPurchase(id, false) });
+  showModal(
+    `<div class="modal-head">道具屋</div>${art}<h2>${esc(c.name)}</h2><p>${esc(c.desc)}</p>${pending}${info}${extra.length ? `<div class="row-btns shop-extra">${extra.join('')}</div>` : ''}`,
+    {
+      cls: 'shop-detail',
+      buttons,
+      onOpen: (body) => {
+        // 本文の中のボタン（試聴・かけらとの交換）
+        body.onclick = (e) => {
+          const b = e.target.closest('[data-sd]');
+          if (!b || !body.contains(b) || b.disabled) return;
+          if (b.dataset.sd === 'preview') {
+            Sound.preview(id);
+            toast('試聴中です（数秒で停止します）');
+          }
+          if (b.dataset.sd === 'trade') {
+            body.onclick = null;
+            nextModal();
+            shopPurchase(id, true);
+          }
+        };
+      },
+    },
+  );
+}
+// 購入：品物が棚から離れる演出のあとに buy() を呼ぶ
+function shopPurchase(id, withFragments) {
+  $('#modalBody').onclick = null;
+  const el = $(`#shopBoard .shelf-item[data-item="${id}"]`);
+  const calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if (!el || calm) {
+    buy(id, withFragments);
+    return;
+  }
+  el.classList.add('is-leaving');
+  burst(el, 14);
+  $('#shopBoard .purse')?.classList.add('is-pay');
+  setTimeout(() => buy(id, withFragments), 560);
+}
+// 持っている音をその場で再生する
+function shopListen(id) {
+  state.sound.master = true;
+  if (id.startsWith('bgm')) {
+    state.audio.bgm = id;
+    state.sound.bgm = true;
+  } else {
+    if (!state.audio.amb.includes(id)) state.audio.amb.push(id);
+    state.sound.amb = true;
+  }
+  save();
+  Sound.sync();
+  renderHUD();
+  toast('再生しています。右上の🔊で調整できます。');
 }
 function buy(id, withFragments) {
   const c = item(id);
@@ -3056,6 +3157,116 @@ function visitScene(scene) {
   save();
   showView('home');
 }
+
+/* =========================================================
+   場所の移動：町の地図（ナビの「地図」から開く）
+   ========================================================= */
+// 地図の上の建物（x,y は建物の足もと、pin は目印を立てる高さ）
+const TOWN_PLACES = [
+  { go: 'quest', name: 'ギルド', x: 200, y: 100, pin: 92 },
+  { go: 'journal', name: '書斎', x: 312, y: 112, pin: 86 },
+  { go: 'shop', name: '道具屋', x: 296, y: 222, pin: 58 },
+  { go: 'home', name: '我が家', x: 96, y: 212, pin: 56 },
+];
+const TOWN_INK = 'stroke="#5a4632" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
+// 建物の絵（手描き風の線）
+const TOWN_ART = {
+  quest: `<rect x="-36" y="-34" width="72" height="34" fill="#efdcb2" ${TOWN_INK}/>
+    <path d="M0 -60 V-84" ${TOWN_INK} fill="none"/><path d="M0 -84 l17 5 -17 5Z" fill="#b04a34" ${TOWN_INK}/>
+    <path d="M-42 -32 L-28 -56 H28 L42 -32Z" fill="#9a7650" ${TOWN_INK}/>
+    <path d="M-15 -34 L0 -62 L15 -34Z" fill="#b9885a" ${TOWN_INK}/>
+    <path d="M-7 0 V-13 a7 7 0 0 1 14 0 V0Z" fill="#8a6a48" ${TOWN_INK}/>
+    <rect x="-28" y="-26" width="9" height="10" fill="#f5d98a" ${TOWN_INK}/><rect x="19" y="-26" width="9" height="10" fill="#f5d98a" ${TOWN_INK}/>
+    <path d="M50 0 V-14 M44 -24 h14 v10 h-14Z M47 -20 h8" fill="#f6ead0" ${TOWN_INK}/>`,
+  journal: `<rect x="14" y="-26" width="22" height="26" fill="#efdcb2" ${TOWN_INK}/><path d="M11 -24 L25 -38 L39 -24Z" fill="#9a7650" ${TOWN_INK}/>
+    <rect x="-14" y="-50" width="28" height="50" fill="#e6d0a2" ${TOWN_INK}/>
+    <path d="M-19 -48 L0 -80 L19 -48Z" fill="#8a6a8a" ${TOWN_INK}/>
+    <path d="M-5 -28 v-9 a5 5 0 0 1 10 0 v9Z" fill="#f5d98a" ${TOWN_INK}/>
+    <rect x="-5" y="-13" width="10" height="13" fill="#8a6a48" ${TOWN_INK}/>
+    <path d="M20 -16 h10 M20 -11 h10" ${TOWN_INK} fill="none"/>`,
+  shop: `<rect x="-28" y="-30" width="56" height="30" fill="#efdcb2" ${TOWN_INK}/>
+    <path d="M-33 -28 L0 -52 L33 -28Z" fill="#b9805a" ${TOWN_INK}/>
+    <path d="M-28 -22 H28 L24 -14 H-24Z" fill="#e3c48a" ${TOWN_INK}/><path d="M-17 -22 l-2 8 M-6 -22 l-1 8 M6 -22 l1 8 M17 -22 l2 8" ${TOWN_INK} fill="none"/>
+    <rect x="-22" y="-11" width="15" height="9" fill="#f5d98a" ${TOWN_INK}/><rect x="6" y="-13" width="11" height="13" fill="#8a6a48" ${TOWN_INK}/>
+    <path d="M28 -24 h13 M33 -24 v3 M39 -24 v3" ${TOWN_INK} fill="none"/><rect x="30" y="-21" width="13" height="10" rx="1.5" fill="#f6ead0" ${TOWN_INK}/><circle cx="36.5" cy="-16" r="2.4" fill="#c59b27"/>`,
+  home: `<rect x="11" y="-46" width="7" height="14" fill="#c9a46a" ${TOWN_INK}/>
+    <path d="M15 -50 q5 -6 0 -11 q-5 -5 2 -11" fill="none" ${TOWN_INK} opacity=".5"/>
+    <rect x="-22" y="-26" width="44" height="26" fill="#efdcb2" ${TOWN_INK}/>
+    <path d="M-28 -24 L0 -48 L28 -24Z" fill="#b9805a" ${TOWN_INK}/>
+    <rect x="-5" y="-14" width="10" height="14" fill="#8a6a48" ${TOWN_INK}/>
+    <rect x="-17" y="-20" width="8" height="8" fill="#f5d98a" ${TOWN_INK}/><rect x="9" y="-20" width="8" height="8" fill="#f5d98a" ${TOWN_INK}/>
+    <path d="M-40 2 l3 -6 3 6 M30 3 l3 -6 3 6 M-34 8 l2 -5 2 5" fill="none" ${TOWN_INK} opacity=".6"/>`,
+};
+function townMapSvg(here) {
+  const tree = (x, y) => `<g transform="translate(${x} ${y})"><path d="M0 0 v-6" ${TOWN_INK}/><circle cy="-12" r="7" fill="#b3ad78" ${TOWN_INK}/></g>`;
+  const trees = [[70, 92], [88, 80], [56, 116], [120, 58], [140, 72], [128, 132], [150, 122], [36, 160], [54, 176], [252, 256], [232, 266], [168, 258], [262, 60], [150, 180]]
+    .map(([x, y]) => tree(x, y)).join('');
+  const roads = [
+    'M200 150 V102', 'M188 168 C150 186 130 206 106 212', 'M212 158 C250 140 286 126 306 114', 'M212 170 C240 196 266 214 290 222',
+  ].map((d) => `<path d="${d}" fill="none" stroke="#c4a674" stroke-width="11" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#f1e2bd" stroke-width="7" stroke-linecap="round"/>`).join('');
+  const places = TOWN_PLACES.map((p) => {
+    const w = p.name.length * 13 + 18;
+    return `<g class="map-place${p.go === here ? ' is-here' : ''}" data-go="${p.go}" role="button" tabindex="0" aria-label="${p.name}へ行く" transform="translate(${p.x} ${p.y})">
+      <ellipse class="mp-glow" cx="0" cy="-20" rx="${w / 2 + 14}" ry="40"/>
+      ${TOWN_ART[p.go]}
+      <rect x="${-w / 2}" y="6" width="${w}" height="19" rx="3" fill="#f6ead0" ${TOWN_INK}/>
+      <text x="0" y="20" text-anchor="middle">${p.name}</text>
+      ${p.go === here ? `<g transform="translate(0 ${-p.pin})"><g class="tm-pin"><path d="M0 0 C-5 -7 -8 -11 -8 -15 a8 8 0 0 1 16 0 c0 4 -3 8 -8 15Z" fill="#b04a34" ${TOWN_INK}/><circle cy="-15" r="3" fill="#f6ead0"/></g></g>` : ''}
+    </g>`;
+  }).join('');
+  return `<svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="町の地図">
+    <path d="M392 0 C372 40 388 80 372 120 C360 150 380 200 368 280" fill="none" stroke="#9fb2a6" stroke-width="9" opacity=".55"/>
+    <path d="M392 0 C372 40 388 80 372 120 C360 150 380 200 368 280" fill="none" stroke="#5a4632" stroke-width="1" stroke-dasharray="4 5" opacity=".5"/>
+    <path d="M232 46 q12 -20 24 0 M250 40 q10 -16 20 0 M330 40 l12 -20 12 20 M346 40 l9 -14 9 14" fill="none" ${TOWN_INK} opacity=".55"/>
+    ${roads}
+    <g transform="translate(200 162)"><ellipse rx="26" ry="14" fill="#ead7ab" ${TOWN_INK} stroke-dasharray="3 3"/><circle r="7" fill="#cbb78f" ${TOWN_INK}/><circle r="3.5" fill="#7d93a0" opacity=".7"/></g>
+    ${trees}
+    <g transform="translate(40 42)" opacity=".75"><circle r="19" fill="none" ${TOWN_INK}/><path d="M0 -24 L4 -4 L0 0 L-4 -4Z" fill="#5a4632"/><path d="M0 24 L4 4 L0 0 L-4 4Z M24 0 L4 4 L0 0 L4 -4Z M-24 0 L-4 4 L0 0 L-4 -4Z" fill="#5a4632" opacity=".5"/><text y="-27" text-anchor="middle" class="tm-n">N</text></g>
+    ${places}
+  </svg>`;
+}
+function openTownMap() {
+  toggleSoundPanel(false);
+  const here = isDesktop() ? currentPane : currentView;
+  const box = $('#townMap');
+  box.innerHTML = `<div class="tm-card" role="dialog" aria-modal="true" aria-label="町の地図">
+    <h2 class="tm-title">町の地図</h2>
+    <div class="tm-map">${townMapSvg(here)}</div>
+    <button class="tm-close" type="button" aria-label="地図を閉じる">✕</button>
+  </div>`;
+  box.hidden = false;
+  Sound.sfx('paper');
+  $('.tm-close', box).focus();
+}
+function closeTownMap() {
+  $('#townMap').hidden = true;
+  $('#mapBtn').focus({ preventScroll: true });
+}
+function goTownPlace(go) {
+  closeTownMap();
+  showView(go);
+  // PCではギルド（クエスト）は常に左にあるので、光らせて場所を示す
+  if (go === 'quest' && isDesktop()) {
+    const b = $('.quest-board');
+    b.classList.remove('flash');
+    void b.offsetWidth;
+    b.classList.add('flash');
+  }
+}
+$('#mapBtn').addEventListener('click', openTownMap);
+$('#townMap').addEventListener('click', (e) => {
+  const p = e.target.closest('.map-place');
+  if (p) goTownPlace(p.dataset.go);
+  else if (e.target.closest('.tm-close') || e.target.id === 'townMap') closeTownMap();
+});
+$('#townMap').addEventListener('keydown', (e) => {
+  if (e.key === 'Escape') closeTownMap();
+  const p = e.target.closest('.map-place');
+  if (p && (e.key === 'Enter' || e.key === ' ')) {
+    e.preventDefault();
+    goTownPlace(p.dataset.go);
+  }
+});
 
 /* =========================================================
    設定
@@ -3351,30 +3562,9 @@ function bindEvents() {
     }
   });
   $('#shopBoard').addEventListener('click', (e) => {
-    const b = e.target.closest('button');
-    if (!b) return;
-    if (b.dataset.buy) buy(b.dataset.buy, false);
-    if (b.dataset.trade) buy(b.dataset.trade, true);
-    if (b.dataset.visit) visitScene(b.dataset.visit);
-    if (b.dataset.preview) {
-      Sound.preview(b.dataset.preview);
-      toast('試聴中です（数秒で停止します）');
-    }
-    if (b.dataset.listen) {
-      const id = b.dataset.listen;
-      state.sound.master = true;
-      if (id.startsWith('bgm')) {
-        state.audio.bgm = id;
-        state.sound.bgm = true;
-      } else {
-        if (!state.audio.amb.includes(id)) state.audio.amb.push(id);
-        state.sound.amb = true;
-      }
-      save();
-      Sound.sync();
-      renderHUD();
-      toast('再生しています。右上の🔊で調整できます。');
-    }
+    // 棚の品物・宝箱の中身をタップすると説明を開く
+    const it = e.target.closest('[data-item]');
+    if (it) openShopItem(it.dataset.item);
   });
 
   // 設定
