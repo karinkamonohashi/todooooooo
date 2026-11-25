@@ -1939,7 +1939,7 @@ function renderScene(fade = false) {
   scenePhoto = photo;
   const objPos = photo && photo.scroll ? `${photo.scroll.x * 100}% ${photo.scroll.y * 100}%` : 'center 60%';
   bg.innerHTML = photo
-    ? `<img class="scene-photo" id="scenePhoto" src="${esc(photo.src)}" alt="" style="object-position:${objPos}"><div class="scene-tint t-${time}"></div>`
+    ? `<img class="scene-photo is-${state.scene}" id="scenePhoto" src="${esc(photo.src)}" alt="" style="object-position:${objPos}"><div class="scene-tint t-${time}"></div>`
     : state.scene === 'field'
       ? fieldBG(time)
       : houseBG(time);
@@ -1948,7 +1948,7 @@ function renderScene(fade = false) {
     void bg.offsetWidth;
     bg.classList.add('fade');
   }
-  $('#sceneItems').innerHTML = DECOR.filter((d) => d.scene === state.scene && state.owned.includes(d.id))
+  $('#sceneItems').innerHTML = DECOR.filter((d) => d.scene === state.scene && state.owned.includes(d.id) && decorPlaceable(d))
     .map((d) => {
       const p = d.pos;
       const v = p.b !== undefined ? `bottom:${p.b}%` : `top:${p.t}%`;
@@ -2563,16 +2563,22 @@ async function openLetter(key) {
    ショップ
    ========================================================= */
 let shopTab = 'house';
+// 背景が絵のときは、同じ絵柄の家具の絵があるものだけ置く
+function decorPlaceable(d) {
+  return !ImageStore.bg(d.scene) || !!ImageStore.item(d.id);
+}
 function decorCard(d) {
   const owned = state.owned.includes(d.id);
   const lv = levelInfo().lv;
   const locked = !owned && lv < d.lv;
   let foot;
-  if (owned) foot = `<span class="owned">設置済み</span><button class="btn-mini" data-visit="${d.scene}">見る</button>`;
+  const placeable = decorPlaceable(d);
+  if (owned && placeable) foot = `<span class="owned">設置済み</span><button class="btn-mini" data-visit="${d.scene}">見る</button>`;
+  else if (owned) foot = `<span class="owned">購入済み</span>`;
   else if (locked) foot = `<span class="locked">Lv.${d.lv} で解放</span>`;
   else foot = `<span class="price">${d.price} コイン</span><button class="btn-game" data-buy="${d.id}" ${state.coins < d.price ? 'disabled' : ''}>購入</button>`;
   return `<div class="qcard scard${locked ? ' is-locked' : ''}"><div class="qicon ${d.scene}">${ART[d.id]()}</div>
-    <div class="qbody"><div class="qtitle">${locked ? '？？？' : esc(d.name)}</div><div class="qsub"><span>${locked ? 'レベルが上がると購入できます' : esc(d.desc)}</span></div><div class="sfoot">${foot}</div></div></div>`;
+    <div class="qbody"><div class="qtitle">${locked ? '？？？' : esc(d.name)}</div><div class="qsub"><span>${locked ? 'レベルが上がると購入できます' : esc(d.desc)}</span>${!locked && !placeable ? '<span class="pending-note">絵ができたら置かれます</span>' : ''}</div><div class="sfoot">${foot}</div></div></div>`;
 }
 function soundCard(c) {
   const owned = state.owned.includes(c.id);
@@ -2591,7 +2597,7 @@ function renderShop() {
   if (shopTab === 'house' || shopTab === 'field') {
     const list = DECOR.filter((d) => d.scene === shopTab).sort((a, b) => a.price - b.price);
     const n = list.filter((d) => state.owned.includes(d.id)).length;
-    body = `<p class="shop-lead">購入したアイテムは${shopTab === 'house' ? '冒険者の家' : '草原'}に置かれます（${n}/${list.length}）。レベルが上がると購入できるアイテムが増えます。</p><div class="shop-grid">${list.map(decorCard).join('')}</div>`;
+    body = `<p class="shop-lead">購入したアイテムは${shopTab === 'house' ? '冒険者の家' : '草原'}に置かれます${ImageStore.bg(shopTab) ? '（絵ができたものから）' : ''}。購入済み ${n}/${list.length}。レベルが上がると購入できるアイテムが増えます。</p><div class="shop-grid">${list.map(decorCard).join('')}</div>`;
   } else if (shopTab === 'sound') {
     body = `<div class="shop-section"><h3>BGM</h3><div class="shop-grid">${SOUNDS.filter((c) => c.cat === 'bgm').map(soundCard).join('')}</div></div>
       <div class="shop-section"><h3>環境音</h3><div class="shop-grid">${SOUNDS.filter((c) => c.cat === 'amb').map(soundCard).join('')}</div></div>`;
@@ -2624,12 +2630,15 @@ function buy(id, withFragments) {
   renderHUD();
   if (c.scene) {
     newDecor = id;
-    showModal(`<div class="modal-head">購入しました</div><div class="modal-art">${ART[id]()}</div><h2>${esc(c.name)}</h2><p>${c.scene === 'house' ? '冒険者の家' : '草原'}に置きました。</p>`, {
-      buttons: [
-        { label: '閉じる', onClick: () => { newDecor = id; } },
-        { label: '見る', cls: 'green', onClick: () => visitScene(c.scene) },
-      ],
-    });
+    const where = c.scene === 'house' ? '冒険者の家' : '草原';
+    if (decorPlaceable(c))
+      showModal(`<div class="modal-head">購入しました</div><div class="modal-art">${ART[id]()}</div><h2>${esc(c.name)}</h2><p>${where}に置きました。</p>`, {
+        buttons: [
+          { label: '閉じる', onClick: () => { newDecor = id; } },
+          { label: '見る', cls: 'green', onClick: () => visitScene(c.scene) },
+        ],
+      });
+    else showModal(`<div class="modal-head">購入しました</div><div class="modal-art">${ART[id]()}</div><h2>${esc(c.name)}</h2><p>絵ができたら、${where}に置かれます。</p>`);
   } else {
     showModal(`<div class="modal-head">購入しました</div><div class="modal-icon">${ICON[c.icon]}</div><h2>${esc(c.name)}</h2><p>右上の🔊から再生できます。</p>`);
   }
