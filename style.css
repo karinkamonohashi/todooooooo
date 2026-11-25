@@ -806,3 +806,158 @@ input[type='text']:focus, input[type='password']:focus { outline: none; border-c
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: 0.01ms !important; animation-iteration-count: 1 !important; transition-duration: 0.01ms !important; }
 }
+
+/* =========================================================
+   雰囲気の調整：古地図・依頼書・クエストの帯
+   ========================================================= */
+:root {
+  --font-head: 'Zen Antique', 'Shippori Mincho', 'Hiragino Mincho ProN', serif;
+  --paper-tex: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.8' numOctaves='3' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 .32 0 0 0 0 .22 0 0 0 0 .1 0 0 0 .16 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+  --map: #ead9b0;
+  --map-ink: #4a3a28;
+  --map-line: rgba(90, 70, 40, 0.12);
+}
+
+/* --- 見出し・バナーだけ古風な書体に --- */
+.banner, .modal-head, .ftab, .qsection-head, .frame-box h3, .shop-section h3,
+.month-nav h2, .nameplate, .req-title, .detail-title, .card-title {
+  font-family: var(--font-head);
+  font-weight: 400;
+}
+.banner { font-size: 1.22rem; letter-spacing: 0.16em; }
+.modal-head { font-size: 1.2rem; }
+.modal-head.big { font-size: 1.6rem; }
+.ftab { font-size: 1rem; }
+.qsection-head { font-size: 1rem; }
+.month-nav h2 { font-size: 1.6rem; }
+
+/* --- 紙の質感 --- */
+.board, .frame-box, .modal-card, .sound-panel {
+  background-image: var(--paper-tex), radial-gradient(ellipse at center, transparent 60%, rgba(139, 105, 56, 0.18) 100%);
+}
+
+/* --- クエストの帯（濃い帯＋オレンジの紋章、右端がとがる） --- */
+.qlist .qcard {
+  grid-template-columns: 50px 1fr auto;
+  padding: 8px 26px 8px 10px;
+  background: linear-gradient(180deg, #4a4550 0%, #34303a 55%, #2b2830 100%);
+  border: none;
+  clip-path: polygon(0 0, calc(100% - 16px) 0, 100% 50%, calc(100% - 16px) 100%, 0 100%);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.12), inset 0 -1px 0 rgba(0, 0, 0, 0.4);
+  transition: transform 0.15s ease, filter 0.15s ease;
+}
+.qlist .qcard::before {
+  content: '';
+  position: absolute; left: 0; right: 16px; top: 3px; height: 1px;
+  background: repeating-linear-gradient(90deg, rgba(233, 200, 140, 0.35) 0 6px, transparent 6px 10px);
+}
+.qlist .qcard:hover { transform: translateX(3px); filter: brightness(1.08); }
+.qlist .qcard.is-urgent { background: linear-gradient(180deg, #8a4434 0%, #6b3024 55%, #5a271d 100%); }
+.qlist .qcard.is-rest { background: linear-gradient(180deg, #4d7a62 0%, #3a614c 55%, #30523f 100%); }
+.qlist .qcard.is-done { opacity: 0.55; }
+.qlist .qicon {
+  width: 38px; height: 38px;
+  margin-left: 6px;
+  transform: rotate(45deg);
+  border-radius: 6px;
+  background: radial-gradient(circle at 35% 30%, #f3a65a, #c8571f);
+  border: 2px solid #f3e4c4;
+  box-shadow: 0 0 0 2px #2b2830, 0 2px 4px rgba(0, 0, 0, 0.4);
+}
+.qlist .qicon svg { width: 22px; height: 22px; transform: rotate(-45deg); color: #fff7e6 !important; }
+.qlist .is-rest .qicon { background: radial-gradient(circle at 35% 30%, #9fd6c3, #3f8a74); }
+.qlist .is-urgent .qicon { background: radial-gradient(circle at 35% 30%, #ffb08a, #b8341f); }
+.qlist .qtitle { color: #f6eedd; }
+.qlist .qbody[data-open] { cursor: pointer; }
+.qlist .qbody[data-open]:hover .qtitle { text-decoration: underline; text-decoration-color: rgba(245, 211, 74, 0.6); text-underline-offset: 3px; }
+.qlist .qbody[data-open]:focus-visible { outline: 2px solid var(--price); outline-offset: 2px; }
+
+/* --- 依頼書 --- */
+.modal-card.request-card {
+  width: min(480px, 100%);
+  padding: 26px 26px 18px;
+  background-color: #f3e9d2;
+  border: 1px solid #b89a6a;
+  box-shadow: 0 0 0 6px #e8dcc0, 0 0 0 7px #b89a6a, 0 20px 50px rgba(0, 0, 0, 0.55);
+  position: relative;
+}
+.request-card::before, .request-card::after {
+  content: '';
+  position: absolute;
+  width: 74px; height: 74px;
+  pointer-events: none;
+  opacity: 0.55;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 80 80'><g fill='none' stroke='%23c4472e' stroke-width='3'><path d='M4 40 L40 4 76 40 40 76Z'/><path d='M16 40 L40 16 64 40 40 64Z' stroke-width='2'/><circle cx='40' cy='40' r='7' fill='%23c4472e'/></g><g stroke='%23c4472e' stroke-width='2'><path d='M40 4V16M40 64V76M4 40H16M64 40H76'/></g></svg>") center / contain no-repeat;
+}
+.request-card::before { top: -10px; left: -10px; transform: rotate(-12deg); }
+.request-card::after { bottom: 54px; right: -12px; transform: rotate(18deg); opacity: 0.35; }
+.req { text-align: center; color: #3e2f23; }
+.req-top { display: flex; justify-content: space-between; align-items: center; font-size: 0.82rem; font-weight: 800; color: #7a6553; border-bottom: 1px solid rgba(107, 84, 67, 0.4); padding-bottom: 6px; }
+.req-stamp { font-family: var(--font-head); color: #c4472e; border: 2px solid #c4472e; border-radius: 4px; padding: 0 8px; transform: rotate(-6deg); font-size: 1rem; }
+.req-title { margin: 14px 0 2px !important; font-size: 1.7rem !important; letter-spacing: 0.06em; line-height: 1.35; }
+.req-sub { color: #7a6553; font-size: 0.88rem; font-weight: 700; }
+.req-art {
+  width: 120px; height: 120px; margin: 12px auto;
+  display: grid; place-items: center;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(255, 255, 255, 0.7), rgba(233, 214, 175, 0.6) 60%, transparent 72%);
+  filter: drop-shadow(0 2px 0 rgba(62, 47, 35, 0.25));
+}
+.req-art svg { width: 70px; height: 70px; }
+.req-info { display: grid; grid-template-columns: auto 1fr; gap: 6px 18px; margin: 4px 0 0; padding-top: 10px; border-top: 1px solid rgba(107, 84, 67, 0.4); text-align: left; font-size: 0.9rem; }
+.req-info dt { font-family: var(--font-head); color: #7a6553; }
+.req-info dd { margin: 0; font-weight: 700; }
+.req-stars { color: var(--gold); letter-spacing: 1px; }
+.req-stars span { color: rgba(107, 84, 67, 0.25); }
+
+/* --- 冒険日誌：古地図 --- */
+.book {
+  position: relative;
+  padding: 18px 16px 16px;
+  color: var(--map-ink);
+  background-color: var(--map);
+  background-image:
+    var(--paper-tex),
+    url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='220' height='160'><g fill='none' stroke='%236b5640' stroke-width='1.2' opacity='.18' stroke-linecap='round'><path d='M20 30 q6 -5 12 0 t12 0 t12 0'/><path d='M140 110 q6 -5 12 0 t12 0 t12 0'/><path d='M150 120 q6 -5 12 0 t12 0'/></g></svg>"),
+    linear-gradient(var(--map-line) 1px, transparent 1px),
+    linear-gradient(90deg, var(--map-line) 1px, transparent 1px),
+    radial-gradient(ellipse at center, #f1e4c2 30%, #d9c391 100%);
+  background-size: 240px, 220px 160px, 48px 48px, 48px 48px, 100% 100%;
+  border: 12px solid transparent;
+  border-image: repeating-linear-gradient(45deg, #5a4632 0 7px, #e3cfa3 7px 14px) 12;
+  border-radius: 0;
+  box-shadow: inset 0 0 0 2px #5a4632, inset 0 0 40px rgba(110, 80, 40, 0.25), 0 8px 22px rgba(0, 0, 0, 0.3);
+}
+.book::after {
+  content: '';
+  position: absolute; left: 6px; bottom: 6px;
+  width: 92px; height: 92px;
+  pointer-events: none; opacity: 0.45;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><g fill='%235a4632'><path d='M50 4 L56 44 L50 50 L44 44Z'/><path d='M96 50 L56 56 L50 50 L56 44Z' opacity='.6'/><path d='M50 96 L44 56 L50 50 L56 56Z' opacity='.6'/><path d='M4 50 L44 44 L50 50 L44 56Z' opacity='.6'/></g><circle cx='50' cy='50' r='30' fill='none' stroke='%235a4632' stroke-width='1.2'/><text x='50' y='14' font-size='9' text-anchor='middle' fill='%235a4632' font-family='serif'>N</text></svg>") center / contain no-repeat;
+}
+.map-ribbon {
+  position: absolute; left: 50%; top: 4px;
+  width: min(340px, 80%); height: 62px;
+  transform: translateX(-50%);
+  pointer-events: none;
+  background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 340 62' preserveAspectRatio='none'><path d='M2 18 H40 L30 34 L40 50 H2 L14 34Z' fill='%23d9c08a' stroke='%235a4632' stroke-width='1.5'/><path d='M338 18 H300 L310 34 L300 50 H338 L326 34Z' fill='%23d9c08a' stroke='%235a4632' stroke-width='1.5'/><path d='M34 10 Q170 0 306 10 V46 Q170 36 34 46Z' fill='%23f1e2bd' stroke='%235a4632' stroke-width='1.8'/><path d='M34 46 L40 50 M306 46 L300 50' stroke='%235a4632' stroke-width='1.5'/></svg>") center / 100% 100% no-repeat;
+}
+.month-nav { position: relative; z-index: 1; min-height: 50px; }
+.month-nav h2 { color: var(--map-ink); }
+.month-nav h2 small { color: #7a6553; }
+.month-arrow { border: 1.5px solid #5a4632; background: rgba(255, 250, 235, 0.6); color: var(--map-ink); }
+.book-sub { color: #7a6553; margin-top: 8px; }
+.cal-row + .cal-row { border-top: 1px dashed rgba(90, 70, 50, 0.35); }
+.cal-head { color: #7a6553; border-bottom: 1.5px solid rgba(90, 70, 50, 0.5); }
+.cal-head span:first-child { color: #b04a34; }
+.cal-head span:nth-child(7) { color: #3f6aa8; }
+.day { color: var(--map-ink); }
+.day:hover { background: rgba(255, 250, 235, 0.45); }
+.day.is-today .day-num { background: #c4472e; color: #fff6e0; }
+.day.is-sel { background: rgba(255, 250, 235, 0.6); box-shadow: inset 0 0 0 1.5px rgba(196, 71, 46, 0.6); }
+.emblem[style*='9c8c78'] { color: #8a7458 !important; }
+.seal-btn { background: rgba(90, 70, 50, 0.12); color: #7a6553; }
+.seal-btn.is-read { background: rgba(197, 155, 39, 0.25); color: #8a6a14; }
+.month-oracle { color: #7a6553; border-top: 1.5px solid rgba(90, 70, 50, 0.4); position: relative; z-index: 1; }
+.month-oracle b { color: var(--map-ink); font-family: var(--font-head); font-weight: 400; }
+.calendar { position: relative; z-index: 1; }
