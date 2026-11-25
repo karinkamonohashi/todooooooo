@@ -340,6 +340,17 @@ body {
 .scene-switch svg { width: 22px; height: 22px; color: var(--price); }
 
 /* =========================================================
+   ホームの空気感（粒子のレイヤー）と画面切り替えのフェード
+   ========================================================= */
+.ambient-layer { position: absolute; inset: 0; width: 100%; height: 100%; display: block; pointer-events: none; }
+/* 表示された画面だけ、ふわっと出てくる（hidden が外れた時に毎回動く） */
+.view:not([hidden]) { animation: view-in 0.26s ease-out backwards; }
+@keyframes view-in { from { opacity: 0; transform: translateY(6px); } }
+@media (prefers-reduced-motion: reduce) {
+  .view:not([hidden]) { animation: none; }
+}
+
+/* =========================================================
    カード（クエスト・ショップ共通）
    ========================================================= */
 .qcard {
