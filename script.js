@@ -271,20 +271,25 @@ function gain(exp, coins) {
     const unlocked = DECOR.filter((d) => d.lv > before && d.lv <= after).map((d) => d.name);
     if (Math.floor(after / 5) > Math.floor(before / 5)) state.chapterPending = true;
     setTimeout(() => {
-      Sound.sfx('levelup');
-      const m = $('.medal-ring');
-      m.classList.add('pop');
-      setTimeout(() => m.classList.remove('pop'), 900);
-      showModal(`
-        <div class="modal-head big">レベルアップ</div>
-        <div class="modal-icon">${ICON.up}</div>
-        <h2>Lv.${before} → Lv.${after}</h2>
-        <div class="reward-list">
-          ${newTitles.map((t) => `<div class="reward-line"><span>新しい称号</span><b>${esc(t)}</b></div>`).join('')}
-          ${unlocked.length ? `<div class="reward-line"><span>ショップに追加</span><b>${unlocked.map(esc).join('・')}</b></div>` : ''}
-          ${state.chapterPending ? '<div class="reward-line"><span>月のふりかえり</span><b>今月分を見られます</b></div>' : ''}
-        </div>
-      `);
+      // 会話の窓でお知らせ（順番が来たときに音とメダルの演出）
+      say(
+        [
+          `レベルが ${after} に上がりました。`,
+          ...newTitles.map((t) => `新しい称号『${t}』を手に入れました。`),
+          unlocked.length ? `ショップに「${unlocked.join('・')}」が並びました。` : '',
+          state.chapterPending ? '今月のふりかえりが届きました。冒険日誌で読めます。' : '',
+        ],
+        {
+          label: 'レベルアップ',
+          icon: 'up',
+          onStart() {
+            Sound.sfx('levelup');
+            const m = $('.medal-ring');
+            m.classList.add('pop');
+            setTimeout(() => m.classList.remove('pop'), 900);
+          },
+        },
+      );
     }, 900);
   }
 }
@@ -394,7 +399,7 @@ function celebrate(el, r) {
   if (r.drop) {
     const t = TREASURES[r.drop];
     setTimeout(() => {
-      showModal(`<div class="modal-head">アイテムを入手しました</div><div class="modal-icon">${ICON[t.icon]}</div><h2>${esc(r.drop)}</h2><p>${esc(t.desc)}</p>`);
+      say([`${r.drop}を手に入れました。`, `${t.desc}。`], { label: 'アイテム', icon: t.icon });
     }, 1100);
   }
 }
@@ -414,27 +419,24 @@ function dailyBonus() {
   const cleared = purgeExpired();
   state.lastOpen = t;
   if (!state.firstOpen) state.firstOpen = t;
-  const lines = [`<div class="reward-line"><span>ログインボーナス</span><b>EXP +10・コイン +10</b></div>`];
+  // 会話の窓に出す文（短く、1行ずつ）
+  const lines = [];
+  if (firstEver) lines.push('ようこそ。');
+  else if (rested) lines.push('おかえりなさい。');
+  else lines.push(pick(['今日もようこそ。', '新しい一日が始まりました。', '休むことも大切なクエストです。']));
+  lines.push('ログインボーナスです。', '10 EXP と 10 コインを手に入れました。');
   let exp = 10;
   if (rested) {
     exp += rested * 10;
     state.tailwind = Math.min(3, state.tailwind + 1);
-    lines.push(`<div class="reward-line"><span>おかえりボーナス（${rested}日分）</span><b>EXP +${rested * 10}</b></div>`);
-    lines.push(`<div class="reward-line"><span>休息ボーナス</span><b>次のクエストの EXP が2倍</b></div>`);
+    lines.push(`休んでいた ${rested}日分として、${rested * 10} EXP を手に入れました。`);
+    lines.push('次のクエストの EXP が2倍になります。');
   }
   gain(exp, 10);
   save();
-  let npc;
-  if (firstEver) npc = 'ようこそ。ホームの巻物をタップすると、クエストを追加できます。';
-  else if (rested) npc = 'おかえりなさい。休んでいた日の分も EXP として受け取れます。';
-  else npc = pick(['今日もようこそ。', '新しい一日が始まりました。', '休むことも大切なクエストです。']);
-  if (cleared && !firstEver) npc += '昨日のクエストは片づけました。';
-  showModal(`
-    <div class="modal-head">${rested ? 'おかえりボーナス' : 'ログインボーナス'}</div>
-    <div class="modal-icon">${ICON.sun}</div>
-    <div class="reward-list">${lines.join('')}</div>
-    <div class="npc">${npc}</div>
-  `);
+  if (firstEver) lines.push('ホームの巻物をタップすると、クエストを追加できます。');
+  if (cleared && !firstEver) lines.push('昨日のクエストは片づけました。');
+  say(lines, { label: rested ? 'おかえりボーナス' : 'ログインボーナス', icon: 'sun' });
 }
 
 /* ---------------------------------------------------------
@@ -2550,7 +2552,16 @@ function renderDayDetail(byDay) {
   else if (selectedDay < t) body = '<p class="note">利用を始める前の日です。</p>';
   else if (selectedDay === t) body = '<p class="note">今日の記録はまだありません。</p>';
   else body = '<p class="note">まだ先の日です。</p>';
-  $('#dayDetail').innerHTML = `<h3>${fmtDay(selectedDay)} の記録</h3>${body}`;
+  const box = $('#dayDetail');
+  box.innerHTML = `<h3>${fmtDay(selectedDay)} の記録</h3>${body}`;
+  // 別の日を選んだときは、文字が書き込まれるように見せる
+  const changed = box.dataset.day && box.dataset.day !== selectedDay;
+  box.classList.remove('is-inked');
+  if (changed) {
+    void box.offsetWidth;
+    box.classList.add('is-inked');
+  }
+  box.dataset.day = selectedDay;
 }
 
 function renderMonthStats(byDay) {
@@ -2566,10 +2577,255 @@ function renderMonthStats(byDay) {
 }
 
 function renderLegend() {
-  $('#legendBox').innerHTML = `<h3>ジャンルについて</h3>
-    <div class="legend">${CATS.map((c) => `<div class="legend-item"><span style="color:${c.color}">${ICON[c.id]}</span><span>${c.name}の日<small>${c.desc}</small></span></div>`).join('')}</div>
+  $('#legendBox').innerHTML = `<div class="legend">${CATS.map((c) => `<div class="legend-item"><span style="color:${c.color}">${ICON[c.id]}</span><span>${c.name}の日<small>${c.desc}</small></span></div>`).join('')}</div>
     <p class="fine" style="margin-top:10px">その日に完了したクエストのジャンルで決まります。金色の点は、完了した数です。</p>`;
 }
+
+/* =========================================================
+   冒険日誌の本・会話の窓
+   - turnJournalPage(delta)：月を変えるとき、本のページをめくる
+     見開き：次の月は右ページが左へ、前の月は左ページが右へめくれる
+     1ページずつ（スマホ）：カレンダーのページがめくれて入れ替わる
+   - say(lines, opts)：画面下の会話の窓に、1行ずつ文字を出す
+     opts.label（窓の上の札）・opts.icon（ICON の名前）・opts.onStart（表示が始まるとき）
+     すべての行を読み終えると Promise が解決される
+   ========================================================= */
+const reducedMotion = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+// ページの写し（id は重ならないように外す。SVG の中の id は模様に使うので残す）
+function copyPage(page) {
+  const c = page.cloneNode(true);
+  c.removeAttribute('id');
+  c.querySelectorAll('[id]').forEach((el) => {
+    if (!el.closest('svg')) el.removeAttribute('id');
+  });
+  c.querySelectorAll('.is-inked, .is-new').forEach((el) => el.classList.remove('is-inked', 'is-new')); // 写しでは演出をくり返さない
+  return c;
+}
+// 本の上に、ページと同じ大きさの紙を置く
+function pagePiece(page, cls) {
+  const el = document.createElement('div');
+  el.className = cls;
+  el.setAttribute('aria-hidden', 'true');
+  el.inert = true;
+  Object.assign(el.style, {
+    left: page.offsetLeft + 'px',
+    top: page.offsetTop + 'px',
+    width: page.offsetWidth + 'px',
+    height: page.offsetHeight + 'px',
+  });
+  return el;
+}
+function leafFace(content, back) {
+  const f = document.createElement('div');
+  f.className = 'leaf-face' + (back ? ' is-back' : '');
+  f.appendChild(content);
+  f.insertAdjacentHTML('beforeend', '<span class="leaf-shade"></span>');
+  return f;
+}
+
+let pageTurnEnd = null;
+function turnJournalPage(delta) {
+  if (pageTurnEnd) pageTurnEnd(); // めくっている途中なら、すぐに終わらせる
+  Sound.sfx('paper');
+  const spread = $('#tomeSpread');
+  const left = $('#book');
+  const right = $('#tomeRight');
+  if (reducedMotion() || $('#view-journal').hidden) {
+    renderJournal();
+    return;
+  }
+  const facing = Math.abs(left.offsetTop - right.offsetTop) < 4; // 見開きで表示しているか
+  const fwd = delta > 0;
+  const oldL = copyPage(left);
+  const oldR = copyPage(right);
+  renderJournal();
+  const pieces = [];
+  let leaf;
+  if (facing) {
+    // 下に残る古いページ（めくった紙が重なるまで見せておく）
+    const under = pagePiece(fwd ? left : right, 'leaf-under');
+    under.appendChild(fwd ? oldL : oldR);
+    leaf = pagePiece(fwd ? right : left, 'tome-leaf ' + (fwd ? 'is-fwd' : 'is-bwd'));
+    leaf.append(leafFace(fwd ? oldR : oldL, false), leafFace(copyPage(fwd ? left : right), true));
+    pieces.push(under, leaf);
+  } else if (fwd) {
+    // 古いカレンダーがめくれていき、下から新しい月が出てくる
+    leaf = pagePiece(left, 'tome-leaf is-lift');
+    leaf.append(leafFace(oldL, false));
+    pieces.push(leaf);
+  } else {
+    // 前の月のページが戻ってきて、上に重なる
+    const under = pagePiece(left, 'leaf-under');
+    under.appendChild(oldL);
+    leaf = pagePiece(left, 'tome-leaf is-drop');
+    leaf.append(leafFace(copyPage(left), false));
+    pieces.push(under, leaf);
+  }
+  spread.append(...pieces);
+  spread.classList.add('is-turning');
+  let timer;
+  const end = () => {
+    clearTimeout(timer);
+    pieces.forEach((p) => p.remove());
+    spread.classList.remove('is-turning');
+    pageTurnEnd = null;
+  };
+  pageTurnEnd = end;
+  leaf.addEventListener('animationend', (e) => e.target === leaf && end());
+  timer = setTimeout(end, 1400); // 念のため
+}
+
+/* --- 会話の窓 --- */
+const Say = (() => {
+  const queue = [];
+  let cur = null; // 表示中：{ lines, opts, resolve, i }
+  let layer, box, label, icon, text, live;
+  let chars = [];
+  let shown = 0;
+  let done = false;
+  let timer = null;
+  let lastFocus = null;
+  const modalBusy = () => !$('#modal').hidden;
+
+  function build() {
+    if (layer) return;
+    layer = $('#say');
+    layer.innerHTML = `
+      <div class="say-box" role="dialog" aria-modal="true" aria-label="お知らせ" aria-describedby="sayHint" tabindex="-1">
+        <span class="say-label" hidden></span>
+        <span class="say-icon" hidden></span>
+        <p class="say-text" aria-hidden="true"></p>
+        <span class="say-next" aria-hidden="true">▼</span>
+        <span class="say-sr" aria-live="polite"></span>
+        <span class="say-sr" id="sayHint">タップするか、Enter キーで次へ進みます。</span>
+      </div>`;
+    box = $('.say-box', layer);
+    label = $('.say-label', layer);
+    icon = $('.say-icon', layer);
+    text = $('.say-text', layer);
+    live = $('[aria-live]', layer);
+    layer.addEventListener('click', (e) => {
+      e.preventDefault();
+      advance();
+    });
+    // 窓が出ている間のキー操作：Enter / Space で進む。Tab は窓の外へ出さない
+    document.addEventListener(
+      'keydown',
+      (e) => {
+        if (!cur || layer.hidden) return;
+        if (e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+          e.preventDefault();
+          e.stopPropagation();
+          if (!e.repeat) advance();
+        } else if (e.key === 'Tab') {
+          e.preventDefault();
+          box.focus({ preventScroll: true });
+        }
+      },
+      true,
+    );
+    // モーダルが開いたら窓を隠して待ち、閉じたら続きを出す
+    new MutationObserver(() => {
+      if (cur) show(!modalBusy());
+      else next();
+    }).observe($('#modal'), { attributes: true, attributeFilter: ['hidden'] });
+  }
+
+  function show(on) {
+    if (on && layer.hidden) {
+      if (!lastFocus) lastFocus = document.activeElement;
+      layer.hidden = false;
+      box.focus({ preventScroll: true });
+    } else if (!on) layer.hidden = true;
+    document.body.classList.toggle('is-saying', on);
+  }
+
+  function next() {
+    if (cur || modalBusy()) return;
+    cur = queue.shift();
+    if (!cur) return close();
+    cur.i = 0;
+    const o = cur.opts;
+    label.hidden = !o.label;
+    label.textContent = o.label || '';
+    icon.hidden = !(o.icon && ICON[o.icon]);
+    icon.innerHTML = icon.hidden ? '' : ICON[o.icon];
+    box.classList.toggle('has-icon', !icon.hidden);
+    show(true);
+    box.classList.remove('is-in');
+    void box.offsetWidth;
+    box.classList.add('is-in');
+    if (o.onStart) {
+      try {
+        o.onStart();
+      } catch (e) {
+        console.warn(e);
+      }
+    }
+    showLine();
+  }
+
+  function showLine() {
+    clearTimeout(timer);
+    const line = String(cur.lines[cur.i]);
+    chars = Array.from(line);
+    shown = 0;
+    done = false;
+    box.classList.remove('is-done');
+    text.textContent = '';
+    live.textContent = line; // 読み上げは1行まとめて
+    if (reducedMotion() || cur.opts.instant) return finishLine();
+    const step = () => {
+      shown++;
+      text.textContent = chars.slice(0, shown).join('');
+      if (shown >= chars.length) return finishLine();
+      timer = setTimeout(step, /[。、！？]/.test(chars[shown - 1]) ? 150 : 40);
+    };
+    timer = setTimeout(step, 140);
+  }
+
+  function finishLine() {
+    clearTimeout(timer);
+    text.textContent = chars.join('');
+    done = true;
+    box.classList.add('is-done');
+  }
+
+  // タップ：書いている途中なら全文を出す。出し終わっていれば次の行へ
+  function advance() {
+    if (!cur) return;
+    if (!done) return finishLine();
+    cur.i++;
+    if (cur.i < cur.lines.length) return showLine();
+    const fin = cur;
+    cur = null;
+    fin.resolve();
+    if (queue.length && !modalBusy()) next();
+    else close();
+  }
+
+  function close() {
+    clearTimeout(timer);
+    show(false);
+    text.textContent = '';
+    live.textContent = '';
+    if (lastFocus && lastFocus !== document.body && document.contains(lastFocus)) lastFocus.focus({ preventScroll: true });
+    lastFocus = null;
+  }
+
+  function say(lines, opts = {}) {
+    build();
+    const list = (Array.isArray(lines) ? lines : [lines]).filter((l) => l !== null && l !== undefined && l !== '');
+    if (!list.length) return Promise.resolve();
+    return new Promise((resolve) => {
+      queue.push({ lines: list, opts, resolve });
+      next();
+    });
+  }
+  return { say, isOpen: () => !!cur };
+})();
+const say = (lines, opts) => Say.say(lines, opts);
 
 /* =========================================================
    週・月のふりかえり
@@ -3061,7 +3317,7 @@ function bindEvents() {
   const moveMonth = (delta) => {
     const [y, m] = calMonth.split('-').map(Number);
     calMonth = monthKey(dayKey(new Date(y, m - 1 + delta, 1)));
-    renderJournal();
+    turnJournalPage(delta); // ページをめくって描き直す
   };
   $('#prevMonth').addEventListener('click', () => moveMonth(-1));
   $('#nextMonth').addEventListener('click', () => moveMonth(1));
