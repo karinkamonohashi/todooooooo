@@ -467,7 +467,7 @@ function nextModal() {
   }
   modalOpen = true;
   $('#modalBody').innerHTML = m.html;
-  $('.modal-card').classList.toggle('wide', !!m.opts.wide);
+  $('.modal-card').className = 'modal-card' + (m.opts.wide ? ' wide' : '') + (m.opts.cls ? ' ' + m.opts.cls : '');
   const buttons = m.opts.buttons || [{ label: 'OK' }];
   const actions = $('#modalActions');
   actions.innerHTML = buttons.map((b, i) => `<button class="btn-game${b.cls ? ' ' + b.cls : ''}" data-mi="${i}">${esc(b.label)}</button>`).join('');
@@ -1728,7 +1728,7 @@ function questCard(q) {
   if (q.anyWeek) tags.push('今週中');
   return `<li class="qcard${q.type === 'urgent' ? ' is-urgent' : ''}${done ? ' is-done' : ''}">
     <div class="qicon" style="color:${c.color}">${ICON[c.id]}</div>
-    <div class="qbody">
+    <div class="qbody" data-open="${q.id}" role="button" tabindex="0" aria-label="${esc(q.title)} の依頼書を開く">
       <div class="qtitle">${esc(q.title)}</div>
       <div class="qsub"><span class="stars">${'★'.repeat(q.stars)}</span>${tags.map((t) => `<span>${t}</span>`).join('')}<span class="reward">EXP +${exp}・コイン +${coins}</span></div>
     </div>
@@ -1737,6 +1737,44 @@ function questCard(q) {
       ${done && !q.repeat ? '' : `<button class="qdel" data-del="${q.id}">${q.repeat ? '繰り返しを停止' : '削除'}</button>`}
     </div>
   </li>`;
+}
+function deadlineOf(q) {
+  if (q.type === 'urgent') return '今日中';
+  if (q.repeat) return '毎日';
+  if (q.anyWeek) return `今週中（〜${fmtDay(addDays(q.anyWeek, 6))}）`;
+  return q.date === today() ? '今日' : fmtDay(q.date);
+}
+function openRequest(id) {
+  const q = state.quests.find((x) => x.id === id);
+  if (!q) return;
+  const c = cat(q.cat);
+  const done = isDoneToday(q);
+  const { exp, coins } = rewardFor(q, state.tailwind > 0 && !done);
+  Sound.sfx('paper');
+  const buttons = [{ label: '閉じる' }];
+  if (!done && isToday(q))
+    buttons.push({
+      label: '完了',
+      cls: q.type === 'urgent' ? 'red' : 'green',
+      onClick() {
+        completeQuest(q.id, $('#modalActions [data-mi="1"]'));
+      },
+    });
+  showModal(
+    `<div class="req">
+      <div class="req-top"><span class="req-kind">${QTYPES[q.type].name}クエスト</span><span class="req-stamp">★${q.stars}</span></div>
+      <h2 class="req-title">${esc(q.title)}</h2>
+      <p class="req-sub">${c.name}の依頼${done ? '　<b>完了済み</b>' : ''}</p>
+      <div class="req-art" style="color:${c.color}">${ICON[c.id]}</div>
+      <dl class="req-info">
+        <dt>報酬</dt><dd>EXP +${exp}・コイン +${coins}</dd>
+        <dt>期限</dt><dd>${deadlineOf(q)}</dd>
+        <dt>系統</dt><dd>${c.name}（${c.desc}）</dd>
+        <dt>難しさ</dt><dd class="req-stars">${'★'.repeat(q.stars)}<span>${'★'.repeat(8 - q.stars)}</span></dd>
+      </dl>
+    </div>`,
+    { cls: 'request-card', buttons },
+  );
 }
 function restCard() {
   const done = restDoneToday();
@@ -2019,7 +2057,7 @@ function renderJournal() {
       if (inMonth) {
         if (entries.length) {
           const info = dayInfo(entries);
-          inner = `<span class="emblem${cur === newEmblemDay ? ' is-new' : ''}">${emblemSVG(entries)}</span><span class="day-label" style="color:${info.main.color};filter:brightness(1.35)">${info.label}</span>${info.others.length ? `<span class="cat-dots">${info.others.map((c) => `<i style="background:${c.color}"></i>`).join('')}</span>` : ''}`;
+          inner = `<span class="emblem${cur === newEmblemDay ? ' is-new' : ''}">${emblemSVG(entries)}</span><span class="day-label" style="color:${info.main.color};filter:brightness(.75)">${info.label}</span>${info.others.length ? `<span class="cat-dots">${info.others.map((c) => `<i style="background:${c.color}"></i>`).join('')}</span>` : ''}`;
         } else if (cur < t && state.firstOpen && cur >= state.firstOpen) {
           inner = `<span class="emblem" style="color:#9c8c78">${restMoon()}</span>`;
         }
@@ -2445,8 +2483,17 @@ function bindEvents() {
       renderSheet();
     }
   });
+  $('#sheetContent').addEventListener('keydown', (e) => {
+    const o = e.target.closest('[data-open]');
+    if (o && (e.key === 'Enter' || e.key === ' ')) {
+      e.preventDefault();
+      openRequest(o.dataset.open);
+    }
+  });
   $('#sheetContent').addEventListener('click', (e) => {
     const t = e.target;
+    const open = t.closest('[data-open]');
+    if (open) return openRequest(open.dataset.open);
     const done = t.closest('[data-done]');
     if (done) {
       done.disabled = true;
