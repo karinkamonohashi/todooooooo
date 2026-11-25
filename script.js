@@ -2999,7 +2999,7 @@ function shelfSlot(c) {
         : `<span class="tag">${SHOP_COIN}<b>${c.price ? c.price.toLocaleString() : '無料'}</b></span>`;
   const label = st === 'locked' ? `まだ並んでいない品物（Lv.${c.lv} で解放）` : `${c.name}（${st === 'owned' ? '購入済み' : c.price + ' コイン'}）`;
   return `<button class="shelf-item is-${st}" data-item="${c.id}" aria-label="${esc(label)}" title="${esc(st === 'locked' ? '？？？' : c.name)}">
-    <span class="si-art${c.scene ? ' is-decor' : ' is-sound'}">${st === 'owned' ? '' : shelfArt(c)}</span>
+    <span class="si-art${c.scene ? ' is-decor' : ' is-sound'}">${shelfArt(c)}</span>
     <span class="si-tag">${tag}</span></button>`;
 }
 function decorCard(d) {
@@ -3093,7 +3093,7 @@ function openShopItem(id) {
     },
   );
 }
-// 購入：品物が棚から離れる演出のあとに buy() を呼ぶ
+// 購入：品物がきらっと光る演出のあとに buy() を呼ぶ（品物は棚に残る）
 function shopPurchase(id, withFragments) {
   $('#modalBody').onclick = null;
   const el = $(`#shopBoard .shelf-item[data-item="${id}"]`);
@@ -3102,7 +3102,8 @@ function shopPurchase(id, withFragments) {
     buy(id, withFragments);
     return;
   }
-  el.classList.add('is-leaving');
+  // 品物は棚に残し、「購入済み」の札に変わる
+  el.classList.add('is-buying');
   burst(el, 14);
   $('#shopBoard .purse')?.classList.add('is-pay');
   setTimeout(() => buy(id, withFragments), 560);
