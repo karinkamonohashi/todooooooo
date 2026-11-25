@@ -2167,13 +2167,14 @@ function openRequest(id) {
   const buttons = [{ label: '閉じる' }];
   if (!done && isToday(q))
     buttons.push({
-      label: '達成のはんこを押す',
+      label: 'クエストクリア',
       cls: q.type === 'urgent' ? 'red' : 'green',
       onClick(root) {
         const paper = $('.req', root);
         const mark = document.createElement('span');
         mark.className = 'stamp-mark';
-        mark.textContent = '達成';
+        mark.className = 'stamp-mark quest-clear';
+        mark.innerHTML = '<span>QUEST</span><span>CLEAR</span>';
         paper.appendChild(mark);
         Sound.sfx('stamp');
         $$('#modalActions button').forEach((b) => (b.disabled = true));
@@ -2230,13 +2231,12 @@ function noteCard(q) {
   return `<li class="note${q.type === 'urgent' ? ' is-urgent' : ''}${q.tut ? ' is-tut' : ''}${q.id === pinnedNew ? ' pin-in' : ''}" style="--tilt:${tiltOf(q.id)}deg" data-note="${q.id}">
     <span class="pin" aria-hidden="true"></span>
     ${q.type === 'urgent' ? '<span class="note-tag">緊急</span>' : ''}
-    <button class="note-body" data-open="${q.id}" aria-label="${esc(q.title)} の依頼書を開く">
+    <button class="note-body" data-done="${q.id}" aria-label="${esc(q.title)} をクリアする">
       <span class="note-icon" style="color:${c.color}">${ICON[c.id]}</span>
       <span class="note-title">${esc(q.title)}</span>
       <span class="note-stars">${'★'.repeat(q.stars)}</span>
       <span class="note-reward">EXP +${exp}・コイン +${coins}${meta ? `<br>${meta}` : ''}</span>
     </button>
-    <button class="stamp-btn" data-done="${q.id}" aria-label="${esc(q.title)} を達成にする"><span>達成</span></button>
     ${q.tut ? '' : `<button class="note-del" data-del="${q.id}" aria-label="${esc(q.title)} を削除">×</button>`}
   </li>`;
 }
@@ -2244,12 +2244,11 @@ function restNote() {
   if (restDoneToday()) return '';
   return `<li class="note is-rest" style="--tilt:-1.2deg">
     <span class="pin" aria-hidden="true"></span>
-    <div class="note-body">
+    <button class="note-body" data-rest aria-label="宿屋で休む">
       <span class="note-icon" style="color:#3f8a86">${ICON.rest}</span>
       <span class="note-title">宿屋で休む</span>
       <span class="note-reward">今日はゆっくり休む<br>EXP +10・コイン +5・次の EXP 2倍</span>
-    </div>
-    <button class="stamp-btn inn" data-rest aria-label="宿屋で休む"><span>休む</span></button>
+    </button>
   </li>`;
 }
 let pinnedNew = null;
@@ -2266,7 +2265,7 @@ function sheetToday() {
   const blank = `<li class="note is-blank" style="--tilt:0.8deg"><button class="note-body" data-add="daily"><span class="note-icon">${QUILL}</span><span class="note-title">依頼を書く</span></button></li>`;
   const tray = done.length || restDoneToday()
     ? `<details class="done-tray"><summary><span class="tray-stack" aria-hidden="true"></span>今日の達成　<b>${done.length + (restDoneToday() ? 1 : 0)}</b> 枚</summary>
-        <ul>${done.map((q) => `<li><span class="mini-stamp">達成</span>${esc(q.title)}</li>`).join('')}${restDoneToday() ? '<li><span class="mini-stamp">休息</span>宿屋で休んだ</li>' : ''}</ul></details>`
+        <ul>${done.map((q) => `<li><span class="mini-stamp">CLEAR</span>${esc(q.title)}</li>`).join('')}${restDoneToday() ? '<li><span class="mini-stamp">休息</span>宿屋で休んだ</li>' : ''}</ul></details>`
     : '';
   pinnedNew = null;
   return `${buff}
@@ -2283,22 +2282,26 @@ function stampNote(note, id) {
   note.classList.add('is-stamped');
   note.querySelectorAll('button').forEach((b) => (b.disabled = true));
   const mark = document.createElement('span');
-  mark.className = 'stamp-mark';
-  mark.textContent = '達成';
+  mark.className = 'stamp-mark quest-clear';
+  mark.innerHTML = '<span>QUEST</span><span>CLEAR</span>';
   note.appendChild(mark);
   Sound.sfx('stamp');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   setTimeout(() => {
-    const target = [$('#mapOpen'), $('#view-quest .back-btn')].find((x) => x && x.offsetParent);
-    if (target && !reduce) {
-      const a = note.getBoundingClientRect();
-      const b = target.getBoundingClientRect();
-      note.style.setProperty('--fx', `${b.left + b.width / 2 - (a.left + a.width / 2)}px`);
-      note.style.setProperty('--fy', `${b.top + b.height / 2 - (a.top + a.height / 2)}px`);
-      note.classList.add('flying');
+    // 紙はひらりと舞い落ちる（一覧の書き直しで消えないよう、複製を画面の上で落とす）
+    if (!reduce) {
+      const r = note.getBoundingClientRect();
+      const ghost = note.cloneNode(true);
+      ghost.classList.remove('pin-in', 'is-stamped');
+      ghost.classList.add('falling');
+      ghost.style.cssText += `;position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:80;--sway:${Math.random() < 0.5 ? -1 : 1}`;
+      ghost.querySelector('.pin')?.remove();
+      $('#fxLayer').appendChild(ghost);
+      setTimeout(() => ghost.remove(), 1700);
+      note.style.visibility = 'hidden';
     }
     completeQuest(id, mark);
-  }, reduce ? 150 : 420);
+  }, reduce ? 150 : 650);
 }
 // 最初のクエストを自動で達成にする
 function autoTut(n) {
@@ -2315,7 +2318,7 @@ function seedStarter() {
   [
     [1, 'ホームの巻物を開く', 1],
     [2, '自分の依頼を1つ書く', 2],
-    [3, 'この依頼書に「達成」のはんこを押す', 1],
+    [3, 'この依頼書をタップしてクリアする', 1],
   ].forEach(([n, title, stars]) => state.quests.push({ id: uid(), tut: n, title, type: 'daily', cat: 'life', stars, date: t, done: [], created: t }));
   save();
 }

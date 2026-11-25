@@ -1904,3 +1904,45 @@ button.chest-slot:hover { background: rgba(255, 230, 190, 0.08); }
 .tp-icon svg { width: 44px; height: 44px; color: #8a5a1f; }
 .tp-name { font-family: var(--font-head); font-size: 1.5rem; letter-spacing: 0.1em; }
 .tp-desc { font-size: 0.84rem; color: #7a6553; font-weight: 700; }
+
+/* ===== QUEST CLEAR（紙を押すとクリア、ひらりと落ちる） ===== */
+.note .note-body[data-done], .note .note-body[data-rest] { cursor: pointer; flex: 1; justify-content: center; }
+.note .note-body[data-done]:focus-visible, .note .note-body[data-rest]:focus-visible { outline: 3px solid var(--gold); outline-offset: 4px; border-radius: 4px; }
+.note:not(.is-blank):hover .note-title { color: #6b3a14; }
+.stamp-mark.quest-clear {
+  width: auto; height: auto; margin: 0;
+  left: 50%; top: 46%;
+  display: flex; flex-direction: column; align-items: center; line-height: 0.92;
+  padding: 0;
+  border: none; border-radius: 0;
+  background: none;
+  font-family: 'Cinzel', 'Times New Roman', serif; font-weight: 900;
+  font-size: 2.1rem; letter-spacing: 0.04em;
+  color: #f6c64a;
+  background-image: linear-gradient(180deg, #fff4c2 0%, #f8d65c 38%, #d9921c 62%, #a85c0c 100%);
+  -webkit-background-clip: text; background-clip: text;
+  -webkit-text-fill-color: transparent;
+  -webkit-text-stroke: 1.4px #3a1c08;
+  filter: drop-shadow(0 2px 0 #3a1c08) drop-shadow(0 0 10px rgba(255, 200, 80, 0.7));
+  transform: translate(-50%, -50%) rotate(-8deg);
+  animation: qc-in 0.45s cubic-bezier(.2, 1.6, .4, 1) both;
+  opacity: 1;
+}
+.stamp-mark.quest-clear span:last-child { font-size: 1.12em; }
+.req .stamp-mark.quest-clear { width: auto; height: auto; margin: 0; font-size: 3rem; }
+@keyframes qc-in {
+  from { transform: translate(-50%, -50%) rotate(-8deg) scale(2.4); opacity: 0; }
+  60% { opacity: 1; }
+  to { transform: translate(-50%, -50%) rotate(-8deg) scale(1); opacity: 1; }
+}
+/* ひらりと舞い落ちる */
+.note.falling { pointer-events: none; transform-origin: 50% 0%; animation: note-fall 1.6s cubic-bezier(.45, 0, .7, 1) forwards; }
+@keyframes note-fall {
+  0% { transform: rotate(var(--tilt, 0deg)) translate(0, 0); opacity: 1; }
+  20% { transform: rotate(calc(var(--sway) * 12deg)) translate(calc(var(--sway) * 18px), 30px); }
+  45% { transform: rotate(calc(var(--sway) * -10deg)) translate(calc(var(--sway) * -14px), 140px); }
+  70% { transform: rotate(calc(var(--sway) * 14deg)) translate(calc(var(--sway) * 20px), 300px); opacity: 0.9; }
+  100% { transform: rotate(calc(var(--sway) * -6deg)) translate(calc(var(--sway) * -10px), 560px); opacity: 0; }
+}
+.mini-stamp { width: auto; padding: 0 6px; font-family: 'Cinzel', serif; font-weight: 900; font-size: 0.62rem; letter-spacing: 0.04em; }
+@media (prefers-reduced-motion: reduce) { .note.falling { animation: none; opacity: 0; } }
