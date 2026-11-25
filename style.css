@@ -961,3 +961,18 @@ input[type='text']:focus, input[type='password']:focus { outline: none; border-c
 .month-oracle { color: #7a6553; border-top: 1.5px solid rgba(90, 70, 50, 0.4); position: relative; z-index: 1; }
 .month-oracle b { color: var(--map-ink); font-family: var(--font-head); font-weight: 400; }
 .calendar { position: relative; z-index: 1; }
+.book .month-nav { gap: 74px; }
+.request-card::before { top: -26px; left: -26px; width: 64px; height: 64px; opacity: 0.4; }
+.req-top { padding-left: 26px; }
+@media (max-width: 560px) {
+  .book { padding: 14px 6px 12px; border-width: 9px; }
+  .book::after { width: 54px; height: 54px; opacity: 0.3; }
+  .book .month-nav { gap: 64px; }
+  .map-ribbon { width: 72%; }
+}
+@media (max-width: 560px) {
+  .book .month-nav { gap: 34px; }
+  .book .month-nav h2 { min-width: 0; font-size: 1.35rem; }
+  .map-ribbon { width: 66%; }
+}
+.request-card::before { top: -6px; left: -6px; width: 50px; height: 50px; }
