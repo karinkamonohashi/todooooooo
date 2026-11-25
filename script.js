@@ -2164,7 +2164,6 @@ function openRequest(id) {
   const c = cat(q.cat);
   const done = isDoneToday(q);
   const { exp, coins } = rewardFor(q, state.tailwind > 0 && !done);
-  Sound.sfx('paper');
   const buttons = [{ label: '閉じる' }];
   if (!done && isToday(q))
     buttons.push({
@@ -2708,7 +2707,6 @@ function leafFace(content, back) {
 let pageTurnEnd = null;
 function turnJournalPage(delta) {
   if (pageTurnEnd) pageTurnEnd(); // めくっている途中なら、すぐに終わらせる
-  Sound.sfx('paper');
   const spread = $('#tomeSpread');
   const left = $('#book');
   const right = $('#tomeRight');
@@ -3032,7 +3030,6 @@ async function openLetter(key) {
   }
   if (letterBusy) return;
   letterBusy = true;
-  Sound.sfx('paper');
   showModal(`<div class="modal-head">${r.title}</div><div class="modal-icon">${ICON.letter}</div><div id="letterSlot"><p class="loading">読み込んでいます…</p></div>`, { buttons: [{ label: '閉じる' }] });
   const { text, ai } = await makeLetter(r.kind, r.from, r.to < today() ? r.to : today());
   const bonus = r.kind === 'week' ? 15 : 30;
@@ -3421,18 +3418,15 @@ function setupPlaces() {
   document.addEventListener('click', (e) => {
     const back = e.target.closest('[data-back]');
     if (back) {
-      Sound.sfx('paperClose');
       showView(back.dataset.back);
       return;
     }
     const go = e.target.closest('.town-place[data-go]');
     if (go) {
-      Sound.sfx('paper');
       showView(go.dataset.go);
     }
   });
   $('#mapOpen').addEventListener('click', () => {
-    Sound.sfx('paper');
     showView('map');
   });
   $('#gearBtn').addEventListener('click', () => showView('settings'));
@@ -3467,7 +3461,6 @@ function bindEvents() {
     const b = e.target.closest('.stab');
     if (b && b.dataset.tab !== sheetTab) {
       sheetTab = b.dataset.tab;
-      Sound.sfx('paper');
       renderSheet();
     }
   });
