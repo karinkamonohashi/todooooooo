@@ -3050,7 +3050,7 @@ function openShopItem(id) {
   const st = shopState(c);
   const art = c.scene ? `<div class="modal-art shop-art${st === 'locked' ? ' is-locked' : ''}">${ART[id]()}</div>` : `<div class="modal-icon">${ICON[c.icon]}</div>`;
   if (st === 'locked') {
-    showModal(`<div class="modal-head">道具屋</div>${art}<h2>？？？</h2><p class="shop-lock-note">${ICON.lock}Lv.${c.lv} で解放</p><p>レベルが上がると、店に並びます。</p>`);
+    showModal(`<div class="modal-head">ショップ</div>${art}<h2>？？？</h2><p class="shop-lock-note">${ICON.lock}Lv.${c.lv} で解放</p><p>レベルが上がると、店に並びます。</p>`);
     return;
   }
   const where = c.scene ? (c.scene === 'house' ? '冒険者の家' : '草原') : '';
@@ -3070,7 +3070,7 @@ function openShopItem(id) {
   if (st === 'owned' && !c.scene) buttons.push({ label: '再生', cls: 'green', onClick: () => shopListen(id) });
   if (st === 'sale' && state.coins >= c.price) buttons.push({ label: '購入', cls: 'green', onClick: () => shopPurchase(id, false) });
   showModal(
-    `<div class="modal-head">道具屋</div>${art}<h2>${esc(c.name)}</h2><p>${esc(c.desc)}</p>${pending}${info}${extra.length ? `<div class="row-btns shop-extra">${extra.join('')}</div>` : ''}`,
+    `<div class="modal-head">ショップ</div>${art}<h2>${esc(c.name)}</h2><p>${esc(c.desc)}</p>${pending}${info}${extra.length ? `<div class="row-btns shop-extra">${extra.join('')}</div>` : ''}`,
     {
       cls: 'shop-detail',
       buttons,
@@ -3157,116 +3157,6 @@ function visitScene(scene) {
   save();
   showView('home');
 }
-
-/* =========================================================
-   場所の移動：町の地図（ナビの「地図」から開く）
-   ========================================================= */
-// 地図の上の建物（x,y は建物の足もと、pin は目印を立てる高さ）
-const TOWN_PLACES = [
-  { go: 'quest', name: 'ギルド', x: 200, y: 100, pin: 92 },
-  { go: 'journal', name: '書斎', x: 312, y: 112, pin: 86 },
-  { go: 'shop', name: '道具屋', x: 296, y: 222, pin: 58 },
-  { go: 'home', name: '我が家', x: 96, y: 212, pin: 56 },
-];
-const TOWN_INK = 'stroke="#5a4632" stroke-width="1.6" stroke-linejoin="round" stroke-linecap="round"';
-// 建物の絵（手描き風の線）
-const TOWN_ART = {
-  quest: `<rect x="-36" y="-34" width="72" height="34" fill="#efdcb2" ${TOWN_INK}/>
-    <path d="M0 -60 V-84" ${TOWN_INK} fill="none"/><path d="M0 -84 l17 5 -17 5Z" fill="#b04a34" ${TOWN_INK}/>
-    <path d="M-42 -32 L-28 -56 H28 L42 -32Z" fill="#9a7650" ${TOWN_INK}/>
-    <path d="M-15 -34 L0 -62 L15 -34Z" fill="#b9885a" ${TOWN_INK}/>
-    <path d="M-7 0 V-13 a7 7 0 0 1 14 0 V0Z" fill="#8a6a48" ${TOWN_INK}/>
-    <rect x="-28" y="-26" width="9" height="10" fill="#f5d98a" ${TOWN_INK}/><rect x="19" y="-26" width="9" height="10" fill="#f5d98a" ${TOWN_INK}/>
-    <path d="M50 0 V-14 M44 -24 h14 v10 h-14Z M47 -20 h8" fill="#f6ead0" ${TOWN_INK}/>`,
-  journal: `<rect x="14" y="-26" width="22" height="26" fill="#efdcb2" ${TOWN_INK}/><path d="M11 -24 L25 -38 L39 -24Z" fill="#9a7650" ${TOWN_INK}/>
-    <rect x="-14" y="-50" width="28" height="50" fill="#e6d0a2" ${TOWN_INK}/>
-    <path d="M-19 -48 L0 -80 L19 -48Z" fill="#8a6a8a" ${TOWN_INK}/>
-    <path d="M-5 -28 v-9 a5 5 0 0 1 10 0 v9Z" fill="#f5d98a" ${TOWN_INK}/>
-    <rect x="-5" y="-13" width="10" height="13" fill="#8a6a48" ${TOWN_INK}/>
-    <path d="M20 -16 h10 M20 -11 h10" ${TOWN_INK} fill="none"/>`,
-  shop: `<rect x="-28" y="-30" width="56" height="30" fill="#efdcb2" ${TOWN_INK}/>
-    <path d="M-33 -28 L0 -52 L33 -28Z" fill="#b9805a" ${TOWN_INK}/>
-    <path d="M-28 -22 H28 L24 -14 H-24Z" fill="#e3c48a" ${TOWN_INK}/><path d="M-17 -22 l-2 8 M-6 -22 l-1 8 M6 -22 l1 8 M17 -22 l2 8" ${TOWN_INK} fill="none"/>
-    <rect x="-22" y="-11" width="15" height="9" fill="#f5d98a" ${TOWN_INK}/><rect x="6" y="-13" width="11" height="13" fill="#8a6a48" ${TOWN_INK}/>
-    <path d="M28 -24 h13 M33 -24 v3 M39 -24 v3" ${TOWN_INK} fill="none"/><rect x="30" y="-21" width="13" height="10" rx="1.5" fill="#f6ead0" ${TOWN_INK}/><circle cx="36.5" cy="-16" r="2.4" fill="#c59b27"/>`,
-  home: `<rect x="11" y="-46" width="7" height="14" fill="#c9a46a" ${TOWN_INK}/>
-    <path d="M15 -50 q5 -6 0 -11 q-5 -5 2 -11" fill="none" ${TOWN_INK} opacity=".5"/>
-    <rect x="-22" y="-26" width="44" height="26" fill="#efdcb2" ${TOWN_INK}/>
-    <path d="M-28 -24 L0 -48 L28 -24Z" fill="#b9805a" ${TOWN_INK}/>
-    <rect x="-5" y="-14" width="10" height="14" fill="#8a6a48" ${TOWN_INK}/>
-    <rect x="-17" y="-20" width="8" height="8" fill="#f5d98a" ${TOWN_INK}/><rect x="9" y="-20" width="8" height="8" fill="#f5d98a" ${TOWN_INK}/>
-    <path d="M-40 2 l3 -6 3 6 M30 3 l3 -6 3 6 M-34 8 l2 -5 2 5" fill="none" ${TOWN_INK} opacity=".6"/>`,
-};
-function townMapSvg(here) {
-  const tree = (x, y) => `<g transform="translate(${x} ${y})"><path d="M0 0 v-6" ${TOWN_INK}/><circle cy="-12" r="7" fill="#b3ad78" ${TOWN_INK}/></g>`;
-  const trees = [[70, 92], [88, 80], [56, 116], [120, 58], [140, 72], [128, 132], [150, 122], [36, 160], [54, 176], [252, 256], [232, 266], [168, 258], [262, 60], [150, 180]]
-    .map(([x, y]) => tree(x, y)).join('');
-  const roads = [
-    'M200 150 V102', 'M188 168 C150 186 130 206 106 212', 'M212 158 C250 140 286 126 306 114', 'M212 170 C240 196 266 214 290 222',
-  ].map((d) => `<path d="${d}" fill="none" stroke="#c4a674" stroke-width="11" stroke-linecap="round"/><path d="${d}" fill="none" stroke="#f1e2bd" stroke-width="7" stroke-linecap="round"/>`).join('');
-  const places = TOWN_PLACES.map((p) => {
-    const w = p.name.length * 13 + 18;
-    return `<g class="map-place${p.go === here ? ' is-here' : ''}" data-go="${p.go}" role="button" tabindex="0" aria-label="${p.name}へ行く" transform="translate(${p.x} ${p.y})">
-      <ellipse class="mp-glow" cx="0" cy="-20" rx="${w / 2 + 14}" ry="40"/>
-      ${TOWN_ART[p.go]}
-      <rect x="${-w / 2}" y="6" width="${w}" height="19" rx="3" fill="#f6ead0" ${TOWN_INK}/>
-      <text x="0" y="20" text-anchor="middle">${p.name}</text>
-      ${p.go === here ? `<g transform="translate(0 ${-p.pin})"><g class="tm-pin"><path d="M0 0 C-5 -7 -8 -11 -8 -15 a8 8 0 0 1 16 0 c0 4 -3 8 -8 15Z" fill="#b04a34" ${TOWN_INK}/><circle cy="-15" r="3" fill="#f6ead0"/></g></g>` : ''}
-    </g>`;
-  }).join('');
-  return `<svg viewBox="0 0 400 280" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="町の地図">
-    <path d="M392 0 C372 40 388 80 372 120 C360 150 380 200 368 280" fill="none" stroke="#9fb2a6" stroke-width="9" opacity=".55"/>
-    <path d="M392 0 C372 40 388 80 372 120 C360 150 380 200 368 280" fill="none" stroke="#5a4632" stroke-width="1" stroke-dasharray="4 5" opacity=".5"/>
-    <path d="M232 46 q12 -20 24 0 M250 40 q10 -16 20 0 M330 40 l12 -20 12 20 M346 40 l9 -14 9 14" fill="none" ${TOWN_INK} opacity=".55"/>
-    ${roads}
-    <g transform="translate(200 162)"><ellipse rx="26" ry="14" fill="#ead7ab" ${TOWN_INK} stroke-dasharray="3 3"/><circle r="7" fill="#cbb78f" ${TOWN_INK}/><circle r="3.5" fill="#7d93a0" opacity=".7"/></g>
-    ${trees}
-    <g transform="translate(40 42)" opacity=".75"><circle r="19" fill="none" ${TOWN_INK}/><path d="M0 -24 L4 -4 L0 0 L-4 -4Z" fill="#5a4632"/><path d="M0 24 L4 4 L0 0 L-4 4Z M24 0 L4 4 L0 0 L4 -4Z M-24 0 L-4 4 L0 0 L-4 -4Z" fill="#5a4632" opacity=".5"/><text y="-27" text-anchor="middle" class="tm-n">N</text></g>
-    ${places}
-  </svg>`;
-}
-function openTownMap() {
-  toggleSoundPanel(false);
-  const here = isDesktop() ? currentPane : currentView;
-  const box = $('#townMap');
-  box.innerHTML = `<div class="tm-card" role="dialog" aria-modal="true" aria-label="町の地図">
-    <h2 class="tm-title">町の地図</h2>
-    <div class="tm-map">${townMapSvg(here)}</div>
-    <button class="tm-close" type="button" aria-label="地図を閉じる">✕</button>
-  </div>`;
-  box.hidden = false;
-  Sound.sfx('paper');
-  $('.tm-close', box).focus();
-}
-function closeTownMap() {
-  $('#townMap').hidden = true;
-  $('#mapBtn').focus({ preventScroll: true });
-}
-function goTownPlace(go) {
-  closeTownMap();
-  showView(go);
-  // PCではギルド（クエスト）は常に左にあるので、光らせて場所を示す
-  if (go === 'quest' && isDesktop()) {
-    const b = $('.quest-board');
-    b.classList.remove('flash');
-    void b.offsetWidth;
-    b.classList.add('flash');
-  }
-}
-$('#mapBtn').addEventListener('click', openTownMap);
-$('#townMap').addEventListener('click', (e) => {
-  const p = e.target.closest('.map-place');
-  if (p) goTownPlace(p.dataset.go);
-  else if (e.target.closest('.tm-close') || e.target.id === 'townMap') closeTownMap();
-});
-$('#townMap').addEventListener('keydown', (e) => {
-  if (e.key === 'Escape') closeTownMap();
-  const p = e.target.closest('.map-place');
-  if (p && (e.key === 'Enter' || e.key === ' ')) {
-    e.preventDefault();
-    goTownPlace(p.dataset.go);
-  }
-});
 
 /* =========================================================
    設定

@@ -50,12 +50,8 @@
         <button class="nav-btn" data-view="journal" aria-label="書斎（冒険日誌）">
           <span class="sign-board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6c3-1.2 6-1 9 1 3-2 6-2.2 9-1v12.5c-3-1.2-6-1-9 1-3-2-6-2.2-9-1Z M12 7v12.5" class="ico-line" /></svg><span class="nav-label">書斎</span></span>
         </button>
-        <button class="nav-btn" data-view="shop" aria-label="道具屋（ショップ）">
-          <span class="sign-board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3.5h5l-1.5 3c4 1 6.5 4.5 6.5 8a5.5 5.5 0 0 1-5.5 5.5h-4A5.5 5.5 0 0 1 4.5 14.5c0-3.5 2.5-7 6.5-8Z M10 7h4 M12 11v6 M10 13h3.5a1.2 1.2 0 0 1 0 2.4H10" class="ico-line" /></svg><span class="nav-label">道具屋</span></span>
-        </button>
-        <button class="map-btn" id="mapBtn" type="button" aria-label="町の地図を開く">
-          <span class="map-roll"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5 9 4.5l6 2 6-2v13l-6 2-6-2-6 2Z M9 4.5v13 M15 6.5v13" class="ico-line" /></svg></span>
-          <span class="nav-label">地図</span>
+        <button class="nav-btn" data-view="shop" aria-label="ショップ">
+          <span class="sign-board"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9.5 3.5h5l-1.5 3c4 1 6.5 4.5 6.5 8a5.5 5.5 0 0 1-5.5 5.5h-4A5.5 5.5 0 0 1 4.5 14.5c0-3.5 2.5-7 6.5-8Z M10 7h4 M12 11v6 M10 13h3.5a1.2 1.2 0 0 1 0 2.4H10" class="ico-line" /></svg><span class="nav-label">ショップ</span></span>
         </button>
         <button class="nav-btn is-gear" data-view="settings" aria-label="設定">
           <span class="gear-plate"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3.2" class="ico-line" /><path d="M12 2.5v3 M12 18.5v3 M2.5 12h3 M18.5 12h3 M5.3 5.3l2.1 2.1 M16.6 16.6l2.1 2.1 M5.3 18.7l2.1-2.1 M16.6 7.4l2.1-2.1" class="ico-line" /></svg></span>
@@ -121,8 +117,8 @@
       </section>
 
       <!-- ===== ショップ ===== -->
-      <section class="view" id="view-shop" aria-label="道具屋" hidden>
-        <div class="banner">道具屋</div>
+      <section class="view" id="view-shop" aria-label="ショップ" hidden>
+        <div class="banner">ショップ</div>
         <div class="folder-tabs" id="shopTabs">
           <button class="ftab" data-stab="house">家の家具</button>
           <button class="ftab" data-stab="field">草原の飾り</button>
@@ -150,8 +146,6 @@
       </div>
     </div>
     <div class="say-layer" id="say" hidden></div>
-    <!-- ===== 町の地図 ===== -->
-    <div class="town-map" id="townMap" hidden></div>
     <div class="fx-layer" id="fxLayer" aria-hidden="true"></div>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
     <input type="file" id="fileFallback" accept="audio/*" multiple hidden />
