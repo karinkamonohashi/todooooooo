@@ -9,6 +9,7 @@
 | レベルアップの音 | level_clear | u_u4pf5h7zip | Pixabay Content License | https://pixabay.com |
 | 購入の音 | purchase-success | freesound_gamestudio | Pixabay Content License | https://pixabay.com |
 | 紙の音 | （ユーザーが用意。入手元は確認中） | | | |
+| 会話の窓の音 | （ユーザーが用意。入手元は確認中） | | | |
 
 表記：
 - "Celtic Whispers" Alexander Nakarada (www.creatorchords.com) Licensed under Creative Commons: By Attribution 4.0 License
