@@ -2390,6 +2390,7 @@ function renderHUD() {
   $('#expFill').style.width = Math.round((into / need) * 100) + '%';
   $('.expbar').title = `次のレベルまで EXP ${need - into}`;
   $('#coinNum').textContent = state.coins.toLocaleString();
+  renderHomeBar();
   $('#testBadge').hidden = !testMode;
   $('#clearNum').textContent = state.clears.toLocaleString();
   const muted = !state.sound.master;
@@ -2482,6 +2483,24 @@ function renderScroll() {
   badge.hidden = left === 0;
   badge.textContent = left;
   $('#scrollHint').hidden = !!state.openedScroll;
+  renderHomeBar();
+}
+// ホームの下の帯：レベル・コインと、今日のひとこと
+function renderHomeBar() {
+  const bar = $('#homeBar');
+  if (!bar) return;
+  const { lv } = levelInfo();
+  $('#hbLv').textContent = lv;
+  $('#hbTitle').textContent = titleFor(lv);
+  $('#hbCoin').textContent = state.coins.toLocaleString();
+  const qs = todayQuests();
+  const left = qs.filter((q) => !isDoneToday(q)).length;
+  let msg;
+  if (left > 0) msg = `今日の依頼が ${left} 件届いています。`;
+  else if (qs.length || restDoneToday()) msg = '今日の依頼はすべてクリアしました。';
+  else msg = '今日の依頼はまだありません。巻物から書けます。';
+  if (state.tailwind > 0) msg += `　休息ボーナス中（次の EXP 2倍）`;
+  $('#hbMsg').textContent = msg;
 }
 
 /* =========================================================
@@ -2547,7 +2566,7 @@ function openRequest(id) {
         const mark = document.createElement('span');
         mark.className = 'stamp-mark';
         mark.className = 'stamp-mark quest-clear';
-        mark.innerHTML = '<span>QUEST</span><span>CLEAR</span>';
+        mark.innerHTML = '<img src="images/quest-clear.svg" alt="QUEST CLEAR">';
         paper.appendChild(mark);
         Sound.sfx('stamp');
         $$('#modalActions button').forEach((b) => (b.disabled = true));
@@ -2586,6 +2605,11 @@ function restCard() {
 const sortQ = (list) => [...list].sort((a, b) => isDoneToday(a) - isDoneToday(b) || b.stars - a.stars);
 
 function renderSheet() {
+  if (Date.now() < stampingUntil) {
+    clearTimeout(renderSheet.later);
+    renderSheet.later = setTimeout(renderSheet, stampingUntil - Date.now() + 30);
+    return;
+  }
   const tp = parseDay(today());
   $('#dateBanner').textContent = `${tp.getFullYear()}/${pad(tp.getMonth() + 1)}/${pad(tp.getDate())}（${WEEKDAYS[tp.getDay()]}）`;
   $$('#sheetTabs .stab').forEach((b) => b.classList.toggle('is-on', b.dataset.tab === sheetTab));
@@ -2600,27 +2624,31 @@ const tiltOf = (id) => ((([...id].reduce((n, ch) => n + ch.charCodeAt(0), 0) % 7
 function noteCard(q) {
   const c = cat(q.cat);
   const { exp, coins } = rewardFor(q, state.tailwind > 0);
-  const meta = [q.repeat ? '毎日' : '', q.anyWeek ? '今週中' : ''].filter(Boolean).join('・');
-  return `<li class="note${q.type === 'urgent' ? ' is-urgent' : ''}${q.tut ? ' is-tut' : ''}${q.id === pinnedNew ? ' pin-in' : ''}" style="--tilt:${tiltOf(q.id)}deg" data-note="${q.id}">
+  return `<li class="note qp${q.type === 'urgent' ? ' is-urgent' : ''}${q.tut ? ' is-tut' : ''}${q.id === pinnedNew ? ' pin-in' : ''}" style="--tilt:${tiltOf(q.id)}deg" data-note="${q.id}">
     <span class="pin" aria-hidden="true"></span>
     ${q.type === 'urgent' ? '<span class="note-tag">緊急</span>' : ''}
-    <button class="note-body" data-done="${q.id}" aria-label="${esc(q.title)} をクリアする">
-      <span class="note-icon" style="color:${c.color}">${ICON[c.id]}</span>
+    <button class="note-body" data-done="${q.id}" aria-label="${esc(q.title)}（難しさ ${q.stars}）をクリアする">
+      <span class="qp-orn tl" aria-hidden="true"></span><span class="qp-orn tr" aria-hidden="true"></span><span class="qp-orn bl" aria-hidden="true"></span><span class="qp-orn br" aria-hidden="true"></span>
+      <span class="qp-stars" aria-hidden="true">${'★'.repeat(q.stars)}</span>
+      <span class="qp-kind">${QTYPES[q.type].name}・${c.name}</span>
       <span class="note-title">${esc(q.title)}</span>
-      <span class="note-stars">${'★'.repeat(q.stars)}</span>
-      <span class="note-reward">EXP +${exp}・コイン +${coins}${meta ? `<br>${meta}` : ''}</span>
+      <span class="qp-art" aria-hidden="true">${ICON[c.id]}</span>
+      <span class="qp-info"><span><i>報酬</i>EXP +${exp}・コイン +${coins}</span><span><i>期限</i>${deadlineOf(q)}</span></span>
     </button>
     ${q.tut ? '' : `<button class="note-del" data-del="${q.id}" aria-label="${esc(q.title)} を削除">×</button>`}
   </li>`;
 }
 function restNote() {
   if (restDoneToday()) return '';
-  return `<li class="note is-rest" style="--tilt:-1.2deg">
+  return `<li class="note qp is-rest" style="--tilt:-1.2deg">
     <span class="pin" aria-hidden="true"></span>
     <button class="note-body" data-rest aria-label="宿屋で休む">
-      <span class="note-icon" style="color:#3f8a86">${ICON.rest}</span>
+      <span class="qp-orn tl" aria-hidden="true"></span><span class="qp-orn tr" aria-hidden="true"></span><span class="qp-orn bl" aria-hidden="true"></span><span class="qp-orn br" aria-hidden="true"></span>
+      <span class="qp-stars" aria-hidden="true">☾</span>
+      <span class="qp-kind">休息</span>
       <span class="note-title">宿屋で休む</span>
-      <span class="note-reward">今日はゆっくり休む<br>EXP +10・コイン +5・次の EXP 2倍</span>
+      <span class="qp-art" aria-hidden="true">${ICON.rest}</span>
+      <span class="qp-info"><span><i>報酬</i>EXP +10・コイン +5</span><span><i>効果</i>次のクエストの EXP 2倍</span></span>
     </button>
   </li>`;
 }
@@ -2650,13 +2678,15 @@ function sheetToday() {
 const QUILL = svg('<path class="ico-line" d="M20 3C12 4 7 9 5 17 M20 3c-1 6-5 10-11 11 M5 17l-1 4 M9 21h11"/>');
 
 // はんこを押す → 依頼書が冒険日誌へ飛んでいく
+let stampingUntil = 0; // はんこの演出中は、掲示板を書き直さない
 function stampNote(note, id) {
   if (!note || note.classList.contains('is-stamped')) return;
+  stampingUntil = Date.now() + 1400;
   note.classList.add('is-stamped');
   note.querySelectorAll('button').forEach((b) => (b.disabled = true));
   const mark = document.createElement('span');
   mark.className = 'stamp-mark quest-clear';
-  mark.innerHTML = '<span>QUEST</span><span>CLEAR</span>';
+  mark.innerHTML = '<img src="images/quest-clear.svg" alt="QUEST CLEAR">';
   note.appendChild(mark);
   Sound.sfx('stamp');
   const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -3757,6 +3787,7 @@ function applyViews() {
 }
 function showView(name) {
   currentView = name;
+  document.body.dataset.view = name;
   if (name !== 'quest') currentPane = name;
   else if (isDesktop()) currentView = currentPane;
   applyViews();

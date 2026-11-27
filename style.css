@@ -2752,3 +2752,97 @@ svg.pix { image-rendering: pixelated; shape-rendering: crispEdges; }
 @media (prefers-reduced-motion: reduce) {
   .town-place:hover .tp-icon svg, .town-place:focus-visible .tp-icon svg { animation: none; }
 }
+
+/* ===== 依頼書（大きな羊皮紙1枚・★は題名の上） ===== */
+.notes { grid-template-columns: repeat(auto-fill, minmax(min(100%, 230px), 1fr)); gap: 24px 18px; }
+.note.qp { min-height: 0; padding: 0; }
+.note.qp .note-body {
+  position: relative;
+  display: flex; flex-direction: column; align-items: center; gap: 4px;
+  width: 100%; min-height: 300px;
+  padding: 26px 18px 16px;
+}
+.qp-orn { position: absolute; width: 30px; height: 30px; background: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 40 40'><g fill='%23c8402c'><path d='M2 38V8l6-6h30v6H11L8 11v27Z'/><path d='M14 14h4v4h-4z M20 14h4v4h-4z M14 20h4v4h-4z'/><path d='M2 2l5 5-5 5z' opacity='.7'/></g></svg>") center / contain no-repeat; opacity: 0.8; pointer-events: none; }
+.qp-orn.tl { top: 6px; left: 6px; }
+.qp-orn.tr { top: 6px; right: 6px; transform: scaleX(-1); }
+.qp-orn.bl { bottom: 6px; left: 6px; transform: scaleY(-1); }
+.qp-orn.br { bottom: 6px; right: 6px; transform: scale(-1, -1); }
+.qp-stars { font-size: 1.05rem; letter-spacing: 2px; color: #c8402c; line-height: 1; text-shadow: 0 1px 0 rgba(255, 255, 255, 0.6); }
+.qp-kind { font-family: var(--font-px, inherit); font-size: 0.72rem; color: #8a6a4a; letter-spacing: 0.12em; }
+.note.qp .note-title {
+  font-size: 1.22rem; line-height: 1.35; letter-spacing: 0.04em;
+  padding: 2px 4px 8px; width: 100%; text-align: center;
+  border-bottom: 2px solid rgba(110, 80, 50, 0.35);
+}
+.qp-art {
+  flex: 1; display: grid; place-items: center;
+  width: 100%; min-height: 96px; margin: 6px 0;
+  background: radial-gradient(ellipse at center, rgba(160, 120, 70, 0.18), transparent 62%);
+}
+.qp-art svg { width: 76px; height: 76px; image-rendering: pixelated; }
+.qp-info { display: flex; flex-direction: column; gap: 3px; width: 100%; padding-top: 8px; border-top: 1px dashed rgba(110, 80, 50, 0.4); font-size: 0.78rem; color: #4a3828; text-align: left; }
+.qp-info span { display: flex; gap: 10px; }
+.qp-info i { font-style: normal; flex: none; width: 2.8em; color: #8a6a4a; font-family: var(--font-px, inherit); }
+.note.qp.is-urgent .qp-stars { color: #b8341f; }
+.note.qp.is-rest .qp-stars { color: #2f7a63; font-size: 1.3rem; }
+.note.qp .note-del { top: 30px; right: 10px; }
+@media (max-width: 560px) {
+  .notes { grid-template-columns: 1fr; }
+  .note.qp .note-body { min-height: 260px; }
+}
+
+/* ===== QUEST CLEAR（自作のはんこ） ===== */
+.stamp-mark.quest-clear {
+  width: 94%; max-width: 280px;
+  left: 50%; top: 46%;
+  background: none; -webkit-text-stroke: 0; filter: drop-shadow(0 0 1px rgba(200, 64, 44, 0.4));
+  transform: translate(-50%, -50%) rotate(-9deg);
+  mix-blend-mode: multiply;
+}
+.stamp-mark.quest-clear img { width: 100%; height: auto; display: block; opacity: 0.92; }
+.req .stamp-mark.quest-clear { width: 80%; max-width: 360px; }
+
+/* ===== ホーム：上のバーは消して空を見せ、下に帯 ===== */
+body[data-view='home'] .topbar {
+  position: fixed; top: 0; left: 0; right: 0;
+  background: transparent; box-shadow: none; border: none;
+  pointer-events: none; z-index: 30;
+}
+body[data-view='home'] .topbar::before, body[data-view='home'] .topbar::after { display: none; }
+body[data-view='home'] .topbar .nameplate, body[data-view='home'] .topbar .medal, body[data-view='home'] .topbar .counters { visibility: hidden; }
+body[data-view='home'] .topbar .top-btns { pointer-events: auto; }
+body[data-view='home'] .scene-frame { height: 100dvh; min-height: 420px; }
+.home-bar {
+  position: absolute; z-index: 7;
+  left: max(12px, env(safe-area-inset-left)); right: max(12px, env(safe-area-inset-right));
+  bottom: calc(12px + env(safe-area-inset-bottom));
+  display: flex; align-items: center; gap: 14px;
+  padding: 10px 10px 10px 16px;
+  background: rgba(36, 24, 16, 0.88);
+  color: #f6eedd;
+  border: 3px solid #e9d6a6;
+  box-shadow: 0 0 0 3px #2a1c14, 6px 6px 0 rgba(0, 0, 0, 0.35);
+}
+.hb-status { display: flex; flex-direction: column; gap: 2px; flex: none; font-family: var(--font-px, inherit); line-height: 1.2; }
+.hb-lv { font-size: 0.8rem; color: #e9d6a6; }
+.hb-lv b { font-size: 1.15rem; color: #f5d34a; margin-left: 2px; }
+.hb-title { font-size: 0.74rem; color: #cdb98f; max-width: 9em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hb-coin { display: flex; align-items: center; gap: 6px; font-size: 0.86rem; }
+.hb-coin i { width: 10px; height: 10px; background: #f5d34a; box-shadow: 2px 2px 0 #a8741c; transform: rotate(45deg); }
+.hb-msg { flex: 1; min-width: 0; margin: 0; padding-left: 14px; border-left: 2px dashed rgba(233, 214, 166, 0.4); font-family: var(--font-px, inherit); font-size: 1rem; line-height: 1.5; }
+.home-bar .map-open { position: static; flex: none; box-shadow: none; }
+@media (max-width: 560px) {
+  .home-bar { gap: 10px; padding: 8px 8px 8px 10px; }
+  .hb-title { display: none; }
+  .hb-msg { font-size: 0.84rem; padding-left: 10px; }
+  .home-bar .map-open { padding: 6px 10px 4px; }
+}
+
+/* 帯は景色の下に置く（巻物を隠さない） */
+body[data-view='home'] { --hbh: 92px; }
+body[data-view='home'] .scene { bottom: var(--hbh); }
+.home-bar { left: 0; right: 0; bottom: 0; height: var(--hbh); padding-left: max(18px, env(safe-area-inset-left)); padding-right: max(12px, env(safe-area-inset-right)); padding-bottom: env(safe-area-inset-bottom); border-width: 3px 0 0; box-shadow: 0 -3px 0 #2a1c14, inset 0 3px 0 rgba(255, 240, 200, 0.12); background: #2e2018; }
+@media (max-width: 560px) { body[data-view='home'] { --hbh: 84px; } }
+.note.qp .note-tag { top: 40px; }
+.home-bar .map-open { padding: 4px 12px 2px; gap: 0; }
+.home-bar .map-open-icon svg, .home-bar .map-open-icon img { width: 40px; height: 40px; }
