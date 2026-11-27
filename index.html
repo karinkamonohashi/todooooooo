@@ -79,17 +79,19 @@
             <div class="scene-items" id="sceneItems"></div>
             <button class="quest-scroll" id="questScroll" aria-label="クエストを開く">
               <span class="scroll-art" id="scrollArt"></span>
-              <span class="scroll-badge" id="scrollBadge" hidden></span>
+              <span class="scroll-badge" id="scrollBadge" role="button" tabindex="0" aria-label="今日のクエストの案内を見る" hidden></span>
               <span class="scroll-hint" id="scrollHint">タップして開く</span>
             </button>
             <button class="scene-switch" id="sceneSwitch"></button>
           </div>
           <!-- 下の帯：レベルとコイン・ひとこと・地図 -->
-            <!-- 下の窓：会話の窓と同じ形。称号の札・レベルの紋章・ひとこと・コイン・地図 -->
+            <!-- 下の帯：レベル・称号・コイン／ひとこと／地図 -->
             <div class="home-bar" id="homeBar">
-              <span class="hb-tab" id="hbTitle"></span>
-              <span class="hb-coin" title="コイン"><i aria-hidden="true"></i><b id="hbCoin">0</b></span>
               <span class="hb-medal" aria-label="レベル"><small>Lv</small><b id="hbLv">1</b></span>
+              <span class="hb-status">
+                <span class="hb-title" id="hbTitle"></span>
+                <span class="hb-coin" title="コイン"><i aria-hidden="true"></i><b id="hbCoin">0</b></span>
+              </span>
               <p class="hb-msg" id="hbMsg" role="status"></p>
               <button class="map-open" id="mapOpen" aria-label="地図を開く">
                 <span class="map-open-icon" data-pix="map"></span>
