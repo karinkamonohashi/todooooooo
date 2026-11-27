@@ -1990,6 +1990,7 @@ button.chest-slot:hover { background: rgba(255, 230, 190, 0.08); }
 @media (prefers-reduced-motion: reduce) {
   .px-layer, .px-bird, .px-bird .wing-up, .px-bird .wing-down { animation: none !important; }
   .px-birds { display: none; }
+}
 /* ===== ドット絵のUI ===== */
 /* 草原のドット絵に合わせて、画面の枠・ボタン・文字をドット絵のRPG風にそろえる。
    ・角は段々（ふちは box-shadow を上下左右にずらして描くと、角が1段欠ける）
