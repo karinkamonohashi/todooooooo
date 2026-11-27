@@ -2499,8 +2499,13 @@ function renderHomeBar() {
   if (left > 0) msg = `今日の依頼が ${left} 件届いています。`;
   else if (qs.length || restDoneToday()) msg = '今日の依頼はすべてクリアしました。';
   else msg = '今日の依頼はまだありません。巻物から書けます。';
-  if (state.tailwind > 0) msg += `　休息ボーナス中（次の EXP 2倍）`;
-  $('#hbMsg').textContent = msg;
+  const sub = state.tailwind > 0 ? '<span class="hb-sub">休息ボーナス：次の EXP が2倍</span>' : '';
+  const html = `<span class="hb-main">${msg}</span>${sub}`;
+  const el = $('#hbMsg');
+  if (el.innerHTML !== html) {
+    el.innerHTML = html;
+    el.classList.remove('is-in'); void el.offsetWidth; el.classList.add('is-in');
+  }
 }
 
 /* =========================================================
