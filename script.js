@@ -1703,7 +1703,7 @@ const ImageStore = (() => {
       if (res.ok) {
         const m = await res.json();
         const fix = (f) => (f ? 'images/' + f : null);
-        const bgOf = (v) => (!v ? null : typeof v === 'string' ? { src: fix(v), scroll: null } : { src: fix(v.src), scroll: v.scroll || null });
+        const bgOf = (v) => (!v ? null : typeof v === 'string' ? { src: fix(v), scroll: null } : { src: fix(v.src), scroll: v.scroll || null, pixel: !!v.pixel });
         manifest = { field: bgOf(m.field), house: bgOf(m.house), items: {} };
         Object.entries(m.items || {}).forEach(([k, v]) => (manifest.items[k] = fix(v)));
       }
@@ -1902,7 +1902,57 @@ const Ambient = (() => {
     ctx.drawImage(img, x - s, y - s, s * 2, s * 2);
   }
 
+  // ドット絵の背景のときは、粒も四角いドットで描く（背景のドットの大きさに合わせる）
+  let pixel = false;
+  function px() {
+    return Math.max(2, Math.round(W / 480));
+  }
+  function pdot(x, y, size, col, a) {
+    if (a <= 0.01) return;
+    const g = px();
+    const n = Math.max(1, Math.round(size / g));
+    const X = Math.round(x / g) * g;
+    const Y = Math.round(y / g) * g;
+    ctx.globalAlpha = Math.min(a, 1);
+    ctx.fillStyle = col;
+    ctx.fillRect(X - Math.floor(n / 2) * g, Y - Math.floor(n / 2) * g, n * g, n * g);
+  }
+  function pglow(x, y, size, core, halo, a) {
+    // 中心の明るいドット＋まわりのうすい十字（ドット絵の光り方）
+    const g = px();
+    pdot(x, y, g * 2, halo, a * 0.35);
+    pdot(x - g * 2, y, g, halo, a * 0.4);
+    pdot(x + g * 2, y, g, halo, a * 0.4);
+    pdot(x, y - g * 2, g, halo, a * 0.4);
+    pdot(x, y + g * 2, g, halo, a * 0.4);
+    pdot(x, y, g * (size > 10 * U ? 2 : 1), core, a);
+  }
+  function drawPixel() {
+    ctx.clearRect(0, 0, W, H);
+    const g = px();
+    for (const p of parts) {
+      const k = p.type;
+      if (k === 'seed') pglow(p.x, p.y, p.s, '#ffffff', '#ffffff', 0.8);
+      else if (k === 'petal') {
+        const flip = Math.sin(p.t * 1.3 + p.ph) > 0;
+        pdot(p.x, p.y, g, p.col, 0.9);
+        pdot(p.x + (flip ? g : 0), p.y + (flip ? 0 : g), g, p.col, 0.9);
+      } else if (k === 'mote') pdot(p.x, p.y, g, '#fff1b8', p.a * (0.6 + 0.4 * Math.sin(p.t * 0.7 + p.ph)));
+      else if (k === 'dust') pdot(p.x, p.y, g, '#ffe2aa', p.a * (0.55 + 0.45 * Math.sin(p.t * 0.5 + p.ph)));
+      else if (k === 'gold' || k === 'ember') {
+        const f = p.age / p.life;
+        const fade = Math.min(f / 0.15, 1) * Math.min((1 - f) / 0.4, 1);
+        pglow(p.x, p.y, p.s, k === 'gold' ? '#ffe08a' : '#ffb070', k === 'gold' ? '#ffc45a' : '#ff8c3c', 0.9 * fade);
+      } else if (k === 'firefly') {
+        const c = Math.sin(((p.t + p.ph) / p.cyc) * Math.PI * 2);
+        pglow(p.x, p.y, p.s, '#f0ffb0', '#b8f060', Math.max(0, c) ** 1.5 * 0.95);
+      }
+    }
+    ctx.globalAlpha = 1;
+  }
+
   function draw() {
+    if (pixel) return drawPixel();
     ctx.clearRect(0, 0, W, H);
     for (const p of parts) {
       const k = p.type;
@@ -2010,8 +2060,10 @@ const Ambient = (() => {
   }
 
   // renderScene() の最後に呼ぶ：場面か時間帯が変わったら粒を入れ替える
-  function update(scene, time) {
+  function update(scene, time, isPixel = false) {
     if (!canvas && !init()) return;
+    pixel = isPixel;
+    canvas.style.imageRendering = isPixel ? 'pixelated' : '';
     const m = `${scene}-${time}`;
     if (m !== mode) {
       mode = m;
@@ -2054,7 +2106,7 @@ function renderScene(fade = false) {
   scenePhoto = photo;
   const objPos = photo && photo.scroll ? `${photo.scroll.x * 100}% ${photo.scroll.y * 100}%` : 'center 60%';
   bg.innerHTML = photo
-    ? `<img class="scene-photo is-${state.scene}" id="scenePhoto" src="${esc(photo.src)}" alt="" style="object-position:${objPos}"><div class="scene-tint t-${time}"></div>`
+    ? `<img class="scene-photo is-${state.scene}${photo.pixel ? ' is-pixel' : ''}" id="scenePhoto" src="${esc(photo.src)}" alt="" style="object-position:${objPos}"><div class="scene-tint t-${time}"></div>`
     : state.scene === 'field'
       ? fieldBG(time)
       : houseBG(time);
@@ -2074,7 +2126,7 @@ function renderScene(fade = false) {
   const sw = $('#sceneSwitch');
   sw.innerHTML = state.scene === 'field' ? `${ICON.house}家に入る` : `${ICON.field}外に出る`;
   renderScroll();
-  Ambient.update(state.scene, time);
+  Ambient.update(state.scene, time, !!(photo && photo.pixel));
 }
 // 絵に巻物が描かれているときは、その上に透明なボタンを重ねる
 let scenePhoto = null;
