@@ -2077,6 +2077,310 @@ const Ambient = (() => {
 })();
 
 /* =========================================================
+   ドット絵のアイコン
+   ・1文字＝1ドットの絵を、くっきりした SVG の四角に変えて使う
+   ・pal の値が [明, 中, 暗(, 影)] の配列なら、左上を明るく右下を暗く自動で塗る
+     （文字列なら単色）。絵のまわりには 1 ドットのふち取りを自動でつける
+   ========================================================= */
+const PIX_EDGE = '#2a1c14';
+function pixSvg(rows, pal, edge = PIX_EDGE) {
+  const h = rows.length;
+  const w = rows[0].length;
+  const at = (x, y) => (y >= 0 && y < h && x >= 0 && x < w ? rows[y][x] : '.');
+  const auto = (ch) => Array.isArray(pal[ch]);
+  // 「ふち」とみなす隣：空き、または別の自動塗りの部品
+  const isEdge = (ch, x, y) => {
+    const n = at(x, y);
+    return n === '.' || (n !== ch && auto(n) && n !== 'k');
+  };
+  const color = (x, y) => {
+    const ch = at(x, y);
+    if (ch === '.') {
+      const near = [[0, -1], [0, 1], [-1, 0], [1, 0]].some(([dx, dy]) => at(x + dx, y + dy) !== '.');
+      return near ? edge : null;
+    }
+    if (ch === 'k') return edge;
+    const p = pal[ch];
+    if (!Array.isArray(p)) return p;
+    if (isEdge(ch, x, y - 1) || isEdge(ch, x - 1, y)) return p[0];
+    if (isEdge(ch, x, y + 1) || isEdge(ch, x + 1, y)) return p[p.length - 1];
+    if (p.length > 3 && (isEdge(ch, x, y + 2) || isEdge(ch, x + 2, y))) return p[2];
+    return p[1];
+  };
+  let out = '';
+  for (let y = 0; y < h; y++) {
+    let x = 0;
+    while (x < w) {
+      const c = color(x, y);
+      let x2 = x + 1;
+      while (x2 < w && color(x2, y) === c) x2++;
+      if (c) out += `<rect x="${x}" y="${y}" width="${x2 - x}" height="1" fill="${c}"/>`;
+      x = x2;
+    }
+  }
+  return `<svg class="pix" viewBox="0 0 ${w} ${h}" shape-rendering="crispEdges" aria-hidden="true">${out}</svg>`;
+}
+
+const PIX_PAL = {
+  gold: ['#fbe7a0', '#e2b448', '#b8862a', '#8a5f14'],
+  steel: ['#f6f3ec', '#cfc9bd', '#a39c8e', '#77705f'],
+  red: ['#ec7a5e', '#c4472e', '#8f2a1d'],
+  paper: ['#fffaf0', '#f1e4c4', '#d9c49a', '#b59c6c'],
+};
+const PIX = {
+  // 学び：青い表紙の本
+  study: pixSvg(
+    [
+      '................',
+      '................',
+      '..ssbbbbbbbbb...',
+      '..ssbbbbbbbbbp..',
+      '..ssbbbbybbbbp..',
+      '..ssbbbyyybbbp..',
+      '..ssbbyyyyybbp..',
+      '..ssbbbyyybbbp..',
+      '..ssbbbbybbbbp..',
+      '..ssbbbbbbbbbp..',
+      '..ssbbbbbbbbbp..',
+      '..ssbbbbbbbbbp..',
+      '...pppppppprpp..',
+      '..........r.....',
+      '................',
+      '................',
+    ],
+    { b: ['#a9c6ee', '#5b84c4', '#43689f', '#2f4c7c'], s: ['#4f74b0', '#36578c', '#263f69'], y: PIX_PAL.gold, p: PIX_PAL.paper, r: '#c4472e' },
+  ),
+  // 務め：金の盾
+  work: pixSvg(
+    [
+      '................',
+      '..mmmmmmmmmmmm..',
+      '..myyyyrryyyym..',
+      '..myyyyrryyyym..',
+      '..myyyyrryyyym..',
+      '..mrrrrrrrrrrm..',
+      '..mrrrrrrrrrrm..',
+      '..myyyyrryyyym..',
+      '...myyyrryyym...',
+      '...myyyrryyym...',
+      '....myyrryym....',
+      '.....myrrym.....',
+      '......mrrm......',
+      '.......mm.......',
+      '................',
+      '................',
+    ],
+    { m: PIX_PAL.steel, y: PIX_PAL.gold, r: PIX_PAL.red },
+  ),
+  // 暮らし：緑の屋根の家
+  life: pixSvg(
+    [
+      '................',
+      '................',
+      '.......gg..cc...',
+      '......gggg.cc...',
+      '.....ggggggcc...',
+      '....ggggggggc...',
+      '...gggggggggg...',
+      '..gggggggggggg..',
+      '.gggggggggggggg.',
+      '...wwwwwwwwww...',
+      '...wllwwddwww...',
+      '...wllwwddwww...',
+      '...wwwwwddwww...',
+      '...wwwwwddwww...',
+      '................',
+      '................',
+    ],
+    { g: ['#b4dc8c', '#6fa05a', '#4f7f40', '#365c2c'], c: ['#d9805e', '#a8432f', '#7a2c1c'], w: ['#fff6df', '#f0dfb8', '#c9ad80'], l: '#f6d35a', d: ['#a8743f', '#7a5233', '#4a2e19'] },
+  ),
+  // 絆：ならんだ二人
+  bond: pixSvg(
+    [
+      '................',
+      '..........qq....',
+      '.........qqqq...',
+      '.........qqqq...',
+      '....aa....qq....',
+      '...aaaa.........',
+      '...aaaa..qqqq...',
+      '....aa..qqqqqq..',
+      '........qqqqqqq.',
+      '...aaaa.qqqqqqq.',
+      '..aaaaaaqqqqqqq.',
+      '.aaaaaaaaqqqqqq.',
+      '.aaaaaaaaqqqqqq.',
+      '.aaaaaaaaqqqqqq.',
+      '................',
+      '................',
+    ],
+    { a: ['#f8c4d4', '#d0789a', '#b05a7c', '#8a4060'], q: ['#f6d2a8', '#d8a070', '#b07a4a', '#86562e'] },
+  ),
+  // 鍛錬：剣
+  body: pixSvg(
+    [
+      '................',
+      '.............LM.',
+      '............LMD.',
+      '...........LMD..',
+      '..........LMD...',
+      '.........LMD....',
+      '........LMD.....',
+      '....G..LMD......',
+      '.....GLMD.......',
+      '......g.........',
+      '....hh.G........',
+      '...hh...G.......',
+      '..hh............',
+      '.PP.............',
+      '.PP.............',
+      '................',
+    ],
+    { L: '#f6f3ec', M: '#b9b2a4', D: '#77705f', G: '#f2cf6a', g: '#b8862a', h: '#8f2a1d', P: '#e2b448' },
+  ),
+  // 創作：羽ペン
+  craft: pixSvg(
+    [
+      '................',
+      '............fw..',
+      '..........ffwf..',
+      '.........ffwff..',
+      '........ffwff...',
+      '.......ffwff....',
+      '......ffwff.....',
+      '.....ffwf.......',
+      '.....fwf........',
+      '....fw..........',
+      '....w...........',
+      '...w............',
+      '..n.............',
+      '.n..............',
+      '................',
+      '................',
+    ],
+    { f: ['#d8c4f2', '#9277c0', '#6c55a0', '#4c3a7c'], w: '#fdf6e6', n: '#2a1c14' },
+  ),
+  // 休息：三日月と星
+  rest: pixSvg(
+    [
+      '................',
+      '................',
+      '.......m........',
+      '.....mm......s..',
+      '....mmm.....sSs.',
+      '...mmmm......s..',
+      '...mmmm.........',
+      '..mmmmm.........',
+      '..mmmmm.........',
+      '..mmmmmm........',
+      '...mmmmmm.......',
+      '...mmmmmmmmmmm..',
+      '....mmmmmmmmm...',
+      '.....mmmmmmm....',
+      '.......mmm......',
+      '................',
+    ],
+    { m: ['#e4f6ee', '#9ad8c8', '#5fb0a4', '#3f8a86'], s: '#f5d34a', S: '#fffbe0' },
+  ),
+  // 地図の行き先：ショップ（硬貨の袋）
+  shop: pixSvg(
+    [
+      '........................',
+      '........................',
+      '.......b..b..b..b.......',
+      '.......bbbbbbbbbb.......',
+      '........bbbbbbbb........',
+      '........bbbbbbbb........',
+      '.........bbbbbb.........',
+      '.........bbbbbb.........',
+      '........tttttttt........',
+      '.........bbbbbb.t.......',
+      '......bbbbbbbbbbtt......',
+      '.....bbbbbbbbbbbbbb.....',
+      '....bbbbbbbccbbbbbbb....',
+      '....bbbbbccccccbbbbb....',
+      '...bbbbbbccccccbbbbbb...',
+      '...bbbbbcccCCccccbbbb...',
+      '...bbbbbccccCCcccbbbb...',
+      '...bbbbbbccccccbbbbbb...',
+      '....bbbbbccccccbbbbb....',
+      '....bbbbbbbccbbbbbbb....',
+      '.....bbbbbbbbbbbbbb.....',
+      '.......bbbbbbbbbb.......',
+      '..........bbbb..........',
+      '........................',
+    ],
+    { b: ['#e0b478', '#b98448', '#946232', '#6a421e'], t: '#e8cf8a', c: PIX_PAL.gold, C: '#8a5f14' },
+  ),
+  // 地図の行き先：冒険日誌（革の本）
+  journal: pixSvg(
+    [
+      '........................',
+      '........................',
+      '...sslllllllllllggg.....',
+      '...ssllllllllllllggp....',
+      '...sslllllllllllllgp....',
+      '...ssllllllllllllllp....',
+      '...ssllllllllllllllp....',
+      '...ssllllllylllllllp....',
+      '...sslllllyyyllllllp....',
+      '...ssllllyyeyylllllp....',
+      '...sslllyyyeyyyllllp....',
+      '...ssllyyeeeeeyylllp....',
+      '...sslllyyyeyyyllllp....',
+      '...ssllllyyeyylllllp....',
+      '...sslllllyyyllllllp....',
+      '...ssllllllylllllllp....',
+      '...ssllllllllllllllp....',
+      '...sslllllllllllllgp....',
+      '...ssllllllllllllggp....',
+      '...sslllllllllllgggp....',
+      '...ssppppppppprppppp....',
+      '...ssqqqqqqqqqrqqqqq....',
+      '.............rrr........',
+      '........................',
+    ],
+    { l: ['#b8743f', '#8f5530', '#743f22', '#5a2e18'], s: ['#6a3a1e', '#52301a', '#3a2012'], g: PIX_PAL.gold, y: PIX_PAL.gold, e: '#8a5f14', p: '#f4ead0', q: '#c9b48c', r: '#c4472e' },
+  ),
+  // ホームの地図ボタン：折りたたんだ地図
+  map: pixSvg(
+    [
+      '........................',
+      '........................',
+      '........................',
+      '.........QQQQQQQ........',
+      '.........QQwwwQQ........',
+      '..PPPPPPPQwwwwwQRRRRRRR.',
+      '..PPgPPPPQQwwwQQRRRRRRR.',
+      '..PgggPPPQQQQQQQRRRRRRR.',
+      '..PgggPPPQQQQQQQRRRxRxR.',
+      '..PgggPPPQQQQQQQRRRRxRR.',
+      '..PPgPPPPQQQQQQQRdRxRxR.',
+      '..PPPPPPPQQQQQQdRRRRRRR.',
+      '..PPPPPPPQQQQdQQRRRRRRR.',
+      '..PPPPPPPQQdQQQQRRRRRRR.',
+      '..PPPPPPPdQQQQQQRRgRRRR.',
+      '..PPPPPdPQQQQQQQRgggRRR.',
+      '..PPPdPPPQQQQQQQRRgRRRR.',
+      '..PdPPPPPQQQQQQQRRRRRRR.',
+      '..PPPPPPPQQQQQQQRRRRRRR.',
+      '..PPPPPPP.......RRRRRRR.',
+      '........................',
+      '........................',
+      '........................',
+      '........................',
+    ],
+    { P: PIX_PAL.paper, R: PIX_PAL.paper, Q: ['#eedcae', '#dcc28c', '#c4a66c', '#a3874e'], w: ['#a8d4f0', '#5b9ad0', '#3a6fa8'], g: ['#9ccf7a', '#5f9a4a', '#3f6b35'], d: '#7a5233', x: '#c4291b' },
+  ),
+};
+// クエストのジャンルの絵をドット絵に差し替える（日誌のカレンダー・依頼の紙などで使う）
+CATS.forEach((c) => (ICON[c.id] = PIX[c.id]));
+// 地図の行き先・ホームの地図ボタンなど、HTML の data-pix にドット絵を入れる
+document.querySelectorAll('[data-pix]').forEach((el) => {
+  if (PIX[el.dataset.pix]) el.innerHTML = PIX[el.dataset.pix];
+});
+
+/* =========================================================
    HUD
    ========================================================= */
 function renderHUD() {
