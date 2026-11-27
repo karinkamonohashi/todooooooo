@@ -1,5 +1,23 @@
 {
-  "field": { "src": "field-pixel.webp", "pixel": true, "scroll": { "x": 0.5, "y": 0.84, "w": 0.1, "h": 0.12 } },
-  "house": { "src": "house.jpg", "scroll": { "x": 0.503, "y": 0.766, "w": 0.305, "h": 0.115 } },
+  "field": {
+    "src": "field-pixel.webp",
+    "pixel": true,
+    "scroll": {
+      "x": 0.5,
+      "y": 0.84,
+      "w": 0.1,
+      "h": 0.12
+    },
+    "layers": "field"
+  },
+  "house": {
+    "src": "house.jpg",
+    "scroll": {
+      "x": 0.503,
+      "y": 0.766,
+      "w": 0.305,
+      "h": 0.115
+    }
+  },
   "items": {}
 }
