@@ -2481,9 +2481,22 @@ function renderScroll() {
   const left = todayQuests().filter((q) => !isDoneToday(q)).length;
   const badge = $('#scrollBadge');
   badge.hidden = left === 0;
-  badge.textContent = left;
+  badge.innerHTML = `<b>${left}</b>`;
   $('#scrollHint').hidden = !!state.openedScroll;
   renderHomeBar();
+}
+// 巻物の上の吹き出し → 今日のクエストの案内を会話の窓で
+function homeLog() {
+  const open = todayQuests().filter((q) => !isDoneToday(q));
+  if (!open.length) return;
+  const urgent = open.filter((q) => q.type === 'urgent');
+  const names = open.slice(0, 3).map((q) => `「${q.title}」`).join('');
+  const lines = [`今日のクエストは あと ${open.length} 件です。`];
+  lines.push(open.length > 3 ? `${names}ほか ${open.length - 3} 件が残っています。` : `${names}が残っています。`);
+  if (urgent.length) lines.push(`緊急のクエストが ${urgent.length} 件あります。報酬は1.5倍です。`);
+  if (state.tailwind > 0) lines.push('休息ボーナス中です。次のクエストの EXP が2倍になります。');
+  lines.push('巻物を開くと、クエストを確認できます。');
+  say(lines, { label: '今日の冒険', icon: ICON.sun });
 }
 // ホームの下の帯：レベル・コインと、今日のひとこと
 function renderHomeBar() {
@@ -3860,7 +3873,17 @@ function bindEvents() {
 
   // ホーム
   if ('ResizeObserver' in window) new ResizeObserver(() => placeScroll()).observe($('#scene'));
-  $('#questScroll').addEventListener('click', () => openSheet('today'));
+  $('#questScroll').addEventListener('click', (e) => {
+    if (e.target.closest('#scrollBadge')) return homeLog();
+    openSheet('today');
+  });
+  $('#scrollBadge').addEventListener('keydown', (e) => {
+    if (e.key === 'Enter' || e.key === ' ') {
+      e.preventDefault();
+      e.stopPropagation();
+      homeLog();
+    }
+  });
   $('#sceneSwitch').addEventListener('click', () => {
     state.scene = state.scene === 'field' ? 'house' : 'field';
     save();
