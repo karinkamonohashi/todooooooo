@@ -2509,7 +2509,7 @@ function renderHomeBar() {
   const qs = todayQuests();
   const left = qs.filter((q) => !isDoneToday(q)).length;
   let msg;
-  if (left > 0) msg = `今日のクエストは あと ${left} 件です。`;
+  if (left > 0) msg = `今日のクエスト　あと ${left} 件`;
   else if (qs.length || restDoneToday()) msg = '今日のクエストはすべてクリアしました。';
   else msg = '今日のクエストはまだありません。巻物から書けます。';
   const sub = state.tailwind > 0 ? '<span class="hb-sub">休息ボーナス：次の EXP が2倍</span>' : '';
