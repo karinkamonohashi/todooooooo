@@ -2496,9 +2496,9 @@ function renderHomeBar() {
   const qs = todayQuests();
   const left = qs.filter((q) => !isDoneToday(q)).length;
   let msg;
-  if (left > 0) msg = `今日の依頼が ${left} 件届いています。`;
-  else if (qs.length || restDoneToday()) msg = '今日の依頼はすべてクリアしました。';
-  else msg = '今日の依頼はまだありません。巻物から書けます。';
+  if (left > 0) msg = `今日のクエストは あと ${left} 件です。`;
+  else if (qs.length || restDoneToday()) msg = '今日のクエストはすべてクリアしました。';
+  else msg = '今日のクエストはまだありません。巻物から書けます。';
   const sub = state.tailwind > 0 ? '<span class="hb-sub">休息ボーナス：次の EXP が2倍</span>' : '';
   const html = `<span class="hb-main">${msg}</span>${sub}`;
   const el = $('#hbMsg');
@@ -2539,7 +2539,7 @@ function questCard(q) {
   if (q.anyWeek) tags.push('今週中');
   return `<li class="qcard${q.type === 'urgent' ? ' is-urgent' : ''}${done ? ' is-done' : ''}">
     <div class="qicon" style="color:${c.color}">${ICON[c.id]}</div>
-    <div class="qbody" data-open="${q.id}" role="button" tabindex="0" aria-label="${esc(q.title)} の依頼書を開く">
+    <div class="qbody" data-open="${q.id}" role="button" tabindex="0" aria-label="${esc(q.title)} を開く">
       <div class="qtitle">${esc(q.title)}</div>
       <div class="qsub"><span class="stars">${'★'.repeat(q.stars)}</span>${tags.map((t) => `<span>${t}</span>`).join('')}<span class="reward">EXP +${exp}・コイン +${coins}</span></div>
     </div>
@@ -2586,7 +2586,7 @@ function openRequest(id) {
     `<div class="req">
       <div class="req-top"><span class="req-kind">${QTYPES[q.type].name}クエスト</span><span class="req-stamp">★${q.stars}</span></div>
       <h2 class="req-title">${esc(q.title)}</h2>
-      <p class="req-sub">${c.name}の依頼${done ? '　<b>完了済み</b>' : ''}</p>
+      <p class="req-sub">${c.name}のクエスト${done ? '　<b>完了済み</b>' : ''}</p>
       <div class="req-art" style="color:${c.color}">${ICON[c.id]}</div>
       <dl class="req-info">
         <dt>報酬</dt><dd>EXP +${exp}・コイン +${coins}</dd>
@@ -2631,7 +2631,6 @@ function noteCard(q) {
   const { exp, coins } = rewardFor(q, state.tailwind > 0);
   return `<li class="note qp${q.type === 'urgent' ? ' is-urgent' : ''}${q.tut ? ' is-tut' : ''}${q.id === pinnedNew ? ' pin-in' : ''}" style="--tilt:${tiltOf(q.id)}deg" data-note="${q.id}">
     <span class="pin" aria-hidden="true"></span>
-    ${q.type === 'urgent' ? '<span class="note-tag">緊急</span>' : ''}
     <button class="note-body" data-done="${q.id}" aria-label="${esc(q.title)}（難しさ ${q.stars}）をクリアする">
       <span class="qp-orn tl" aria-hidden="true"></span><span class="qp-orn tr" aria-hidden="true"></span><span class="qp-orn bl" aria-hidden="true"></span><span class="qp-orn br" aria-hidden="true"></span>
       <span class="qp-stars" aria-hidden="true">${'★'.repeat(q.stars)}</span>
@@ -2668,7 +2667,7 @@ function sheetToday() {
   const sec = (title, list, extra = '') =>
     list.length || extra ? `<div class="board-sec"><h3 class="plaque">${title}</h3><ul class="notes">${list.map(noteCard).join('')}${extra}</ul></div>` : '';
   const buff = state.tailwind > 0 ? `<div class="buff">休息ボーナス：次のクエストの EXP が <b>2倍</b>（あと${state.tailwind}回）</div>` : '';
-  const blank = `<li class="note is-blank" style="--tilt:0.8deg"><button class="note-body" data-add="daily"><span class="note-icon">${QUILL}</span><span class="note-title">依頼を書く</span></button></li>`;
+  const blank = `<li class="note is-blank" style="--tilt:0.8deg"><button class="note-body" data-add="daily"><span class="note-icon">${QUILL}</span><span class="note-title">クエストを書く</span></button></li>`;
   const tray = done.length || restDoneToday()
     ? `<details class="done-tray"><summary><span class="tray-stack" aria-hidden="true"></span>今日の達成　<b>${done.length + (restDoneToday() ? 1 : 0)}</b> 枚</summary>
         <ul>${done.map((q) => `<li><span class="mini-stamp">CLEAR</span>${esc(q.title)}</li>`).join('')}${restDoneToday() ? '<li><span class="mini-stamp">休息</span>宿屋で休んだ</li>' : ''}</ul></details>`
@@ -2676,9 +2675,9 @@ function sheetToday() {
   pinnedNew = null;
   return `${buff}
     ${sec('緊急', urgent)}
-    ${sec('依頼', [...daily, ...weekly], blank + restNote())}
+    ${sec('通常', [...daily, ...weekly], blank + restNote())}
     ${tray}
-    <p class="sheet-note">今日の依頼は、日付が変わると片づきます。<br>「毎日繰り返す」にしたものは、次の日も貼り出されます。</p>`;
+    <p class="sheet-note">今日のクエストは、日付が変わると片づきます。<br>「毎日繰り返す」にしたものは、次の日も貼り出されます。</p>`;
 }
 const QUILL = svg('<path class="ico-line" d="M20 3C12 4 7 9 5 17 M20 3c-1 6-5 10-11 11 M5 17l-1 4 M9 21h11"/>');
 
@@ -2725,8 +2724,8 @@ function seedStarter() {
   const t = today();
   [
     [1, 'ホームの巻物を開く', 1],
-    [2, '自分の依頼を1つ書く', 2],
-    [3, 'この依頼書をタップしてクリアする', 1],
+    [2, '自分のクエストを1つ書く', 2],
+    [3, 'この紙をタップしてクリアする', 1],
   ].forEach(([n, title, stars]) => state.quests.push({ id: uid(), tut: n, title, type: 'daily', cat: 'life', stars, date: t, done: [], created: t }));
   save();
 }
