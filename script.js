@@ -1356,6 +1356,7 @@ function mulberry32(a) {
 }
 function timeOfDay() {
   if (testMode && testMode.time && testMode.time !== 'auto') return testMode.time;
+  return 'day'; // 時間帯で変える演出は、いったん止めている
   const h = nowHour();
   if (h >= 5 && h < 10) return 'morning';
   if (h >= 10 && h < 16) return 'day';
@@ -1703,7 +1704,7 @@ const ImageStore = (() => {
       if (res.ok) {
         const m = await res.json();
         const fix = (f) => (f ? 'images/' + f : null);
-        const bgOf = (v) => (!v ? null : typeof v === 'string' ? { src: fix(v), scroll: null } : { src: fix(v.src), scroll: v.scroll || null, pixel: !!v.pixel });
+        const bgOf = (v) => (!v ? null : typeof v === 'string' ? { src: fix(v), scroll: null } : { src: fix(v.src), scroll: v.scroll || null, pixel: !!v.pixel, layers: v.layers ? fix(v.layers) : null });
         manifest = { field: bgOf(m.field), house: bgOf(m.house), items: {} };
         Object.entries(m.items || {}).forEach(([k, v]) => (manifest.items[k] = fix(v)));
       }
@@ -2106,7 +2107,7 @@ function renderScene(fade = false) {
   scenePhoto = photo;
   const objPos = photo && photo.scroll ? `${photo.scroll.x * 100}% ${photo.scroll.y * 100}%` : 'center 60%';
   bg.innerHTML = photo
-    ? `<img class="scene-photo is-${state.scene}${photo.pixel ? ' is-pixel' : ''}" id="scenePhoto" src="${esc(photo.src)}" alt="" style="object-position:${objPos}"><div class="scene-tint t-${time}"></div>`
+    ? (photo.layers ? stageHTML(photo.layers) : '') + `<img class="scene-photo is-${state.scene}${photo.pixel ? ' is-pixel' : ''}${photo.layers ? ' is-hidden' : ''}" id="scenePhoto" src="${esc(photo.src)}" alt="" style="object-position:${objPos}"><div class="scene-tint t-${time}"></div>`
     : state.scene === 'field'
       ? fieldBG(time)
       : houseBG(time);
@@ -2127,6 +2128,17 @@ function renderScene(fade = false) {
   sw.innerHTML = state.scene === 'field' ? `${ICON.house}家に入る` : `${ICON.field}外に出る`;
   renderScroll();
   Ambient.update(state.scene, time, !!(photo && photo.pixel));
+}
+// ドット絵の背景を層に分けて重ねる（雲が流れる・木が揺れる・鳥が飛ぶ）
+function stageHTML(dir) {
+  const L = (n, cls) => `<img class="px-layer ${cls}" src="${esc(dir)}/${n}.webp" alt="" draggable="false">`;
+  const bird = (i) =>
+    `<span class="px-bird" style="--i:${i}"><svg viewBox="0 0 7 4" shape-rendering="crispEdges" aria-hidden="true"><g class="wing-up"><rect x="0" y="0" width="1" height="1"/><rect x="1" y="1" width="1" height="1"/><rect x="2" y="2" width="3" height="1"/><rect x="5" y="1" width="1" height="1"/><rect x="6" y="0" width="1" height="1"/></g><g class="wing-down"><rect x="0" y="2" width="1" height="1"/><rect x="1" y="1" width="2" height="1"/><rect x="3" y="2" width="1" height="1"/><rect x="4" y="1" width="2" height="1"/><rect x="6" y="2" width="1" height="1"/></g></svg></span>`;
+  return `<div class="px-stage" id="pxStage">
+    ${L('sky', 'is-sky')}${L('clouds', 'is-clouds')}
+    <div class="px-birds">${[0, 1, 2, 3, 4].map(bird).join('')}</div>
+    ${L('base', 'is-base')}${L('tree-l', 'is-tree-l')}${L('tree-r', 'is-tree-r')}
+  </div>`;
 }
 // 絵に巻物が描かれているときは、その上に透明なボタンを重ねる
 let scenePhoto = null;
@@ -2152,6 +2164,11 @@ function placeScroll() {
   const ox = (box.width - w) * info.x;
   const oy = (box.height - h) * info.y;
   btn.style.cssText = `left:${ox + info.x * w}px;top:${oy + info.y * h}px;width:${info.w * w}px;height:${info.h * h}px`;
+  const stage = $('#pxStage');
+  if (stage) {
+    stage.style.cssText = `left:${ox}px;top:${oy}px;width:${w}px;height:${h}px`;
+    stage.style.setProperty('--px', `${w / 485}px`); // 絵の1ドットの大きさ
+  }
 }
 function renderScroll() {
   $('#scrollArt').innerHTML = SCROLL_ART;
