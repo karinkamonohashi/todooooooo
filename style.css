@@ -1061,7 +1061,7 @@ input[type='text']:focus, input[type='password']:focus { outline: none; border-c
 .note.is-urgent { background-color: #f8dfcc; }
 .note.is-rest { background-color: #e1efe6; }
 .note.is-tut { background-color: #fff3d0; }
-.note.is-tut::after { content: '最初の依頼'; position: absolute; bottom: -9px; right: 8px; padding: 0 8px; border-radius: 99px; background: #c59b27; color: #fff; font-size: 0.66rem; font-weight: 800; }
+.note.is-tut::after { content: '最初のクエスト'; position: absolute; bottom: -9px; right: 8px; padding: 0 8px; border-radius: 99px; background: #c59b27; color: #fff; font-size: 0.66rem; font-weight: 800; }
 .pin { position: absolute; top: -7px; left: 50%; width: 15px; height: 15px; margin-left: -7.5px; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #f08a7a, #a3261c 60%, #6e140c); box-shadow: 0 3px 3px rgba(0, 0, 0, 0.45); z-index: 2; }
 .is-rest .pin { background: radial-gradient(circle at 35% 30%, #9fe0c6, #2f7a63 60%, #1d4d3e); }
 .note-tag { position: absolute; top: 10px; left: -7px; padding: 2px 12px 2px 9px; background: #b8341f; color: #fff6e0; font-size: 0.72rem; font-weight: 800; clip-path: polygon(0 0, 100% 0, 86% 50%, 100% 100%, 0 100%); box-shadow: 0 2px 2px rgba(0, 0, 0, 0.3); }
@@ -2928,3 +2928,4 @@ body[data-view='home'] .scene-frame { background: #1e140d; }
   .scene-frame .home-bar .map-open-icon, .scene-frame .home-bar .map-open-icon svg { width: 34px; height: 34px; }
   .scene-frame .home-bar .map-open-label { font-size: 0.82rem; }
 }
+.req .stamp-mark.quest-clear { z-index: 6; }

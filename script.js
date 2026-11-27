@@ -521,7 +521,7 @@ function confirmModal(title, body, okLabel, onOk) {
    遊び方
    --------------------------------------------------------- */
 const TUTORIAL = [
-  ['scroll', 'クエストを追加する', 'ホームの<b>巻物</b>をタップして、やることを追加します。<br>終わったら「完了」。<b>EXP</b> と <b>コイン</b> がもらえます。'],
+  ['scroll', 'クエストを追加する', 'ホームの<b>巻物</b>をタップして、やることを追加します。<br>紙をタップすると開きます。書き直しも、クリアもここから。<b>EXP</b> と <b>コイン</b> がもらえます。'],
   ['calendar', '3種類のクエスト', '<b>デイリー</b>：今日やること<br><b>ウィークリー</b>：曜日を決めてやること<br><b>緊急</b>：今日中にやりたいこと（報酬1.5倍）<br>日付が変わると、その日のクエストは片づきます。'],
   ['rest', '休むこともクエスト', '「休む」をタップするだけで完了です。<br>休んだあとは、次のクエストの <b>EXP が2倍</b>になります。<br>忘れたくないことは「<b>メモ</b>」に書いておけます。'],
   ['study', '冒険日誌', '完了したクエストのジャンルで、<br>カレンダーに「<b>学びの日</b>」「<b>絆の日</b>」のように記録されます。'],
@@ -2562,6 +2562,13 @@ function openRequest(id) {
   const done = isDoneToday(q);
   const { exp, coins } = rewardFor(q, state.tailwind > 0 && !done);
   const buttons = [{ label: '閉じる' }];
+  if (!done && !q.tut)
+    buttons.push({
+      label: '書き直す',
+      onClick() {
+        setTimeout(() => openAddQuest({ edit: q }), 0);
+      },
+    });
   if (!done && isToday(q))
     buttons.push({
       label: 'クエストクリア',
@@ -2631,7 +2638,7 @@ function noteCard(q) {
   const { exp, coins } = rewardFor(q, state.tailwind > 0);
   return `<li class="note qp${q.type === 'urgent' ? ' is-urgent' : ''}${q.tut ? ' is-tut' : ''}${q.id === pinnedNew ? ' pin-in' : ''}" style="--tilt:${tiltOf(q.id)}deg" data-note="${q.id}">
     <span class="pin" aria-hidden="true"></span>
-    <button class="note-body" data-done="${q.id}" aria-label="${esc(q.title)}（難しさ ${q.stars}）をクリアする">
+    <button class="note-body" data-open="${q.id}" aria-label="${esc(q.title)}（難しさ ${q.stars}）を開く">
       <span class="qp-orn tl" aria-hidden="true"></span><span class="qp-orn tr" aria-hidden="true"></span><span class="qp-orn bl" aria-hidden="true"></span><span class="qp-orn br" aria-hidden="true"></span>
       <span class="qp-stars" aria-hidden="true">${'★'.repeat(q.stars)}</span>
       <span class="qp-kind">${QTYPES[q.type].name}・${c.name}</span>
@@ -2693,22 +2700,7 @@ function stampNote(note, id) {
   mark.innerHTML = '<img src="images/quest-clear.svg" alt="QUEST CLEAR">';
   note.appendChild(mark);
   Sound.sfx('stamp');
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
-  setTimeout(() => {
-    // 紙はひらりと舞い落ちる（一覧の書き直しで消えないよう、複製を画面の上で落とす）
-    if (!reduce) {
-      const r = note.getBoundingClientRect();
-      const ghost = note.cloneNode(true);
-      ghost.classList.remove('pin-in', 'is-stamped');
-      ghost.classList.add('falling');
-      ghost.style.cssText += `;position:fixed;left:${r.left}px;top:${r.top}px;width:${r.width}px;height:${r.height}px;margin:0;z-index:80;--sway:${Math.random() < 0.5 ? -1 : 1}`;
-      ghost.querySelector('.pin')?.remove();
-      $('#fxLayer').appendChild(ghost);
-      setTimeout(() => ghost.remove(), 1700);
-      note.style.visibility = 'hidden';
-    }
-    completeQuest(id, mark);
-  }, reduce ? 150 : 650);
+  setTimeout(() => completeQuest(id, mark), 650);
 }
 // 最初のクエストを自動で達成にする
 function autoTut(n) {
@@ -2725,7 +2717,7 @@ function seedStarter() {
   [
     [1, 'ホームの巻物を開く', 1],
     [2, '自分のクエストを1つ書く', 2],
-    [3, 'この紙をタップしてクリアする', 1],
+    [3, 'この紙を開いてクリアする', 1],
   ].forEach(([n, title, stars]) => state.quests.push({ id: uid(), tut: n, title, type: 'daily', cat: 'life', stars, date: t, done: [], created: t }));
   save();
 }
@@ -2792,10 +2784,12 @@ function sheetMemo() {
 
 /* --- クエストを書く --- */
 function openAddQuest(preset = {}) {
+  const ed = preset.edit || null;
+  if (ed) preset = { ...ed };
   const f = {
     title: preset.title || '',
     type: preset.type || 'daily',
-    repeat: false,
+    repeat: !!preset.repeat,
     cat: preset.cat || 'life',
     stars: preset.stars || 3,
     date: preset.date || null,
@@ -2805,7 +2799,7 @@ function openAddQuest(preset = {}) {
   if (f.type === 'weekly' && !f.date && !f.anyWeek) f.date = today() >= sun ? today() : sun;
   const t = today();
   showModal(
-    `<div class="modal-head">クエストを追加</div>
+    `<div class="modal-head">${ed ? 'クエストを書き直す' : 'クエストを追加'}</div>
      <div class="form">
        <label>クエスト名<input type="text" id="qName" maxlength="40" value="${esc(f.title)}" placeholder="例：レポートを1ページ書く" autocomplete="off"></label>
        <div class="field">種類
@@ -2829,7 +2823,7 @@ function openAddQuest(preset = {}) {
       buttons: [
         { label: 'キャンセル' },
         {
-          label: '追加',
+          label: ed ? '保存' : '追加',
           cls: 'green',
           onClick(root) {
             const name = $('#qName', root);
@@ -2850,7 +2844,14 @@ function openAddQuest(preset = {}) {
             } else if (f.type === 'urgent') q.date = t;
             else if (f.anyWeek) q.anyWeek = f.anyWeek;
             else q.date = f.date;
-            addQuest(q);
+            if (ed) {
+              const cur = state.quests.find((x) => x.id === ed.id);
+              if (cur) {
+                ['repeat', 'date', 'anyWeek'].forEach((k) => delete cur[k]);
+                Object.assign(cur, q);
+              }
+              toast(`「${q.title}」を書き直しました`);
+            } else addQuest(q);
             if (preset.memoId) state.memos = state.memos.filter((m) => m.id !== preset.memoId);
             save();
             if (f.type === 'weekly' && q.date !== t && !q.anyWeek) sheetTab = 'week';
