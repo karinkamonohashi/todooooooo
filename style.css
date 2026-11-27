@@ -2846,3 +2846,85 @@ body[data-view='home'] .scene { bottom: var(--hbh); }
 .note.qp .note-tag { top: 40px; }
 .home-bar .map-open { padding: 4px 12px 2px; gap: 0; }
 .home-bar .map-open-icon svg, .home-bar .map-open-icon img { width: 40px; height: 40px; }
+
+/* ===== ホームの下：会話の窓と同じ形の窓（景色に少し重ねて浮かせる） ===== */
+body[data-view='home'] { --hbh: 40px; }
+body[data-view='home'] .scene-frame { background: #1e140d; }
+.scene-frame .home-bar {
+  left: max(14px, env(safe-area-inset-left)); right: max(14px, env(safe-area-inset-right));
+  bottom: calc(14px + env(safe-area-inset-bottom));
+  height: auto; min-height: 84px;
+  display: flex; align-items: center; gap: 18px;
+  padding: 12px 14px 12px 14px;
+  border: 0;
+  background: rgba(30, 20, 13, 0.94);
+  color: #fff3d6;
+  user-select: none; -webkit-user-select: none;
+  box-shadow:
+    inset 0 0 0 2px #1e140d, inset 0 0 0 4px rgba(197, 155, 39, 0.55),
+    0 -4px 0 #f0dcae, 0 4px 0 #f0dcae, -4px 0 0 #f0dcae, 4px 0 0 #f0dcae,
+    -4px -4px 0 var(--px-ink), 4px -4px 0 var(--px-ink), -4px 4px 0 var(--px-ink), 4px 4px 0 var(--px-ink),
+    0 -8px 0 var(--px-ink), 0 8px 0 var(--px-ink), -8px 0 0 var(--px-ink), 8px 0 0 var(--px-ink),
+    0 14px 0 rgba(10, 6, 2, 0.35);
+}
+/* 左上の札：称号（会話の窓の名札と同じ） */
+.hb-tab {
+  position: absolute; top: -24px; left: 18px;
+  max-width: 60%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  padding: 2px 12px 3px;
+  font-family: var(--font-px); font-size: 0.86rem; letter-spacing: 0.08em;
+  background: #7a5233; color: #fff3d6; text-shadow: 1px 1px 0 #3a2616;
+  box-shadow: inset 0 2px 0 #a8743f, 0 -3px 0 var(--px-ink), -3px 0 0 var(--px-ink), 3px 0 0 var(--px-ink);
+}
+/* 右上の札：コイン */
+.scene-frame .hb-coin {
+  position: absolute; top: -24px; right: 108px;
+  display: flex; align-items: center; gap: 8px;
+  padding: 2px 12px 3px;
+  font-family: var(--font-px); font-size: 0.9rem;
+  background: #3a2618; color: #f5d34a; text-shadow: 1px 1px 0 #1e140d;
+  box-shadow: inset 0 2px 0 #5a3d28, 0 -3px 0 var(--px-ink), -3px 0 0 var(--px-ink), 3px 0 0 var(--px-ink);
+}
+.scene-frame .hb-coin i { width: 9px; height: 9px; background: #f5d34a; box-shadow: 2px 2px 0 #a8741c; transform: rotate(45deg); }
+/* レベルの紋章（会話の窓の丸い絵の位置） */
+.hb-medal {
+  flex: none; display: grid; place-items: center; align-content: center;
+  width: 58px; height: 58px; margin: 4px;
+  font-family: var(--font-px); line-height: 1;
+  background: #3a2618;
+  box-shadow: inset 2px 2px 0 #5a3d28, 0 -3px 0 #c9a46a, 0 3px 0 #c9a46a, -3px 0 0 #c9a46a, 3px 0 0 #c9a46a,
+    -3px -3px 0 var(--px-ink), 3px -3px 0 var(--px-ink), -3px 3px 0 var(--px-ink), 3px 3px 0 var(--px-ink);
+}
+.hb-medal small { font-size: 0.68rem; color: #c9a46a; letter-spacing: 0.1em; }
+.hb-medal b { font-size: 1.5rem; font-weight: 400; color: #f5d34a; text-shadow: 2px 2px 0 #1e140d; margin-top: 2px; }
+/* ひとこと */
+.scene-frame .hb-msg {
+  flex: 1; min-width: 0; margin: 0; padding: 0; border: 0;
+  display: flex; flex-direction: column; gap: 4px;
+  font-family: var(--font-px); font-size: 1.1rem; line-height: 1.6; letter-spacing: 0.06em;
+  color: #fff3d6; background: none;
+}
+.hb-sub { font-size: 0.86rem; color: #f5d34a; letter-spacing: 0.04em; }
+.hb-sub::before { content: '☾ '; }
+.hb-msg.is-in .hb-main, .hb-msg.is-in .hb-sub { animation: px-say 0.2s steps(3); }
+/* 地図ボタン：窓の右端に、紙の札として */
+.scene-frame .home-bar .map-open {
+  position: static; flex: none; align-self: stretch; justify-content: center;
+  margin: -4px -4px -4px 0; padding: 4px 14px 2px; gap: 0;
+  background: #4a3122;
+  box-shadow: inset 2px 2px 0 #6a4630, inset -2px -2px 0 #24170e, -4px 0 0 rgba(197, 155, 39, 0.55), -6px 0 0 #1e140d;
+}
+.scene-frame .home-bar .map-open:hover { background: #5a3c29; }
+@media (max-width: 560px) {
+  body[data-view='home'] { --hbh: 48px; }
+  .scene-frame .home-bar { left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); gap: 10px; padding: 10px; min-height: 76px; }
+  .hb-tab { left: 12px; font-size: 0.78rem; max-width: 52%; }
+  .scene-frame .hb-coin { right: 12px; font-size: 0.82rem; }
+  .hb-medal { width: 46px; height: 46px; }
+  .hb-medal b { font-size: 1.2rem; }
+  .scene-frame .hb-msg { font-size: 0.86rem; line-height: 1.5; letter-spacing: 0.02em; }
+  .hb-sub { font-size: 0.76rem; }
+  .scene-frame .home-bar .map-open { padding: 4px 8px 2px; }
+  .scene-frame .home-bar .map-open-icon, .scene-frame .home-bar .map-open-icon svg { width: 34px; height: 34px; }
+  .scene-frame .home-bar .map-open-label { font-size: 0.82rem; }
+}
