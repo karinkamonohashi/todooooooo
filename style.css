@@ -1946,3 +1946,6 @@ button.chest-slot:hover { background: rgba(255, 230, 190, 0.08); }
 }
 .mini-stamp { width: auto; padding: 0 6px; font-family: 'Cinzel', serif; font-weight: 900; font-size: 0.62rem; letter-spacing: 0.04em; }
 @media (prefers-reduced-motion: reduce) { .note.falling { animation: none; opacity: 0; } }
+
+/* ドット絵の背景は、拡大してもぼやけないように */
+.scene-photo.is-pixel { image-rendering: pixelated; }
