@@ -3576,3 +3576,27 @@ body[data-view='home'] { --hbh: 104px; }
 .quest-scroll.painted.sprite .scroll-art svg { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .quest-scroll.painted.sprite::before { width: 180%; height: 260%; }
 .quest-scroll.painted.sprite:hover .scroll-art { filter: drop-shadow(0 var(--hp) 0 rgba(40, 60, 20, 0.35)) brightness(1.08); }
+
+/* ===== 相棒と巻物：AIで描いた絵に差し替え ===== */
+.hero-img {
+  position: absolute; left: calc(var(--dx) * var(--k)); bottom: calc(var(--lift) * var(--k));
+  width: calc(var(--sw) * var(--k)); height: calc(var(--sh) * var(--k));
+  max-width: none; image-rendering: pixelated; pointer-events: none;
+}
+.hero::before { left: 20%; right: 20%; bottom: calc(var(--k) * -6); height: calc(var(--k) * 14); border-radius: 50%; background: rgba(60, 50, 20, 0.28); }
+.hero[data-mood='happy']::before { left: 26%; right: 26%; opacity: 0.6; }
+.hero[data-mood='sleep']::before { left: 10%; right: -40%; }
+.hero-bubble { left: 62%; }
+.hero[data-mood='sleep'] .hero-bubble { left: 55%; bottom: 80%; }
+/* 眠っているときは、焚き火の明かりがゆらぐ */
+.hero[data-mood='sleep']::after {
+  content: ''; position: absolute; left: calc(var(--k) * 300); bottom: calc(var(--k) * -20); width: calc(var(--k) * 200); height: calc(var(--k) * 160);
+  background: radial-gradient(ellipse, rgba(255, 180, 80, 0.4), transparent 65%);
+  animation: fire-glow 0.9s steps(2) infinite; pointer-events: none;
+}
+@keyframes fire-glow { 50% { opacity: 0.55; transform: scale(0.94); } }
+.quest-scroll.painted.sprite .scroll-art img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.quest-scroll.painted.sprite .scroll-art { filter: none; }
+.quest-scroll.painted.sprite:hover .scroll-art { filter: brightness(1.08); }
+@media (prefers-reduced-motion: reduce) { .hero[data-mood='sleep']::after { animation: none; } }
+.say-icon .say-face { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; image-rendering: pixelated; }
