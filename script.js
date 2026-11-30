@@ -2574,10 +2574,11 @@ function openRequest(id) {
   const c = cat(q.cat);
   const done = isDoneToday(q);
   const { exp, coins } = rewardFor(q, state.tailwind > 0 && !done);
-  const buttons = [{ label: '閉じる' }];
+  const buttons = [{ label: '閉じる', cls: 'close' }];
   if (!done && !q.tut)
     buttons.push({
       label: '書き直す',
+      cls: 'brass',
       onClick() {
         setTimeout(() => openAddQuest({ edit: q }), 0);
       },
@@ -2604,16 +2605,19 @@ function openRequest(id) {
     });
   showModal(
     `<div class="req">
+      <span class="qp-orn tl" aria-hidden="true"></span><span class="qp-orn tr" aria-hidden="true"></span><span class="qp-orn bl" aria-hidden="true"></span><span class="qp-orn br" aria-hidden="true"></span>
       <div class="req-top"><span class="req-kind">${QTYPES[q.type].name}クエスト</span><span class="req-stamp">★${q.stars}</span></div>
       <h2 class="req-title">${esc(q.title)}</h2>
       <p class="req-sub">${c.name}のクエスト${done ? '　<b>完了済み</b>' : ''}</p>
       <div class="req-art" style="color:${c.color}">${ICON[c.id]}</div>
+      <div class="req-div" aria-hidden="true"></div>
       <dl class="req-info">
         <dt>報酬</dt><dd>EXP +${exp}・コイン +${coins}</dd>
         <dt>期限</dt><dd>${deadlineOf(q)}</dd>
         <dt>ジャンル</dt><dd>${c.name}（${c.desc}）</dd>
         <dt>難しさ</dt><dd class="req-stars">${'★'.repeat(q.stars)}<span>${'★'.repeat(8 - q.stars)}</span></dd>
       </dl>
+      <div class="req-div is-end" aria-hidden="true"></div>
     </div>`,
     { cls: 'request-card', buttons },
   );
