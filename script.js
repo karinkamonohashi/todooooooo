@@ -2455,7 +2455,7 @@ function pickVariant(photo) {
   const box = $('#scene').getBoundingClientRect();
   const wide = box.width > box.height * 1.05;
   const v = photo.variants[wide ? 1 : 0] || photo.variants[0];
-  return { src: v.src, pixel: photo.pixel, scroll: v.scroll, hero: v.hero, grid: v.grid, sprite: true, wide };
+  return { src: v.src, pixel: photo.pixel, scroll: v.scroll, hero: v.hero, heroH: v.heroH, scrollW: v.scrollW, sprite: true, wide };
 }
 const SCROLL_PIX = pixSvg(["..................................", "..................................", ".....qppppppppppppprrpppppppp.....", "...qqqqqppppppppppprrppppppppp....", "..qqqqqqqpppppppppprrpppppppppp...", "..qqqqqqqpppppppppprrpppppppppp...", ".qqqeeeqqqpppppppppggpppppppppp...", ".qqeqqeqqqppppppppggggppppppppp...", ".qqeqqeqqqpppppppggGGggpppppppp...", ".qqqeeqqqqppppppppggggppppppppp...", "..qqqqqqqppppppppppggpppppppppp...", "..qqqqqqqpppppppppprrpppppppppp...", "...qqqqqppppppppppprrppppppppp....", ".....qppppppppppppprrpppppppp.....", "..................r..r............", ".................r....r..........."], { p: ['#f8edd4', '#ecdcb8', '#d6c096', '#b8a074'], q: ['#efe0c0', '#d6c096', '#a88e64'], e: '#8a6e4c', r: ['#c8664a', '#a04a34'], g: ['#ecd07a', '#d6b25a', '#a88a44'], G: '#8a5f14' }, '#6a5038');
 // 絵に巻物が描かれているときは、その上に透明なボタンを重ねる
@@ -2484,10 +2484,11 @@ function placeScroll() {
   const ox = (box.width - w) * info.x;
   const oy = (box.height - h) * info.y;
   if (scenePhoto.sprite) {
-    // 絵に巻物はないので、ドット絵の巻物を置く（x,y は巻物の真ん中）
-    const px = w / scenePhoto.grid;
+    // 絵に巻物はないので、AIで描いた巻物を置く（x,y は巻物の真ん中）
+    const sw = scenePhoto.scrollW * w;
+    const sh = (sw * 139) / 181;
     btn.classList.add('sprite');
-    btn.style.cssText = `left:${ox + info.x * w - 17 * px}px;top:${oy + info.y * h - 8 * px}px;width:${34 * px}px;height:${16 * px}px;--hp:${px}px`;
+    btn.style.cssText = `left:${ox + info.x * w - sw / 2}px;top:${oy + info.y * h - sh / 2}px;width:${sw}px;height:${sh}px;--hp:${sw / 40}px`;
   } else {
     btn.classList.remove('sprite');
     btn.style.cssText = `left:${ox + info.x * w}px;top:${oy + info.y * h}px;width:${info.w * w}px;height:${info.h * h}px`;
@@ -2500,7 +2501,7 @@ function placeScroll() {
   }
 }
 function renderScroll() {
-  $('#scrollArt').innerHTML = scenePhoto && scenePhoto.sprite ? SCROLL_PIX : SCROLL_ART;
+  $('#scrollArt').innerHTML = scenePhoto && scenePhoto.sprite ? '<img src="images/field/scroll.webp" alt="" draggable="false">' : SCROLL_ART;
   placeScroll();
   const left = todayQuests().filter((q) => !isDoneToday(q)).length;
   const badge = $('#scrollBadge');
@@ -2525,25 +2526,32 @@ function heroMood() {
   if (open === 0 && qs.some(isDoneToday)) return 'happy';
   return 'idle';
 }
+// 相棒の絵（元の大きさ）。立ち姿を基準に、足もとをそろえる
+const HERO_IMG = {
+  idle: { src: 'images/hero/stand.webp', w: 253, h: 447, lift: 0 },
+  happy: { src: 'images/hero/happy.webp', w: 322, h: 465, lift: 46, dx: -34 },
+  sleep: { src: 'images/hero/sleep.webp', w: 425, h: 356, lift: 0, dx: -20 },
+};
 function renderHero() {
   const btn = $('#heroBtn');
   if (!btn) return;
   const mood = heroMood();
   if (btn.dataset.mood === mood) return;
   btn.dataset.mood = mood;
-  $('#heroBody').innerHTML =
-    mood === 'idle'
-      ? `<span class="hf">${heroSvg('open')}</span><span class="hf hf-blink">${heroSvg('blink')}</span>`
-      : `<span class="hf">${heroSvg(mood)}</span>`;
+  const f = HERO_IMG[mood];
+  $('#heroBody').innerHTML = `<img class="hero-img" src="${f.src}" alt="" draggable="false" style="--sw:${f.w};--sh:${f.h};--lift:${f.lift};--dx:${f.dx || 0}">`;
   $('#heroBubble').textContent = mood === 'sleep' ? 'z' : mood === 'happy' ? '♪' : '!';
-  $('#heroFire').innerHTML = mood === 'sleep' ? `<span class="ff ff-a">${pixSvg(FIRE_FR.a, FIRE_PAL, '#5a4030')}</span><span class="ff ff-b">${pixSvg(FIRE_FR.b, FIRE_PAL, '#5a4030')}</span>` : '';
+  $('#heroFire').innerHTML = '';
 }
 function placeHero(ox, oy, w, h) {
   const btn = $('#heroBtn');
   if (!btn) return;
   const pos = (scenePhoto && scenePhoto.hero) || HERO_POS;
-  const px = w / ((scenePhoto && scenePhoto.grid) || 485); // 絵の1ドット
-  btn.style.cssText = `left:${ox + pos.x * w - 8 * px}px;top:${oy + pos.y * h - 21 * px}px;width:${16 * px}px;height:${21 * px}px;--hp:${px}px`;
+  // 立ち姿の高さ（絵の高さに対する割合）から、元の絵の1ピクセルの大きさを出す
+  const k = (((scenePhoto && scenePhoto.heroH) || 0.1) * h) / 447;
+  const bw = 253 * k;
+  const bh = 447 * k;
+  btn.style.cssText = `left:${ox + pos.x * w - bw / 2}px;top:${oy + pos.y * h - bh}px;width:${bw}px;height:${bh}px;--k:${k}px;--hp:${Math.max(2, 16 * k)}px`;
 }
 // 相棒に話しかける → 会話の窓で今日の案内
 function heroTalk() {
@@ -2569,7 +2577,7 @@ function heroTalk() {
     lines.push('巻物を開くと、クエストを確認できます。');
   }
   if (state.tailwind > 0 && mood !== 'sleep') lines.push('休息ボーナス中です。次のクエストの EXP が2倍になります。');
-  say(lines, { label: '相棒', icon: heroSvg(mood === 'idle' ? 'open' : mood) });
+  say(lines, { label: '相棒', icon: `<img class="say-face" src="${HERO_IMG[mood].src}" alt="">` });
 }
 // ホームの下の帯：レベル・コインと、今日のひとこと
 function renderHomeBar() {

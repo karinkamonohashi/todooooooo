@@ -5,26 +5,28 @@
       {
         "src": "field/meadow-tall.webp",
         "scroll": {
-          "x": 0.55,
-          "y": 0.74
+          "x": 0.56,
+          "y": 0.735
         },
+        "scrollW": 0.2,
         "hero": {
-          "x": 0.33,
+          "x": 0.3,
           "y": 0.745
         },
-        "grid": 175
+        "heroH": 0.1
       },
       {
         "src": "field/meadow-wide.webp",
         "scroll": {
-          "x": 0.5,
+          "x": 0.52,
           "y": 0.74
         },
+        "scrollW": 0.085,
         "hero": {
-          "x": 0.435,
-          "y": 0.765
+          "x": 0.43,
+          "y": 0.79
         },
-        "grid": 470
+        "heroH": 0.155
       }
     ]
   },
