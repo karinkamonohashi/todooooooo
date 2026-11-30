@@ -2561,22 +2561,23 @@ function heroTalk() {
   const lines = [];
   if (mood === 'sleep') {
     lines.push('……すや……すや……');
-    lines.push('今日はゆっくり休んでいます。休むのも、立派な冒険です。');
+    lines.push('んん……今日はもう休むって決めたんだ。');
+    lines.push('休むのも立派な冒険だよ。また明日いっしょに行こうね。');
   } else if (mood === 'happy') {
-    lines.push('今日のクエストは、ぜんぶクリアです！');
-    lines.push('おつかれさまでした。残りの時間は、好きに過ごしましょう。');
+    lines.push('やったね！今日のクエスト、ぜんぶクリアだよ！');
+    lines.push('おつかれさま。あとは好きにのんびりしよ！');
   } else if (!open.length) {
-    lines.push('今日のクエストは、まだありません。');
-    lines.push('巻物を開くと、クエストを書けます。');
+    lines.push('今日はまだクエストがないみたい。');
+    lines.push('巻物を開いたら書けるよ。ちっちゃいことでも大丈夫！');
   } else {
     const urgent = open.filter((q) => q.type === 'urgent');
     const names = open.slice(0, 3).map((q) => `「${q.title}」`).join('');
-    lines.push(`今日のクエストは、あと ${open.length} 件です。`);
-    lines.push(open.length > 3 ? `${names}ほか ${open.length - 3} 件が残っています。` : `${names}が残っています。`);
-    if (urgent.length) lines.push(`緊急のクエストが ${urgent.length} 件あります。報酬は1.5倍です。`);
-    lines.push('巻物を開くと、クエストを確認できます。');
+    lines.push(`今日のクエストは、あと ${open.length} 件だよ。`);
+    lines.push(open.length > 3 ? `${names}と、ほかに ${open.length - 3} 件残ってるね。` : `${names}が残ってるね。`);
+    if (urgent.length) lines.push(`緊急のが ${urgent.length} 件あるよ。報酬1.5倍だって！`);
+    lines.push('巻物を開いたら確認できるよ。無理しないでいこうね。');
   }
-  if (state.tailwind > 0 && mood !== 'sleep') lines.push('休息ボーナス中です。次のクエストの EXP が2倍になります。');
+  if (state.tailwind > 0 && mood !== 'sleep') lines.push('あ、休息ボーナス中だから、次のクエストは EXP 2倍だよ！');
   say(lines, { label: '相棒', icon: `<img class="say-face" src="${HERO_IMG[mood].src}" alt="">` });
 }
 // ホームの下の帯：レベル・コインと、今日のひとこと
