@@ -1704,7 +1704,11 @@ const ImageStore = (() => {
       if (res.ok) {
         const m = await res.json();
         const fix = (f) => (f ? 'images/' + f : null);
-        const bgOf = (v) => (!v ? null : typeof v === 'string' ? { src: fix(v), scroll: null } : { src: fix(v.src), scroll: v.scroll || null, pixel: !!v.pixel, layers: v.layers ? fix(v.layers) : null });
+        const bgOf = (v) =>
+          !v ? null
+          : typeof v === 'string' ? { src: fix(v), scroll: null }
+          : v.variants ? { pixel: !!v.pixel, variants: v.variants.map((x) => ({ ...x, src: fix(x.src) })) }
+          : { src: fix(v.src), scroll: v.scroll || null, pixel: !!v.pixel, layers: v.layers ? fix(v.layers) : null };
         manifest = { field: bgOf(m.field), house: bgOf(m.house), items: {} };
         Object.entries(m.items || {}).forEach(([k, v]) => (manifest.items[k] = fix(v)));
       }
@@ -2408,7 +2412,8 @@ function renderScene(fade = false) {
   const time = timeOfDay();
   lastTime = time;
   const bg = $('#sceneBg');
-  const photo = ImageStore.bg(state.scene);
+  let photo = ImageStore.bg(state.scene);
+  if (photo && photo.variants) photo = pickVariant(photo);
   scenePhoto = photo;
   const objPos = photo && photo.scroll ? `${photo.scroll.x * 100}% ${photo.scroll.y * 100}%` : 'center 60%';
   bg.innerHTML = photo
@@ -2445,6 +2450,14 @@ function stageHTML(dir) {
     ${L('base', 'is-base')}${L('tree-l', 'is-tree-l')}${L('tree-r', 'is-tree-r')}
   </div>`;
 }
+// 縦長の画面には縦長の絵、横長の画面には横長の絵
+function pickVariant(photo) {
+  const box = $('#scene').getBoundingClientRect();
+  const wide = box.width > box.height * 1.05;
+  const v = photo.variants[wide ? 1 : 0] || photo.variants[0];
+  return { src: v.src, pixel: photo.pixel, scroll: v.scroll, hero: v.hero, grid: v.grid, sprite: true, wide };
+}
+const SCROLL_PIX = pixSvg(["..................................", "..................................", ".....qppppppppppppprrpppppppp.....", "...qqqqqppppppppppprrppppppppp....", "..qqqqqqqpppppppppprrpppppppppp...", "..qqqqqqqpppppppppprrpppppppppp...", ".qqqeeeqqqpppppppppggpppppppppp...", ".qqeqqeqqqppppppppggggppppppppp...", ".qqeqqeqqqpppppppggGGggpppppppp...", ".qqqeeqqqqppppppppggggppppppppp...", "..qqqqqqqppppppppppggpppppppppp...", "..qqqqqqqpppppppppprrpppppppppp...", "...qqqqqppppppppppprrppppppppp....", ".....qppppppppppppprrpppppppp.....", "..................r..r............", ".................r....r..........."], { p: ['#fffaf0', '#f1e4c4', '#d9c49a', '#b59c6c'], q: ['#f6ead0', '#d9c49a', '#a88a5c'], e: '#8a6a44', r: ['#e0603e', '#b8341f'], g: ['#f5d34a', '#e2b448', '#b8862a'], G: '#8a5f14' });
 // 絵に巻物が描かれているときは、その上に透明なボタンを重ねる
 let scenePhoto = null;
 function placeScroll() {
@@ -2461,6 +2474,8 @@ function placeScroll() {
     return;
   }
   const box = $('#scene').getBoundingClientRect();
+  // 画面の向きが変わったら絵を選び直す
+  if (scenePhoto.sprite && (box.width > box.height * 1.05) !== scenePhoto.wide) return renderScene();
   const nw = img.naturalWidth;
   const nh = img.naturalHeight;
   const k = Math.max(box.width / nw, box.height / nh);
@@ -2468,7 +2483,15 @@ function placeScroll() {
   const h = nh * k;
   const ox = (box.width - w) * info.x;
   const oy = (box.height - h) * info.y;
-  btn.style.cssText = `left:${ox + info.x * w}px;top:${oy + info.y * h}px;width:${info.w * w}px;height:${info.h * h}px`;
+  if (scenePhoto.sprite) {
+    // 絵に巻物はないので、ドット絵の巻物を置く（x,y は巻物の真ん中）
+    const px = w / scenePhoto.grid;
+    btn.classList.add('sprite');
+    btn.style.cssText = `left:${ox + info.x * w - 17 * px}px;top:${oy + info.y * h - 8 * px}px;width:${34 * px}px;height:${16 * px}px;--hp:${px}px`;
+  } else {
+    btn.classList.remove('sprite');
+    btn.style.cssText = `left:${ox + info.x * w}px;top:${oy + info.y * h}px;width:${info.w * w}px;height:${info.h * h}px`;
+  }
   placeHero(ox, oy, w, h);
   const stage = $('#pxStage');
   if (stage) {
@@ -2477,7 +2500,7 @@ function placeScroll() {
   }
 }
 function renderScroll() {
-  $('#scrollArt').innerHTML = SCROLL_ART;
+  $('#scrollArt').innerHTML = scenePhoto && scenePhoto.sprite ? SCROLL_PIX : SCROLL_ART;
   placeScroll();
   const left = todayQuests().filter((q) => !isDoneToday(q)).length;
   const badge = $('#scrollBadge');
@@ -2518,8 +2541,9 @@ function renderHero() {
 function placeHero(ox, oy, w, h) {
   const btn = $('#heroBtn');
   if (!btn) return;
-  const px = w / 485; // 絵の1ドット
-  btn.style.cssText = `left:${ox + HERO_POS.x * w - 8 * px}px;top:${oy + HERO_POS.y * h - 21 * px}px;width:${16 * px}px;height:${21 * px}px;--hp:${px}px`;
+  const pos = (scenePhoto && scenePhoto.hero) || HERO_POS;
+  const px = w / ((scenePhoto && scenePhoto.grid) || 485); // 絵の1ドット
+  btn.style.cssText = `left:${ox + pos.x * w - 8 * px}px;top:${oy + pos.y * h - 21 * px}px;width:${16 * px}px;height:${21 * px}px;--hp:${px}px`;
 }
 // 相棒に話しかける → 会話の窓で今日の案内
 function heroTalk() {
@@ -2559,8 +2583,8 @@ function renderHomeBar() {
   const left = qs.filter((q) => !isDoneToday(q)).length;
   let msg;
   if (left > 0) msg = `今日のクエスト あと${left}件`;
-  else if (qs.length || restDoneToday()) msg = '今日のクエストはすべてクリアしました。';
-  else msg = '今日のクエストはまだありません。巻物から書けます。';
+  else if (qs.length || restDoneToday()) msg = '今日のクエスト すべてクリア';
+  else msg = '巻物から、クエストを書けます';
   const sub = state.tailwind > 0 ? '<span class="hb-sub">休息ボーナス：次の EXP が2倍</span>' : '';
   const html = `<span class="hb-main">${msg}</span>${sub}`;
   const el = $('#hbMsg');
