@@ -3520,3 +3520,52 @@ body[data-view='home'] { --hbh: 104px; }
 .btn-plain.danger { color: #b8341f; box-shadow: inset 2px 2px 0 #fffaf0, inset -2px -2px 0 #b89664, 0 -3px 0 #b8341f, 0 3px 0 #b8341f, -3px 0 0 #b8341f, 3px 0 0 #b8341f, 0 6px 0 var(--ink); }
 @media (max-width: 560px) { .scene-frame .hb-msg, .scene-frame .hb-msg .hb-main { font-size: 0.76rem; letter-spacing: 0; word-break: keep-all; } }
 @media (max-width: 560px) { .scene-frame .hb-msg { padding: 4px 6px; } }
+
+/* ===== 相棒（ホームの小さな冒険者） ===== */
+.hero { position: absolute; z-index: 6; padding: 0; border: 0; background: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+.hero:not([style]) { display: none; }
+.hero::before { /* 足もとの影 */
+  content: ''; position: absolute; left: 12%; right: 12%; bottom: calc(var(--hp) * -1); height: calc(var(--hp) * 2);
+  background: rgba(40, 60, 20, 0.35);
+}
+.hero-body { position: absolute; inset: 0; animation: hero-bob 1.4s steps(1) infinite; }
+.hero .hf { position: absolute; inset: 0; }
+.hero .hf svg { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.hero .hf-blink { opacity: 0; animation: hero-blink 4.6s steps(1) infinite; }
+@keyframes hero-bob { 50% { transform: translateY(var(--hp)); } }
+@keyframes hero-blink { 0%, 93% { opacity: 0; } 94%, 97% { opacity: 1; } 98% { opacity: 0; } }
+.hero.is-hop .hero-body { animation: hero-hop 0.45s steps(5); }
+@keyframes hero-hop { 40% { transform: translateY(calc(var(--hp) * -5)); } 70% { transform: translateY(calc(var(--hp) * -2)); } }
+.hero[data-mood='happy'] .hero-body { animation: hero-happy 1.6s steps(1) infinite; }
+@keyframes hero-happy { 0%, 60% { transform: none; } 70% { transform: translateY(calc(var(--hp) * -3)); } 80% { transform: none; } 88% { transform: translateY(calc(var(--hp) * -2)); } }
+.hero[data-mood='sleep'] .hero-body { animation: none; }
+/* 頭の上の吹き出し */
+.hero-bubble {
+  position: absolute; left: 70%; bottom: 100%; margin-bottom: calc(var(--hp) * 2);
+  min-width: calc(var(--hp) * 7); height: calc(var(--hp) * 7); padding: 0 calc(var(--hp) * 1.5);
+  display: grid; place-items: center;
+  background: #fff8e6; color: #b8341f;
+  font-family: var(--font-px); font-size: calc(var(--hp) * 5.4); line-height: 1;
+  box-shadow: 0 calc(var(--hp) * -1) 0 #2a1c14, 0 var(--hp) 0 #2a1c14, calc(var(--hp) * -1) 0 0 #2a1c14, var(--hp) 0 0 #2a1c14;
+  animation: badge-bob 1.4s steps(2) infinite;
+  pointer-events: none;
+}
+.hero-bubble::after { content: ''; position: absolute; left: calc(var(--hp) * 1); top: 100%; width: calc(var(--hp) * 2); height: calc(var(--hp) * 2); margin-top: var(--hp); background: #fff8e6; box-shadow: calc(var(--hp) * -1) 0 0 #2a1c14, 0 var(--hp) 0 #2a1c14; }
+.hero[data-mood='sleep'] .hero-bubble { background: none; box-shadow: none; color: #fff; text-shadow: 1px 1px 0 #2a1c14; animation: hero-z 2.4s steps(4) infinite; }
+.hero[data-mood='sleep'] .hero-bubble::after { display: none; }
+@keyframes hero-z { 0% { transform: translate(0, 0); opacity: 0; } 25% { opacity: 1; } 100% { transform: translate(calc(var(--hp) * 4), calc(var(--hp) * -8)); opacity: 0; } }
+.hero[data-mood='happy'] .hero-bubble { color: #2f7a63; }
+.hero:focus-visible { outline: 3px dashed var(--price); outline-offset: 6px; }
+/* 巻物の数字の札は、押しても巻物が開くだけ */
+.scroll-badge, .quest-scroll.painted .scroll-badge { pointer-events: none; cursor: inherit; }
+@media (prefers-reduced-motion: reduce) { .hero-body, .hero .hf-blink, .hero-bubble { animation: none !important; } }
+
+/* 休んだ日は、焚き火のそばで眠る */
+.hero-fire { position: absolute; left: 112%; bottom: 0; width: calc(var(--hp) * 12); height: calc(var(--hp) * 9); pointer-events: none; }
+.hero-fire:empty { display: none; }
+.hero-fire::before { content: ''; position: absolute; left: 50%; bottom: 20%; width: calc(var(--hp) * 30); height: calc(var(--hp) * 16); transform: translateX(-50%); background: radial-gradient(ellipse, rgba(255, 190, 90, 0.35), transparent 65%); }
+.hero-fire .ff { position: absolute; inset: 0; }
+.hero-fire svg { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.hero-fire .ff-b { animation: fire-flick 0.5s steps(1) infinite; }
+@keyframes fire-flick { 50% { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .hero-fire .ff-b { animation: none; opacity: 0; } }
