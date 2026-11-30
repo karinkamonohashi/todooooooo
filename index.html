@@ -79,9 +79,11 @@
             <div class="scene-items" id="sceneItems"></div>
             <button class="quest-scroll" id="questScroll" aria-label="クエストを開く">
               <span class="scroll-art" id="scrollArt"></span>
-              <span class="scroll-badge" id="scrollBadge" role="button" tabindex="0" aria-label="今日のクエストの案内を見る" hidden></span>
+              <span class="scroll-badge" id="scrollBadge" aria-hidden="true" hidden></span>
               <span class="scroll-hint" id="scrollHint">タップして開く</span>
             </button>
+            <!-- 相棒：タップすると会話の窓で今日の案内 -->
+            <button class="hero" id="heroBtn" aria-label="相棒に話しかける"><span class="hero-body" id="heroBody"></span><span class="hero-bubble" id="heroBubble" aria-hidden="true"></span><span class="hero-fire" id="heroFire" aria-hidden="true"></span></button>
             <button class="scene-switch" id="sceneSwitch"></button>
           </div>
           <!-- 下の帯：レベルとコイン・ひとこと・地図 -->

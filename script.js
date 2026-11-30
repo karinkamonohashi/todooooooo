@@ -2469,6 +2469,7 @@ function placeScroll() {
   const ox = (box.width - w) * info.x;
   const oy = (box.height - h) * info.y;
   btn.style.cssText = `left:${ox + info.x * w}px;top:${oy + info.y * h}px;width:${info.w * w}px;height:${info.h * h}px`;
+  placeHero(ox, oy, w, h);
   const stage = $('#pxStage');
   if (stage) {
     stage.style.cssText = `left:${ox}px;top:${oy}px;width:${w}px;height:${h}px`;
@@ -2483,20 +2484,68 @@ function renderScroll() {
   badge.hidden = left === 0;
   badge.innerHTML = `<b>${left}</b>`;
   $('#scrollHint').hidden = !!state.openedScroll;
+  renderHero();
   renderHomeBar();
 }
-// 巻物の上の吹き出し → 今日のクエストの案内を会話の窓で
-function homeLog() {
-  const open = todayQuests().filter((q) => !isDoneToday(q));
-  if (!open.length) return;
-  const urgent = open.filter((q) => q.type === 'urgent');
-  const names = open.slice(0, 3).map((q) => `「${q.title}」`).join('');
-  const lines = [`今日のクエストは あと ${open.length} 件です。`];
-  lines.push(open.length > 3 ? `${names}ほか ${open.length - 3} 件が残っています。` : `${names}が残っています。`);
-  if (urgent.length) lines.push(`緊急のクエストが ${urgent.length} 件あります。報酬は1.5倍です。`);
-  if (state.tailwind > 0) lines.push('休息ボーナス中です。次のクエストの EXP が2倍になります。');
-  lines.push('巻物を開くと、クエストを確認できます。');
-  say(lines, { label: '今日の冒険', icon: ICON.sun });
+// 相棒（ホームの草原にいる小さな冒険者）
+const HERO_FR = {"open": [".....hhhhhh.....", "...hhhhhhhhhh...", "..hhhhhhhhhhhh..", "..hhffffffffhh..", ".hhffssssssffhh.", ".hhfssssssssfhh.", ".hhssessssesshh.", ".hhssessssesshh.", ".hhcsssssssschh.", ".hhsssssmmsssshh", "..hhssssssssshh.", "..hhhtyyyyythhh.", ".hhstttttttttshh", ".hhttttttttttthh", ".hhsbbbbyybbbshh", "..hhttttttttthh.", "...hlllllllllh..", "....llll.llll...", "....lll...lll...", "...oooo...oooo..", "...oooo...oooo.."], "blink": [".....hhhhhh.....", "...hhhhhhhhhh...", "..hhhhhhhhhhhh..", "..hhffffffffhh..", ".hhffssssssffhh.", ".hhfssssssssfhh.", ".hhsssssssssshh.", ".hhseesssseeshh.", ".hhcsssssssschh.", ".hhsssssmmsssshh", "..hhssssssssshh.", "..hhhtyyyyythhh.", ".hhstttttttttshh", ".hhttttttttttthh", ".hhsbbbbyybbbshh", "..hhttttttttthh.", "...hlllllllllh..", "....llll.llll...", "....lll...lll...", "...oooo...oooo..", "...oooo...oooo.."], "happy": [".....hhhhhh.....", "...hhhhhhhhhh...", "..hhhhhhhhhhhh..", "..hhffffffffhh..", ".hhffssssssffhh.", ".hhfssssssssfhh.", ".hhsesssssseshh.", ".hhesessssesehh.", ".hhcsssssssschh.", ".hhsssssmmsssshh", "..hhssssssssshh.", "..hhhtyyyyythhh.", ".hhstttttttttshh", ".hhttttttttttthh", ".hhsbbbbyybbbshh", "..hhttttttttthh.", "...hlllllllllh..", "....llll.llll...", "....lll...lll...", "...oooo...oooo..", "...oooo...oooo.."], "sleep": ["................", "................", "................", ".....hhhhhh.....", "...hhhhhhhhhh...", "..hhhhhhhhhhhh..", "..hhffffffffhh..", ".hhffssssssffhh.", ".hhfssssssssfhh.", ".hhsssssssssshh.", ".hhseesssseeshh.", ".hhcsssssssschh.", ".hhsssssmmsssshh", "..hhssssssssshh.", "..hhhtyyyyythhh.", ".hhstttttttttshh", ".hhttttttttttthh", ".hhsbbbbyybbbshh", "..hhttttttttthh.", ".hoolllllllllooh", "..oooo....oooo.."]};
+const FIRE_FR = {"a": [".....r......", "....rr..r...", "....ryr.rr..", "...ryyrrr...", "..rryyyyrr..", "..ryywwyyr..", "...ryyyyr...", ".bbbbbbbbbb.", "..bnbbbbnb.."], "b": ["......r.....", "...r..rr....", "..rr.ryr....", "...rrryyr...", "..rryyyyrr..", "..ryywwyyr..", "...ryyyyr...", ".bbbbbbbbbb.", "..bnbbbbnb.."]};
+const FIRE_PAL = { r: ['#ffb04a', '#f07a30', '#c8402c'], y: '#ffd24a', w: '#fff3c0', b: ['#b07440', '#6b4325'], n: '#4a2f1c' };
+const HERO_PAL = { h: ['#e0603e', '#b8341f', '#7e2214'], f: ['#b07440', '#7a4a24'], s: ['#ffe6c8', '#f6c9a0', '#dca277'], e: '#2a1c14', c: '#f19a86', m: '#b8503a', t: ['#9ccf72', '#5f9e45', '#3d6e2e'], y: '#f5d34a', b: '#6b4325', l: ['#a98258', '#7a5634'], o: ['#5a3a22', '#3a2414'] };
+const HERO_SVG = {};
+const heroSvg = (k) => (HERO_SVG[k] ||= pixSvg(HERO_FR[k], HERO_PAL));
+const HERO_POS = { x: 0.415, y: 0.885 }; // 足もとの位置（絵の中の割合）
+function heroMood() {
+  const qs = todayQuests();
+  const open = qs.filter((q) => !isDoneToday(q)).length;
+  if (open === 0 && restDoneToday()) return 'sleep';
+  if (open === 0 && qs.some(isDoneToday)) return 'happy';
+  return 'idle';
+}
+function renderHero() {
+  const btn = $('#heroBtn');
+  if (!btn) return;
+  const mood = heroMood();
+  if (btn.dataset.mood === mood) return;
+  btn.dataset.mood = mood;
+  $('#heroBody').innerHTML =
+    mood === 'idle'
+      ? `<span class="hf">${heroSvg('open')}</span><span class="hf hf-blink">${heroSvg('blink')}</span>`
+      : `<span class="hf">${heroSvg(mood)}</span>`;
+  $('#heroBubble').textContent = mood === 'sleep' ? 'z' : mood === 'happy' ? '♪' : '!';
+  $('#heroFire').innerHTML = mood === 'sleep' ? `<span class="ff ff-a">${pixSvg(FIRE_FR.a, FIRE_PAL)}</span><span class="ff ff-b">${pixSvg(FIRE_FR.b, FIRE_PAL)}</span>` : '';
+}
+function placeHero(ox, oy, w, h) {
+  const btn = $('#heroBtn');
+  if (!btn) return;
+  const px = w / 485; // 絵の1ドット
+  btn.style.cssText = `left:${ox + HERO_POS.x * w - 8 * px}px;top:${oy + HERO_POS.y * h - 21 * px}px;width:${16 * px}px;height:${21 * px}px;--hp:${px}px`;
+}
+// 相棒に話しかける → 会話の窓で今日の案内
+function heroTalk() {
+  const qs = todayQuests();
+  const open = qs.filter((q) => !isDoneToday(q));
+  const mood = heroMood();
+  const lines = [];
+  if (mood === 'sleep') {
+    lines.push('……すや……すや……');
+    lines.push('今日はゆっくり休んでいます。休むのも、立派な冒険です。');
+  } else if (mood === 'happy') {
+    lines.push('今日のクエストは、ぜんぶクリアです！');
+    lines.push('おつかれさまでした。残りの時間は、好きに過ごしましょう。');
+  } else if (!open.length) {
+    lines.push('今日のクエストは、まだありません。');
+    lines.push('巻物を開くと、クエストを書けます。');
+  } else {
+    const urgent = open.filter((q) => q.type === 'urgent');
+    const names = open.slice(0, 3).map((q) => `「${q.title}」`).join('');
+    lines.push(`今日のクエストは、あと ${open.length} 件です。`);
+    lines.push(open.length > 3 ? `${names}ほか ${open.length - 3} 件が残っています。` : `${names}が残っています。`);
+    if (urgent.length) lines.push(`緊急のクエストが ${urgent.length} 件あります。報酬は1.5倍です。`);
+    lines.push('巻物を開くと、クエストを確認できます。');
+  }
+  if (state.tailwind > 0 && mood !== 'sleep') lines.push('休息ボーナス中です。次のクエストの EXP が2倍になります。');
+  say(lines, { label: '相棒', icon: heroSvg(mood === 'idle' ? 'open' : mood) });
 }
 // ホームの下の帯：レベル・コインと、今日のひとこと
 function renderHomeBar() {
@@ -3878,15 +3927,12 @@ function bindEvents() {
   // ホーム
   if ('ResizeObserver' in window) new ResizeObserver(() => placeScroll()).observe($('#scene'));
   $('#questScroll').addEventListener('click', (e) => {
-    if (e.target.closest('#scrollBadge')) return homeLog();
     openSheet('today');
   });
-  $('#scrollBadge').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' || e.key === ' ') {
-      e.preventDefault();
-      e.stopPropagation();
-      homeLog();
-    }
+  $('#heroBtn').addEventListener('click', () => {
+    const btn = $('#heroBtn');
+    btn.classList.remove('is-hop'); void btn.offsetWidth; btn.classList.add('is-hop');
+    heroTalk();
   });
   $('#sceneSwitch').addEventListener('click', () => {
     state.scene = state.scene === 'field' ? 'house' : 'field';
