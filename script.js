@@ -2457,7 +2457,7 @@ function pickVariant(photo) {
   const v = photo.variants[wide ? 1 : 0] || photo.variants[0];
   return { src: v.src, pixel: photo.pixel, scroll: v.scroll, hero: v.hero, grid: v.grid, sprite: true, wide };
 }
-const SCROLL_PIX = pixSvg(["..................................", "..................................", ".....qppppppppppppprrpppppppp.....", "...qqqqqppppppppppprrppppppppp....", "..qqqqqqqpppppppppprrpppppppppp...", "..qqqqqqqpppppppppprrpppppppppp...", ".qqqeeeqqqpppppppppggpppppppppp...", ".qqeqqeqqqppppppppggggppppppppp...", ".qqeqqeqqqpppppppggGGggpppppppp...", ".qqqeeqqqqppppppppggggppppppppp...", "..qqqqqqqppppppppppggpppppppppp...", "..qqqqqqqpppppppppprrpppppppppp...", "...qqqqqppppppppppprrppppppppp....", ".....qppppppppppppprrpppppppp.....", "..................r..r............", ".................r....r..........."], { p: ['#fffaf0', '#f1e4c4', '#d9c49a', '#b59c6c'], q: ['#f6ead0', '#d9c49a', '#a88a5c'], e: '#8a6a44', r: ['#e0603e', '#b8341f'], g: ['#f5d34a', '#e2b448', '#b8862a'], G: '#8a5f14' });
+const SCROLL_PIX = pixSvg(["..................................", "..................................", ".....qppppppppppppprrpppppppp.....", "...qqqqqppppppppppprrppppppppp....", "..qqqqqqqpppppppppprrpppppppppp...", "..qqqqqqqpppppppppprrpppppppppp...", ".qqqeeeqqqpppppppppggpppppppppp...", ".qqeqqeqqqppppppppggggppppppppp...", ".qqeqqeqqqpppppppggGGggpppppppp...", ".qqqeeqqqqppppppppggggppppppppp...", "..qqqqqqqppppppppppggpppppppppp...", "..qqqqqqqpppppppppprrpppppppppp...", "...qqqqqppppppppppprrppppppppp....", ".....qppppppppppppprrpppppppp.....", "..................r..r............", ".................r....r..........."], { p: ['#f8edd4', '#ecdcb8', '#d6c096', '#b8a074'], q: ['#efe0c0', '#d6c096', '#a88e64'], e: '#8a6e4c', r: ['#c8664a', '#a04a34'], g: ['#ecd07a', '#d6b25a', '#a88a44'], G: '#8a5f14' }, '#6a5038');
 // 絵に巻物が描かれているときは、その上に透明なボタンを重ねる
 let scenePhoto = null;
 function placeScroll() {
@@ -2514,9 +2514,9 @@ function renderScroll() {
 const HERO_FR = {"open": [".....hhhhhh.....", "...hhhhhhhhhh...", "..hhhhhhhhhhhh..", "..hhffffffffhh..", ".hhffssssssffhh.", ".hhfssssssssfhh.", ".hhssessssesshh.", ".hhssessssesshh.", ".hhcsssssssschh.", ".hhsssssmmsssshh", "..hhssssssssshh.", "..hhhtyyyyythhh.", ".hhstttttttttshh", ".hhttttttttttthh", ".hhsbbbbyybbbshh", "..hhttttttttthh.", "...hlllllllllh..", "....llll.llll...", "....lll...lll...", "...oooo...oooo..", "...oooo...oooo.."], "blink": [".....hhhhhh.....", "...hhhhhhhhhh...", "..hhhhhhhhhhhh..", "..hhffffffffhh..", ".hhffssssssffhh.", ".hhfssssssssfhh.", ".hhsssssssssshh.", ".hhseesssseeshh.", ".hhcsssssssschh.", ".hhsssssmmsssshh", "..hhssssssssshh.", "..hhhtyyyyythhh.", ".hhstttttttttshh", ".hhttttttttttthh", ".hhsbbbbyybbbshh", "..hhttttttttthh.", "...hlllllllllh..", "....llll.llll...", "....lll...lll...", "...oooo...oooo..", "...oooo...oooo.."], "happy": [".....hhhhhh.....", "...hhhhhhhhhh...", "..hhhhhhhhhhhh..", "..hhffffffffhh..", ".hhffssssssffhh.", ".hhfssssssssfhh.", ".hhsesssssseshh.", ".hhesessssesehh.", ".hhcsssssssschh.", ".hhsssssmmsssshh", "..hhssssssssshh.", "..hhhtyyyyythhh.", ".hhstttttttttshh", ".hhttttttttttthh", ".hhsbbbbyybbbshh", "..hhttttttttthh.", "...hlllllllllh..", "....llll.llll...", "....lll...lll...", "...oooo...oooo..", "...oooo...oooo.."], "sleep": ["................", "................", "................", ".....hhhhhh.....", "...hhhhhhhhhh...", "..hhhhhhhhhhhh..", "..hhffffffffhh..", ".hhffssssssffhh.", ".hhfssssssssfhh.", ".hhsssssssssshh.", ".hhseesssseeshh.", ".hhcsssssssschh.", ".hhsssssmmsssshh", "..hhssssssssshh.", "..hhhtyyyyythhh.", ".hhstttttttttshh", ".hhttttttttttthh", ".hhsbbbbyybbbshh", "..hhttttttttthh.", ".hoolllllllllooh", "..oooo....oooo.."]};
 const FIRE_FR = {"a": [".....r......", "....rr..r...", "....ryr.rr..", "...ryyrrr...", "..rryyyyrr..", "..ryywwyyr..", "...ryyyyr...", ".bbbbbbbbbb.", "..bnbbbbnb.."], "b": ["......r.....", "...r..rr....", "..rr.ryr....", "...rrryyr...", "..rryyyyrr..", "..ryywwyyr..", "...ryyyyr...", ".bbbbbbbbbb.", "..bnbbbbnb.."]};
 const FIRE_PAL = { r: ['#ffb04a', '#f07a30', '#c8402c'], y: '#ffd24a', w: '#fff3c0', b: ['#b07440', '#6b4325'], n: '#4a2f1c' };
-const HERO_PAL = { h: ['#e0603e', '#b8341f', '#7e2214'], f: ['#b07440', '#7a4a24'], s: ['#ffe6c8', '#f6c9a0', '#dca277'], e: '#2a1c14', c: '#f19a86', m: '#b8503a', t: ['#9ccf72', '#5f9e45', '#3d6e2e'], y: '#f5d34a', b: '#6b4325', l: ['#a98258', '#7a5634'], o: ['#5a3a22', '#3a2414'] };
+const HERO_PAL = { h: ['#c97a56', '#a85a3e', '#7c4230'], f: ['#a87850', '#7c5638'], s: ['#f6e2c4', '#ecc9a2', '#d2a67e'], e: '#4a3426', c: '#e8a08a', m: '#b0644a', t: ['#a8b878', '#7f9458', '#5e7040'], y: '#e6c46a', b: '#7a5a3a', l: ['#b09070', '#8a6a4e'], o: ['#6a4a32', '#4a3426'] };
 const HERO_SVG = {};
-const heroSvg = (k) => (HERO_SVG[k] ||= pixSvg(HERO_FR[k], HERO_PAL));
+const heroSvg = (k) => (HERO_SVG[k] ||= pixSvg(HERO_FR[k], HERO_PAL, '#5a4030'));
 const HERO_POS = { x: 0.415, y: 0.885 }; // 足もとの位置（絵の中の割合）
 function heroMood() {
   const qs = todayQuests();
@@ -2536,7 +2536,7 @@ function renderHero() {
       ? `<span class="hf">${heroSvg('open')}</span><span class="hf hf-blink">${heroSvg('blink')}</span>`
       : `<span class="hf">${heroSvg(mood)}</span>`;
   $('#heroBubble').textContent = mood === 'sleep' ? 'z' : mood === 'happy' ? '♪' : '!';
-  $('#heroFire').innerHTML = mood === 'sleep' ? `<span class="ff ff-a">${pixSvg(FIRE_FR.a, FIRE_PAL)}</span><span class="ff ff-b">${pixSvg(FIRE_FR.b, FIRE_PAL)}</span>` : '';
+  $('#heroFire').innerHTML = mood === 'sleep' ? `<span class="ff ff-a">${pixSvg(FIRE_FR.a, FIRE_PAL, '#5a4030')}</span><span class="ff ff-b">${pixSvg(FIRE_FR.b, FIRE_PAL, '#5a4030')}</span>` : '';
 }
 function placeHero(ox, oy, w, h) {
   const btn = $('#heroBtn');
