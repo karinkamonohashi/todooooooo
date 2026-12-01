@@ -51,6 +51,7 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 .q.open .row { display: flex; }
 .btn { height: 42px; padding: 0 16px; border: 0; border-radius: 12px; font: 800 14px inherit; cursor: pointer; background: var(--leaf); color: #fff; box-shadow: 0 3px 0 #4f8a37; }
 .btn.ghost { background: #efe6d3; color: var(--ink); box-shadow: 0 3px 0 var(--line); }
+.zoom { position: absolute; left: 12px; top: calc(12px + env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 8px; z-index: 5; }
 .toast { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 9; padding: 10px 20px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 800; opacity: 0; transition: opacity 0.25s; pointer-events: none; }
 .toast.on { opacity: 1; }
 </style>
@@ -59,6 +60,7 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 <div class="pin" id="pinBook" hidden>今日のクエスト <b id="qCount">3</b></div>
 <div class="pin" id="pinMug" hidden>ひと休み</div>
 <div class="pin" id="pinChest" hidden>宝箱</div>
+<div class="zoom"><button class="ib" id="zIn" aria-label="近づく">＋</button><button class="ib" id="zOut" aria-label="離れる">－</button><button class="ib" id="zHome" aria-label="元の見え方に戻す">⌂</button></div>
 <div class="tools"><button class="ib" aria-label="音">♪</button><button class="ib" aria-label="遊び方">?</button><button class="ib" aria-label="設定">⚙</button></div>
 <div class="bar card">
   <div class="me"><span class="lv">Lv <b>12</b></span><span class="ti">星読みの散歩者</span><span class="exp"><i></i></span><span class="coin">● 1,240</span></div>
@@ -71,6 +73,7 @@ canvas { display: block; width: 100%; height: 100%; touch-action: none; }
 
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
 <script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
 <script>
 {
 const $ = (id) => document.getElementById(id);
@@ -188,7 +191,10 @@ function think(dt) {
 
 /* ---------- タップ ---------- */
 const ray = new THREE.Raycaster(), pt = new THREE.Vector2();
+let downAt = null;
+cv.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
 cv.addEventListener('pointerup', (e) => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
   const r = cv.getBoundingClientRect(); pt.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
   ray.setFromCamera(pt, camera);
   let hit = null, best = 1e9;
@@ -221,11 +227,19 @@ $('veil').onclick = (e) => {
 };
 
 /* ---------- 画面の大きさ・カメラ ---------- */
+// 見回す：ドラッグで回す、ホイール／2本指で拡大・縮小（島から離れすぎない・地面の下に回らない）
+const controls = new THREE.OrbitControls(camera, cv);
+controls.target.set(0, -0.4, 0.2);
+Object.assign(controls, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 6, maxDistance: 60, minPolarAngle: 0.25, maxPolarAngle: 1.2, rotateSpeed: 0.6, zoomSpeed: 0.8 });
+let homeDist = 0;
+function home() { const w = cv.clientWidth, h = cv.clientHeight, fit = w / h < 0.8 ? 2.15 : 1.2; camera.position.set(0, 13 * fit, 16 * fit); controls.target.set(0, -0.4, 0.2); homeDist = camera.position.distanceTo(controls.target); controls.update(); }
+let first = true;
 function resize() {
-  const w = cv.clientWidth, h = cv.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h;
-  const fit = w / h < 0.8 ? 2.15 : 1.2; // 縦長の画面では、少し引いて島全体を入れる
-  camera.position.set(0, 13 * fit, 16 * fit); camera.lookAt(0, -0.4, 0.2); camera.updateProjectionMatrix();
+  const w = cv.clientWidth, h = cv.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (first) { first = false; home(); }
 }
+function zoomBy(k) { const d = camera.position.clone().sub(controls.target), n = Math.min(controls.maxDistance, Math.max(controls.minDistance, d.length() * k)); camera.position.copy(controls.target).add(d.setLength(n)); controls.update(); }
+$('zIn').onclick = () => zoomBy(0.75); $('zOut').onclick = () => zoomBy(1.33); $('zHome').onclick = home;
 addEventListener('resize', resize);
 
 // 札を3Dの物の上に合わせる
@@ -236,6 +250,7 @@ const clock = new THREE.Clock();
 function loop() {
   const dt = Math.min(0.05, clock.getDelta());
   if (mixer) mixer.update(dt);
+  controls.update();
   think(dt);
   water.position.y = -0.55 + Math.sin(clock.elapsedTime * 0.8) * 0.02;
   lights.forEach((l, i) => (l.intensity = 0.8 + Math.sin(clock.elapsedTime * 7 + i * 2) * 0.08 + Math.sin(clock.elapsedTime * 13 + i) * 0.05));
