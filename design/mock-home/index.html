@@ -1,0 +1,206 @@
+<meta charset="utf-8">
+<title>冒険日誌 見本</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday game  IDEA a tiny campsite in a sunny meadow  PICTURE the walkable meadow itself
+   COLOUR grass green, peach parchment, maroon ink  TYPE DotGothic16  LAYOUT one phone screen, world full-bleed, UI on the edges */
+:root { --ink: #4a1e22; --paper: #f0bf8a; --cream: #fff3d6; --maroon: #6e2430; }
+* { box-sizing: border-box; }
+html, body { margin: 0; height: 100%; background: #2b2420; font-family: 'DotGothic16', sans-serif; color: var(--ink); }
+img { image-rendering: pixelated; }
+.phone { position: relative; width: min(100vw, 430px); height: 100%; max-height: 932px; margin: 0 auto; overflow: hidden; background: #c4e053; }
+.world { position: absolute; left: 50%; top: 50%; width: 400px; height: 880px; transform: translate(-50%, -50%); }
+.world > .ground { position: absolute; inset: 0; width: 100%; height: 100%; }
+.p { position: absolute; image-rendering: pixelated; }
+.spr { position: absolute; background-repeat: no-repeat; image-rendering: pixelated; }
+.flip { transform: scaleX(-1); }
+.hero { width: 96px; height: 96px; background-size: 384px 480px; cursor: pointer; }
+.hit { position: absolute; width: 56px; height: 72px; cursor: pointer; z-index: 2000; }
+.cat { width: 100px; height: 100px; background-size: auto 100px; cursor: pointer; }
+.chest { width: 96px; height: 64px; background-image: url(c/chests.png); background-size: 480px 512px; cursor: pointer; }
+.shadow { position: absolute; width: 26px; height: 6px; background: rgba(60, 80, 20, 0.28); border-radius: 50%; }
+.scroll { position: absolute; width: 68px; height: 32px; cursor: pointer; }
+.scroll img { width: 68px; height: 32px; display: block; filter: drop-shadow(0 6px 0 rgba(30, 50, 20, 0.3)); }
+.scroll::before { content: ''; position: absolute; left: -30px; top: -30px; right: -30px; bottom: -30px; background: radial-gradient(ellipse, rgba(255, 240, 180, 0.5), transparent 62%); animation: glow 2s steps(4) infinite; }
+@keyframes glow { 50% { opacity: 0.5; } }
+.badge { position: absolute; right: -18px; top: -30px; min-width: 30px; height: 30px; padding: 0 7px; display: grid; place-items: center; font-size: 18px; color: var(--cream); background: #a8341f; box-shadow: 0 0 0 2px #f0bf8a, 0 0 0 4px var(--maroon); animation: bob 1.2s steps(2) infinite; }
+.badge b { font-weight: 400; }
+@keyframes bob { 50% { transform: translateY(-3px); } }
+.fire { position: absolute; width: 36px; height: 27px; }
+.fire svg { width: 100%; height: 100%; display: block; }
+.fire .b { position: absolute; inset: 0; animation: flick 0.5s steps(1) infinite; }
+@keyframes flick { 50% { opacity: 0; } }
+.glowf { position: absolute; width: 150px; height: 90px; background: radial-gradient(ellipse, rgba(255, 190, 90, 0.35), transparent 65%); pointer-events: none; }
+
+/* UI（2倍・羊皮紙と赤茶のふち） */
+.nine { border-style: solid; }
+.hud { position: absolute; left: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 20; display: flex; align-items: center; gap: 10px; padding: 0; border-image: url(c/h-panel.png) 8 fill / 16px stretch; border-width: 16px; }
+.hud-in { margin: -10px -8px; display: flex; align-items: center; gap: 10px; }
+.face { position: relative; width: 46px; height: 46px; overflow: hidden; background: #f8d9ae; box-shadow: 0 0 0 2px var(--maroon); }
+.face i { position: absolute; left: -49px; top: -66px; width: 144px; height: 144px; background: url(c/hero-idle.png) 0 0 / 576px 720px; image-rendering: pixelated; }
+.hud .t { display: flex; flex-direction: column; gap: 2px; line-height: 1.15; }
+.hud .lv { font-size: 12px; color: var(--maroon); }
+.hud .lv b { font-size: 18px; font-weight: 400; }
+.hud .ti { font-size: 13px; }
+.hud .co { display: flex; align-items: center; gap: 4px; font-size: 13px; }
+.hud .co img { width: 16px; height: 16px; }
+.tools { position: absolute; right: 10px; top: calc(12px + env(safe-area-inset-top)); z-index: 20; display: flex; gap: 6px; }
+.sq { width: 44px; height: 44px; display: grid; place-items: center; padding: 0; border-image: url(c/h-btn.png) 7 fill / 14px stretch; border-style: solid; border-width: 14px; background: none; font-family: inherit; font-size: 18px; color: var(--maroon); cursor: pointer; }
+.sq span { margin: -14px; }
+.sq:active { transform: translateY(2px); }
+.map { position: absolute; right: 10px; bottom: calc(12px + env(safe-area-inset-bottom)); z-index: 20; width: 84px; height: 84px; border: 0; padding: 0; background: none; cursor: pointer; }
+.map img { width: 84px; height: 84px; image-rendering: auto; filter: drop-shadow(0 4px 0 rgba(30, 20, 10, 0.35)); }
+.map span { position: absolute; left: 50%; bottom: -8px; transform: translateX(-50%); padding: 2px 10px; font-size: 14px; background: #f0bf8a; color: var(--maroon); box-shadow: 0 0 0 2px var(--maroon); white-space: nowrap; }
+.map span i { font-style: normal; }
+
+/* 会話の窓 */
+.say { position: absolute; left: 8px; right: 8px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 30; min-height: 128px; border-image: url(c/h-dlg.png) 9 fill / 18px stretch; border-style: solid; border-width: 18px; cursor: pointer; display: none; }
+.say.on { display: block; }
+.say-in { margin: -6px; padding-left: 74px; font-size: 17px; line-height: 1.7; min-height: 92px; }
+.say .face { position: absolute; left: -2px; top: -2px; width: 64px; height: 64px; }
+.say .face i { left: -40px; top: -60px; }
+.say .name { position: absolute; left: 4px; top: -34px; padding: 2px 12px; font-size: 14px; background: #f0bf8a; color: var(--maroon); box-shadow: 0 0 0 2px var(--maroon), 0 0 0 4px #f0bf8a, 0 0 0 6px var(--maroon); }
+.say .name i { font-style: normal; }
+.say .next { position: absolute; right: 4px; bottom: -4px; color: var(--maroon); animation: bob 0.8s steps(2) infinite; }
+
+/* 巻物を開く */
+.veil { position: absolute; inset: 0; z-index: 40; background: rgba(30, 20, 14, 0.6); display: none; cursor: pointer; }
+.veil.on { display: block; }
+.unroll { position: absolute; left: 50%; top: 46%; width: min(94vw, 474px); aspect-ratio: 474 / 373; transform: translate(-50%, -50%); }
+.unroll > img { width: 100%; height: 100%; display: block; }
+.qlist { position: absolute; left: 10%; right: 10%; top: 9%; bottom: 8%; display: flex; flex-direction: column; gap: 6px; opacity: 0; transition: opacity 0.2s steps(3); color: #3a2a18; cursor: default; }
+.qlist.on { opacity: 1; }
+.qlist h2 { margin: 0 0 2px; font-weight: 400; font-size: 18px; text-align: center; }
+.qrow { display: grid; grid-template-columns: 26px 1fr auto; align-items: center; gap: 8px; padding: 6px 4px; border-bottom: 2px dashed rgba(80, 60, 30, 0.35); cursor: pointer; }
+.qrow img { width: 24px; height: 24px; }
+.qrow .tt { font-size: 15px; line-height: 1.3; }
+.qrow .st { font-size: 11px; color: #a8341f; letter-spacing: 1px; }
+.qrow.urgent .tt::before { content: '緊急 '; color: #a8341f; }
+.toast { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 60; padding: 0 10px; font-size: 15px; white-space: nowrap; border-image: url(c/h-panel.png) 8 fill / 16px stretch; border-style: solid; border-width: 16px; opacity: 0; transition: opacity 0.2s steps(3); pointer-events: none; }
+.toast i { font-style: normal; display: block; margin: -6px -4px; }
+.toast.on { opacity: 1; }
+</style>
+
+<div class="phone" id="phone">
+  <div class="world" id="world"><img class="ground" src="c/ground.png" alt=""></div>
+  <div class="hud nine"><div class="hud-in"><span class="face"><i></i></span><span class="t"><span class="lv">Lv <b>12</b></span><span class="ti">星読みの散歩者</span><span class="co"><img src="c/h-coin.png" alt="">1,240</span></span></div></div>
+  <div class="tools">
+    <button class="sq" aria-label="音"><span>♪</span></button>
+    <button class="sq" aria-label="遊び方"><span>?</span></button>
+    <button class="sq" aria-label="設定"><span>≡</span></button>
+  </div>
+  <button class="map" id="map" aria-label="地図"><img src="c/compass.png" alt=""><span><i>地図</i></span></button>
+  <div class="say" id="say"><span class="name"><i>相棒</i></span><div class="say-in"><span class="face"><i></i></span><span id="sayText"></span></div><span class="next">▼</span></div>
+  <div class="veil" id="veil"><div class="unroll" id="unroll"><img id="unrollImg" src="c/unroll-0.png" alt=""><div class="qlist" id="qlist">
+    <h2>今日のクエスト</h2>
+    <div class="qrow urgent"><img src="c/ic-4.png" alt=""><span><span class="st">★★★</span><br><span class="tt">レポートの序論を書く</span></span><span class="st">+45</span></div>
+    <div class="qrow"><img src="c/ic-1.png" alt=""><span><span class="st">★★</span><br><span class="tt">部屋の掃除をする</span></span><span class="st">+20</span></div>
+    <div class="qrow"><img src="c/ic-9.png" alt=""><span><span class="st">☾</span><br><span class="tt">宿屋で休む</span></span><span class="st">+10</span></div>
+  </div></div></div>
+  <div class="toast" id="toast"><i id="toastT"></i></div>
+</div>
+
+<script>
+{
+const S = 2;
+const world = document.getElementById('world');
+const add = (html, x, y, z) => { const d = document.createElement('div'); d.innerHTML = html; const e = d.firstElementChild; e.style.left = x + 'px'; e.style.top = y + 'px'; if (z !== undefined) e.style.zIndex = z; world.appendChild(e); return e; };
+const prop = (n, x, y, w, h) => add(`<img class="p" src="c/${n}.png" alt="" style="width:${w * S}px;height:${h * S}px">`, x * S, y * S, Math.round((y + h) * S));
+const toast = (t) => { const e = document.getElementById('toast'); document.getElementById('toastT').textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1500); };
+
+// 木と茂み：画面のふちを囲む（上の角に大きな木、左右に中くらいの木、下に茂み）
+prop('tree1', -70, -60, 150, 229);
+prop('tree3', 128, -40, 140, 206);
+prop('tree5', -36, 150, 85, 113);
+prop('tree4', 150, 120, 97, 140);
+prop('tree2', -90, 330, 154, 200);
+prop('tree5', 160, 352, 85, 113);
+prop('bushA', 40, 380, 46, 46);
+prop('bushC', 120, 392, 43, 40);
+prop('bushB', 14, 268, 46, 46);
+prop('bushD', 162, 280, 46, 46);
+prop('rock2', 48, 176, 24, 21);
+prop('rock1', 140, 318, 36, 35);
+prop('flower', 54, 320, 22, 14);
+prop('flower', 136, 186, 22, 14);
+prop('plant', 22, 236, 33, 27);
+prop('mush', 168, 250, 14, 19);
+// キャンプ：テント・焚き火・丸太の腰かけ
+prop('tent', 112, 172, 88, 63);
+prop('fire', 116, 236, 42, 38);
+prop('log', 112, 268, 63, 41);
+// 巻物は切り株の上（今日のクエスト）
+prop('stump', 76, 222, 48, 30);
+const sc = add('<div class="scroll"><img src="c/scroll.png" alt="今日のクエスト"><span class="badge"><b>3</b></span></div>', 100 * S - 34, 214 * S, 240 * S);
+// 焚き火の炎
+const FA = ['.....r......', '....rr..r...', '....ryr.rr..', '...ryyrrr...', '..rryyyyrr..', '..ryywwyyr..', '...ryyyyr...'];
+const FB = ['......r.....', '...r..rr....', '..rr.ryr....', '...rrryyr...', '..rryyyyrr..', '..ryywwyyr..', '...ryyyyr...'];
+const C = { r: '#f07a30', y: '#ffd24a', w: '#fff3c0' };
+const svg = (rows) => `<svg viewBox="0 0 12 7" shape-rendering="crispEdges">${rows.map((r, y) => [...r].map((c, x) => (c === '.' ? '' : `<rect x="${x}" y="${y}" width="1" height="1" fill="${C[c]}"/>`)).join('')).join('')}</svg>`;
+add('<div class="glowf"></div>', 137 * S - 75, 258 * S - 45, 1);
+add(`<div class="fire" style="width:${12 * S * 1.5}px;height:${7 * S * 1.5}px">${svg(FA)}<span class="b">${svg(FB)}</span></div>`, 137 * S - 18, 242 * S, 275 * S);
+// 道しるべ（地図へ）
+const sign = prop('sign', 116, 330, 32, 54);
+sign.style.cursor = 'pointer';
+sign.onclick = () => toast('地図を開く');
+// 宝箱
+const chest = add('<div class="spr chest"></div>', 64 * S - 48, 246 * S - 54, 246 * S);
+let chestOpen = false, chestF = 0;
+chest.onclick = () => { if (chestOpen) return toast('また明日'); chestOpen = true; chestF = 0; setTimeout(() => toast('きらきら石 を見つけた！'), 700); };
+
+const hero = { x: 92, y: 266, tx: 92, ty: 266, dir: 0, flip: false, f: 0, wait: 40, el: add('<div class="spr hero"></div>', 0, 0), sh: add('<div class="shadow"></div>', 0, 0, 1), hit: add('<div class="hit"></div>', 0, 0) };
+const cat = { x: 70, y: 300, tx: 70, ty: 300, flip: false, f: 0, wait: 0, mode: 'walk', el: add('<div class="spr cat"></div>', 0, 0) };
+
+// 会話
+const lines = ['今日のクエストは、あと 3 件だよ。', '緊急のが 1 件あるよ。報酬1.5倍だって！', '巻物を開いたら確認できるよ。無理しないでいこうね。'];
+let li = -1; const say = document.getElementById('say');
+const next = () => { li++; if (li >= lines.length) { say.classList.remove('on'); li = -1; hero.wait = 40; return; } document.getElementById('sayText').textContent = lines[li]; say.classList.add('on'); };
+hero.hit.onclick = (e) => { e.stopPropagation(); hero.tx = hero.x; hero.ty = hero.y; hero.wait = 1e9; hero.dir = 0; if (li === -1) next(); };
+say.onclick = next;
+cat.el.onclick = () => { cat.mode = 'meow'; cat.f = 0; toast('ニャー'); };
+document.getElementById('map').onclick = () => toast('地図を開く');
+
+// 巻物がくるくる開く
+const veil = document.getElementById('veil'), uimg = document.getElementById('unrollImg'), ql = document.getElementById('qlist');
+let anim = null;
+const play = (from, to, done) => { clearInterval(anim); let i = from; uimg.src = `c/unroll-${i}.png`; anim = setInterval(() => { i += from < to ? 1 : -1; uimg.src = `c/unroll-${i}.png`; if (i === to) { clearInterval(anim); done && done(); } }, 45); };
+for (let i = 0; i <= 10; i++) { const im = new Image(); im.src = `c/unroll-${i}.png`; }
+sc.onclick = () => { veil.classList.add('on'); ql.classList.remove('on'); play(0, 10, () => ql.classList.add('on')); };
+veil.onclick = (e) => { if (e.target.closest('.qrow')) return toast('クエストを開く'); if (e.target.closest('.qlist')) return; ql.classList.remove('on'); play(10, 0, () => veil.classList.remove('on')); };
+
+const rnd = (a, b) => a + Math.random() * (b - a);
+const step = (o, sp) => { const dx = o.tx - o.x, dy = o.ty - o.y, d = Math.hypot(dx, dy); if (d < sp) { o.x = o.tx; o.y = o.ty; return null; } o.x += (dx / d) * sp; o.y += (dy / d) * sp; return { dx, dy }; };
+let tick = 0;
+const frame = () => {
+  tick++;
+  if (hero.wait > 0) hero.wait--;
+  let mv = null;
+  if (hero.wait <= 0) {
+    mv = step(hero, 0.35);
+    if (mv) { const a = Math.atan2(mv.dy, Math.abs(mv.dx)); hero.flip = mv.dx > 0; hero.dir = a > 1.1 ? 0 : a > 0.4 ? 1 : a > -0.4 ? 2 : a > -1.1 ? 3 : 4; }
+    else { hero.wait = 40 + Math.random() * 90; hero.tx = rnd(66, 108); hero.ty = rnd(260, 272); }
+  }
+  if (tick % 9 === 0) hero.f = (hero.f + 1) % 4;
+  hero.el.style.backgroundImage = mv ? 'url(c/hero-walk.png)' : 'url(c/hero-idle.png)';
+  hero.el.style.backgroundPosition = `${-hero.f * 96}px ${-hero.dir * 96}px`;
+  hero.el.className = 'spr hero' + (hero.flip ? ' flip' : '');
+  hero.el.style.left = hero.x * S - 48 + 'px'; hero.el.style.top = hero.y * S - 94 + 'px'; hero.hit.style.left = hero.x * S - 28 + 'px'; hero.hit.style.top = hero.y * S - 66 + 'px'; hero.el.style.zIndex = Math.round(hero.y * S);
+  hero.sh.style.left = hero.x * S - 13 + 'px'; hero.sh.style.top = hero.y * S - 4 + 'px';
+  if (cat.mode === 'walk') { const m = step(cat, 0.25); if (m) cat.flip = m.dx < 0; else if (Math.random() < 0.5) { cat.mode = 'sit'; cat.wait = 120; } else { cat.mode = 'sleep'; cat.wait = 400; } if (tick % 7 === 0) cat.f = (cat.f + 1) % 8; }
+  else if (cat.mode === 'meow') { if (tick % 8 === 0) cat.f++; if (cat.f > 3) { cat.mode = 'sit'; cat.wait = 60; } }
+  else { if (--cat.wait <= 0) { cat.mode = 'walk'; cat.tx = rnd(40, 160); cat.ty = rnd(280, 330); } if (tick % 30 === 0) cat.f++; }
+  const img = { walk: 'cat-walk', sit: 'cat-sitting', sleep: cat.f % 2 ? 'cat-sleeping2' : 'cat-sleeping1', meow: 'cat-idle' }[cat.mode];
+  cat.el.style.backgroundImage = `url(c/${img}.png)`;
+  cat.el.style.backgroundPosition = cat.mode === 'walk' || cat.mode === 'meow' ? `${-(cat.f % (cat.mode === 'walk' ? 8 : 10)) * 100}px 0` : '0 0';
+  cat.el.className = 'spr cat' + (cat.flip ? ' flip' : '');
+  cat.el.style.left = cat.x * S - 50 + 'px'; cat.el.style.top = cat.y * S - 80 + 'px'; cat.el.style.zIndex = Math.round(cat.y * S);
+  if (chestOpen) { if (tick % 6 === 0 && chestF < 4) chestF++; chest.style.backgroundPosition = `${-chestF * 96}px ${-1 * 64}px`; }
+  else { if (tick % 10 === 0) chestF = (chestF + 1) % 5; chest.style.backgroundPosition = `${-chestF * 96}px 0`; }
+  requestAnimationFrame(frame);
+};
+frame();
+}
+</script>
