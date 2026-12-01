@@ -91,20 +91,44 @@ const scene = new THREE.Scene();
 const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
 scene.add(new THREE.HemisphereLight(0xdff0ff, 0x5a4a30, 0.75));
 const sun = new THREE.DirectionalLight(0xfff1d6, 1.7);
-sun.position.set(6, 12, 6); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
-Object.assign(sun.shadow.camera, { left: -8, right: 8, top: 8, bottom: -8, near: 1, far: 40 }); sun.shadow.bias = -0.0005;
+sun.position.set(-7, 14, 8); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 50 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005;
 scene.add(sun);
 
-// 島：草の円盤と、土の側面。まわりは水
+// 地形：四角い「切り取った大地」。奥は石垣で一段高い台地、手前は草原、右手前に池
 const island = new THREE.Group(); scene.add(island);
-const top = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.2, 0.3, 48), new THREE.MeshStandardMaterial({ color: 0x74b44c, roughness: 1 }));
-top.position.y = 0.35; top.receiveShadow = true; island.add(top);
-const side = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 5.2, 1.2, 48), new THREE.MeshStandardMaterial({ color: 0xa8774c, roughness: 1, flatShading: true }));
-side.position.y = -0.4; island.add(side);
-const path = new THREE.Mesh(new THREE.CircleGeometry(2.2, 32), new THREE.MeshStandardMaterial({ color: 0xcfb57a, roughness: 1 }));
-path.rotation.x = -Math.PI / 2; path.position.set(0, 0.505, 0.9); path.receiveShadow = true; island.add(path);
-const water = new THREE.Mesh(new THREE.CircleGeometry(40, 48), new THREE.MeshStandardMaterial({ color: 0x4aa6c4, roughness: 0.35 }));
-water.rotation.x = -Math.PI / 2; water.position.y = -0.55; scene.add(water);
+const rnd = (() => { let x = 7; return () => ((x = (x * 16807) % 2147483647) / 2147483647); })();
+function canvasTex(w, h, draw, rx = 1, ry = 1) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.encoding = THREE.sRGBEncoding; t.magFilter = THREE.NearestFilter; return t; }
+const drawGrass = (x, w, h) => { x.fillStyle = '#7cbf4f'; x.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { x.fillStyle = ['#6fb244', '#88c95a', '#679f3f', '#93d063'][i % 4]; const r = 3 + rnd() * 9; x.beginPath(); x.ellipse(rnd() * w, rnd() * h, r, r * 0.7, 0, 0, 7); x.fill(); } };
+const drawSide = (x, w, h) => { // 上に草のふち、その下に土の層
+  const bands = [['#5f9a3a', 0.1], ['#8a5a36', 0.3], ['#7a4c2e', 0.22], ['#94653d', 0.2], ['#6a4128', 0.18]]; let y = 0;
+  bands.forEach(([c, f]) => { x.fillStyle = c; x.fillRect(0, y, w, f * h + 1); y += f * h; });
+  for (let i = 0; i < 40; i++) { x.fillStyle = rnd() < 0.5 ? '#a8794c' : '#5a3622'; x.beginPath(); x.ellipse(rnd() * w, h * (0.15 + rnd() * 0.85), 3 + rnd() * 5, 2 + rnd() * 3, 0, 0, 7); x.fill(); }
+  x.fillStyle = '#5f9a3a'; for (let i = 0; i < w; i += 6) x.fillRect(i, h * 0.1, 4, 4 + rnd() * 8); };
+const drawStone = (x, w, h) => { x.fillStyle = '#5d6470'; x.fillRect(0, 0, w, h); const rows = 6, rh = h / rows;
+  for (let r = 0; r < rows; r++) { let cx = r % 2 ? -rh * 0.8 : 0; while (cx < w) { const bw = rh * (1.4 + rnd() * 0.8); x.fillStyle = ['#8b929c', '#9aa1aa', '#7f8690'][Math.floor(rnd() * 3)]; x.fillRect(cx + 2, r * rh + 2, bw - 4, rh - 4); x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(cx + 2, r * rh + 2, bw - 4, 3); cx += bw; } }
+  x.fillStyle = '#5f9a3a'; x.fillRect(0, 0, w, h * 0.07); };
+const grassMat = (w, d) => new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, drawGrass, w / 4, d / 4), roughness: 1 });
+const sideMat = (len, hgt) => new THREE.MeshStandardMaterial({ map: canvasTex(256, 128, drawSide, len / 4, 1), roughness: 1 });
+const stoneMat = (len) => new THREE.MeshStandardMaterial({ map: canvasTex(256, 128, drawStone, len / 2.4, 1), roughness: 0.95 });
+const BOTTOM = -1.4;
+// 箱の土台：[x0,x1] × [z0,z1]、上の高さ top。faces で面ごとの素材（+x,-x,+y,-y,+z,-z）
+function block(x0, x1, z0, z1, top, front = 'side') {
+  const w = x1 - x0, d = z1 - z0, h = top - BOTTOM;
+  const sx = sideMat(d, h), sz = front === 'stone' ? stoneMat(w) : sideMat(w, h), plain = new THREE.MeshStandardMaterial({ color: 0x5a3a24 });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [sx, sx, grassMat(w, d), plain, sz, sideMat(w, h)]);
+  m.position.set((x0 + x1) / 2, BOTTOM + h / 2, (z0 + z1) / 2); m.receiveShadow = true; m.castShadow = true; island.add(m); return m;
+}
+const G0 = 0.5, G1 = 1.6; // 草原と台地の高さ
+block(-6, 6, -6, -2.2, G1, 'stone');   // 奥の台地（手前の面は石垣）
+block(-6, 6, -2.2, 2.4, G0);          // 草原
+block(-6, 2.2, 2.4, 6, G0);           // 草原（池の左）
+block(2.2, 6, 2.4, 6, G0 - 0.75);     // 池の底
+const water = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.55, 3.6), new THREE.MeshStandardMaterial({ color: 0x3fa6c6, roughness: 0.2, transparent: true, opacity: 0.85 }));
+water.position.set(4.1, G0 - 0.5, 4.2); island.add(water);
+// 下の影の台（宙に浮いた模型のように見せる）
+const plate = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.08 }));
+plate.rotation.x = -Math.PI / 2; plate.position.set(0.6, BOTTOM - 0.3, 0.6); scene.add(plate);
 
 /* ---------- 素材を読む（.json に入れた glTF） ---------- */
 const loader = new THREE.GLTFLoader();
@@ -131,38 +155,52 @@ const clickables = [];
 let book = null, mug = null; const C = {};
 
 const S = 0.55; // 3つの素材集の大きさをそろえる（壁4マス＝人2人分）
-const D = ['wall', 'wall_doorway', 'wall_broken', 'table_medium', 'chest_gold', 'barrel_large', 'barrel_small_stack', 'crates_stacked', 'box_small', 'torch_mounted', 'banner_patternA_red', 'banner_thin_blue', 'floor_dirt_large', 'bed_floor', 'keg', 'stool', 'candle_lit', 'candle_triple', 'coin_stack_small', 'pillar', 'sword_shield', 'trunk_medium_A'];
-const F = ['tree_1_a', 'tree_2_b', 'tree_3_a', 'tree_4_a', 'tree_bare_1_a', 'bush_1_a', 'bush_2_a', 'bush_4_a', 'rock_1_a', 'rock_2_a', 'rock_3_a', 'grass_1_a', 'grass_2_a'];
+const D = ['wall', 'wall_doorway', 'wall_broken', 'wall_corner', 'table_medium', 'chest_gold', 'barrel_large', 'barrel_small_stack', 'crates_stacked', 'box_small', 'torch_mounted', 'torch_lit', 'banner_patternA_red', 'floor_dirt_large', 'floor_dirt_small_weeds', 'floor_dirt_small_A', 'bed_floor', 'keg', 'stool', 'candle_triple', 'coin_stack_small', 'pillar', 'stairs', 'barrier_column', 'rubble_half'];
+const F = ['tree_1_a', 'tree_1_b', 'tree_2_b', 'tree_2_d', 'tree_3_a', 'tree_3_c', 'tree_4_a', 'tree_4_c', 'bush_1_a', 'bush_1_c', 'bush_2_a', 'bush_3_a', 'bush_4_a', 'bush_4_d', 'rock_1_a', 'rock_1_e', 'rock_2_a', 'rock_3_a', 'rock_3_k', 'grass_1_a', 'grass_1_c', 'grass_2_a', 'grass_2_d'];
 const lights = [];
 Promise.all([...F, ...D.map((n) => 'd_' + n), 'book', 'mug', 'rogue', 'anim-general', 'anim-move'].map(loadJson)).then((g) => {
   const M = {}; [...F, ...D].forEach((n, i) => (M[n] = g[i]));
   const [bk, mg, rogue, ag, am] = g.slice(F.length + D.length);
-  const P = (n, x, z, ry = 0, s = 1, y = 0) => { const o = place(M[n], x, z, S * s, ry); o.position.y = 0.5 + y; return o; };
-  // 地面：広場の土
-  P('floor_dirt_large', -1.1, 0.6); P('floor_dirt_large', 1.1, 0.6); P('floor_dirt_large', 0, -1.4);
-  // 奥：崩れかけた遺跡の壁と門（冒険の入口）。旗とたいまつ
-  P('wall_broken', -2.2, -3.4); P('wall_doorway', 0, -3.4); P('wall', 2.2, -3.4); P('pillar', 3.5, -3.4, 0, 0.9); P('pillar', -3.5, -3.4, 0, 0.9);
-  P('banner_patternA_red', -2.2, -3.12, 0, 0.9, 0.15); P('banner_patternA_red', 2.2, -3.12, 0, 0.9, 0.15);
-  [[-0.95, -3.1], [0.95, -3.1]].forEach(([x, z]) => { P('torch_mounted', x, z, 0, 1, 1.15); const l = new THREE.PointLight(0xffa24a, 0.9, 4.5, 2); l.position.set(x, 0.5 + 1.75, z + 0.35); island.add(l); lights.push(l); });
-  // 木は壁のうしろと左右
-  [['tree_1_a', -4.6, -2.6, 0.3], ['tree_2_b', -1.4, -4.9, 1.2], ['tree_3_a', 1.6, -5.0, 2.2], ['tree_4_a', 4.6, -2.4, 0.8], ['tree_1_a', 5.2, 0.8, 2.6], ['tree_2_b', -5.3, 0.6, 1.9], ['tree_bare_1_a', 3.3, -4.6, 0.4]].forEach(([n, x, z, r]) => P(n, x, z, r, 1.25));
-  [['bush_1_a', -4.4, -1.0], ['bush_2_a', 4.1, -1.2], ['bush_4_a', -4.8, 3.0], ['bush_1_a', 4.7, 3.0], ['bush_2_a', -3.1, -2.4]].forEach(([n, x, z]) => P(n, x, z, x, 1.6));
-  [['rock_1_a', 2.9, 4.2, 1.2], ['rock_3_a', -3.2, 4.3, 1.1], ['rock_2_a', 3.9, -0.2, 1]].forEach(([n, x, z, s]) => P(n, x, z, z, 1.4 * s));
-  for (let i = 0; i < 30; i++) { const a = i * 2.39, d = 3.2 + (i % 5) * 0.55; P(i % 2 ? 'grass_1_a' : 'grass_2_a', Math.cos(a) * d, Math.sin(a) * d * 0.9, a, 1.6); }
-  // 荷物：たる・木箱
-  P('barrel_large', 3.0, -2.5, 0.4); P('barrel_small_stack', 3.9, -1.9, 1.1); P('crates_stacked', -3.4, -2.1, 0.5, 0.8); P('box_small', -2.6, -2.5, 0.8);
-  // 今日のクエスト：テーブルの上の、開いた本とろうそく
-  P('table_medium', -2.0, 0.2, 0.15); P('stool', -2.0, 1.25); P('candle_triple', -2.45, 0.0, 0, 1, 0.55);
-  book = place(bk, -1.85, 0.25, 1.1, 0.25); book.position.y = 0.5 + 0.55 + 0.15; clickables.push(['book', book]);
-  // 1日1回のごほうび：金の宝箱とコイン
-  const chest = P('chest_gold', 2.3, -0.4, -0.5); clickables.push(['chest', chest]); C.chest = chest;
-  P('coin_stack_small', 3.0, 0.2, 0.6);
-  // ひと休み：寝床とたる（ジョッキ）
-  P('bed_floor', 2.6, 2.4, 1.2); P('keg', 1.4, 3.0, -0.4, 0.7);
-  mug = place(mg, 3.5, 1.5, 1.0, -0.6); mug.position.y = 0.5; clickables.push(['mug', mug]);
-  C.bed = M.bed_floor;
+  const P = (n, x, z, ry = 0, s = 1, y = G0) => { const o = place(M[n], x, z, S * s, ry); o.position.y = y; return o; };
+  const T = (n, x, z, ry = 0, s = 1, y = 0) => P(n, x, z, ry, s, G1 + y); // 台地の上
+  // ---- 奥の台地：遺跡の門、旗、たいまつ、宝箱、荷物 ----
+  T('wall_broken', -2.2, -4.7); T('wall_doorway', 0, -4.7); T('wall', 2.2, -4.7); T('pillar', 3.6, -4.7, 0, 0.9); T('pillar', -3.6, -4.7, 0, 0.9);
+  T('banner_patternA_red', -2.2, -4.42, 0, 0.9, 0.15); T('banner_patternA_red', 2.2, -4.42, 0, 0.9, 0.15);
+  [[-0.95, -4.4], [0.95, -4.4]].forEach(([x, z]) => { T('torch_mounted', x, z, 0, 1, 1.15); const l = new THREE.PointLight(0xffa24a, 0.9, 4.5, 2); l.position.set(x, G1 + 1.75, z + 0.35); island.add(l); lights.push(l); });
+  T('floor_dirt_large', 0, -3.3); T('floor_dirt_small_weeds', -1.6, -2.9); T('floor_dirt_small_A', 1.5, -3.0);
+  const chest = T('chest_gold', 3.2, -3.3, -0.5); clickables.push(['chest', chest]); C.chest = chest; C.chestY = chest.position.y;
+  T('coin_stack_small', 4.0, -2.8, 0.6); T('coin_stack_small', 2.5, -2.7, 2.1, 0.7);
+  T('barrel_large', -3.4, -3.6, 0.4); T('barrel_small_stack', -4.4, -2.9, 1.1); T('crates_stacked', -4.6, -4.2, 0.5, 0.75); T('box_small', -2.7, -2.8, 0.8);
+  T('barrier_column', -4.0, -2.45, 0, 0.6); T('barrier_column', 4.0, -2.45, 0, 0.6); // 台地のふちの低い柵
+  // 石段（草原から台地へ）
+  const st = P('stairs', 0, -2.2, 0, 0.4); st.scale.set(S * 0.4, S * 0.4 * ((G1 - G0) / (5.1 * S * 0.4)), S * 0.4);
+  // ---- 木：台地の奥と左右を厚く囲む ----
+  const trees = [['tree_4_c', -5.2, -5.3, 0.2, 0.9], ['tree_3_c', -2.6, -5.6, 1.1, 0.9], ['tree_1_b', 0.4, -5.7, 2.0, 1.0], ['tree_2_d', 3.0, -5.6, 0.6, 1.0], ['tree_4_c', 5.3, -5.2, 2.4, 0.95], ['tree_4_a', 5.4, -3.2, 1.3, 1.1], ['tree_3_a', -5.4, -3.4, 0.7, 1.1]];
+  trees.forEach(([n, x, z, r, s]) => T(n, x, z, r, s));
+  [['tree_1_a', -5.3, -0.9, 0.3, 1.1], ['tree_2_b', -5.4, 1.6, 1.9, 1.0], ['tree_3_c', -5.0, 4.8, 2.7, 0.8], ['tree_1_b', 5.4, -0.6, 2.6, 1.0], ['tree_2_d', 5.3, 1.6, 1.0, 0.9]].forEach(([n, x, z, r, s]) => P(n, x, z, r, s));
+  // ---- 草原：茂み・岩・池のまわり ----
+  [['bush_1_c', -4.3, -1.6, 1.4], ['bush_4_d', -4.5, 0.3, 1.3], ['bush_2_a', -4.2, 3.2, 1.6], ['bush_3_a', -3.2, 5.3, 1.8], ['bush_1_a', 4.4, -1.4, 1.5], ['bush_4_a', 4.6, 0.6, 1.4], ['bush_3_a', 1.6, 5.4, 1.8], ['bush_1_c', -1.2, 5.5, 1.3]]
+    .forEach(([n, x, z, s]) => P(n, x, z, x * 3, s));
+  [['rock_3_k', 2.4, 2.6, 0.45], ['rock_1_e', 2.3, 4.2, 0.6], ['rock_2_a', 3.4, 2.3, 1.0], ['rock_1_a', 5.6, 3.0, 0.8], ['rock_3_a', -4.6, 5.2, 0.7]].forEach(([n, x, z, s]) => P(n, x, z, z, s));
+  // 小道：石段から手前へ
+  P('floor_dirt_large', 0, -0.9); P('floor_dirt_large', -0.4, 1.3); P('floor_dirt_small_A', 0.3, 3.1); P('floor_dirt_small_weeds', -0.2, 4.6);
+  // 草：小道・置き物・池を避けて、たくさん
+  const avoid = [[0, -0.9, 1.3], [-0.3, 1.3, 1.3], [0.2, 3.6, 0.9], [-2.4, 0.6, 1.3], [2.3, 1.2, 1.4], [4.1, 4.2, 2.3], [0, -2.2, 0.8]];
+  for (let i = 0, n = 0; i < 400 && n < 90; i++) {
+    const x = -5.6 + rnd() * 11.2, z = -2 + rnd() * 7.7;
+    if (avoid.some(([ax, az, r]) => Math.hypot(x - ax, z - az) < r)) continue;
+    P(['grass_1_a', 'grass_1_c', 'grass_2_a', 'grass_2_d'][n % 4], x, z, rnd() * 6, 0.7 + rnd() * 0.5); n++;
+  }
+  for (let i = 0; i < 30; i++) { const x = -5.6 + rnd() * 11.2, z = -5.8 + rnd() * 3.4; if (Math.abs(x) < 4 && z > -4.9) continue; T(['grass_1_a', 'grass_2_d'][i % 2], x, z, rnd() * 6, 0.85); }
+  // ---- 今日のクエスト：テーブルの上の、開いた本とろうそく ----
+  P('table_medium', -2.4, 0.6, 0.15); P('stool', -2.4, 1.65); P('candle_triple', -2.85, 0.4, 0, 1, G0 + 0.55);
+  book = place(bk, -2.25, 0.65, 1.1, 0.25); book.position.y = G0 + 0.55 + 0.15; clickables.push(['book', book]);
+  // ---- ひと休み：池のほとりの寝床と、たる・ジョッキ、たき火 ----
+  P('bed_floor', 2.1, 1.0, 1.3); P('keg', 3.4, 1.4, -0.4, 0.6);
+  mug = place(mg, 1.4, 2.1, 1.0, -0.6); mug.position.y = G0; clickables.push(['mug', mug]);
+  const fire = P('torch_lit', 1.0, 0.7, 0, 0.9); const fl = new THREE.PointLight(0xffa24a, 0.7, 3.5, 2); fl.position.set(1.0, G0 + 0.8, 0.7); island.add(fl); lights.push(fl);
   // 相棒
-  hero = rogue.scene; shadowAll(hero); hero.position.set(0, 0.5, 1.2); hero.scale.setScalar(S); island.add(hero); clickables.push(['hero', hero]);
+  hero = rogue.scene; shadowAll(hero); hero.position.set(0, G0, 1.2); hero.scale.setScalar(S); island.add(hero); clickables.push(['hero', hero]);
   mixer = new THREE.AnimationMixer(hero);
   [...ag.animations, ...am.animations].forEach((c) => (acts[c.name] = mixer.clipAction(c)));
   play('Idle_A');
@@ -177,7 +215,7 @@ function play(name, once) {
 }
 
 /* ---------- 動き：ときどき少し歩いて、また休む ---------- */
-const spots = [[0, 1.2], [-0.7, 1.8], [0.9, 1.6], [0.3, -0.6], [0, -2.0]];
+const spots = [[0, 1.2], [-0.6, 2.4], [0.4, 3.4], [0.2, -0.6], [-0.9, -0.4]];
 let target = null, rest = 6;
 function think(dt) {
   if (!hero) return;
@@ -205,7 +243,7 @@ cv.addEventListener('pointerup', (e) => {
   if (hit === 'hero') talk();
 });
 let talking = false, li = -1;
-const LINES = ['今日のクエストは、あと 3 件だよ。', 'テーブルの上の本を開いたら確認できるよ。', '宝箱は1日1回。無理しないで、のんびりいこうね。'];
+const LINES = ['今日のクエストは、あと 3 件だよ。', 'テーブルの上の本を開いたら確認できるよ。', '石段の上の宝箱は1日1回。無理しないで、のんびりいこうね。'];
 function talk() { if (li >= 0) return; talking = true; target = null; hero.rotation.y = 0; play('Interact', true); next(); }
 function next() { li++; if (li >= LINES.length) { li = -1; talking = false; $('say').classList.remove('on'); play('Idle_A'); rest = 4; return; } $('sayT').textContent = LINES[li]; $('say').classList.add('on'); }
 $('say').onclick = next; $('steps').onclick = talk; $('mapb').onclick = () => toast('地図を開く');
@@ -229,10 +267,10 @@ $('veil').onclick = (e) => {
 /* ---------- 画面の大きさ・カメラ ---------- */
 // 見回す：ドラッグで回す、ホイール／2本指で拡大・縮小（島から離れすぎない・地面の下に回らない）
 const controls = new THREE.OrbitControls(camera, cv);
-controls.target.set(0, -0.4, 0.2);
-Object.assign(controls, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 6, maxDistance: 60, minPolarAngle: 0.25, maxPolarAngle: 1.2, rotateSpeed: 0.6, zoomSpeed: 0.8 });
+controls.target.set(0, 0.2, 0);
+Object.assign(controls, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 6, maxDistance: 60, minPolarAngle: 0.25, maxPolarAngle: 1.25, rotateSpeed: 0.6, zoomSpeed: 0.8 });
 let homeDist = 0;
-function home() { const w = cv.clientWidth, h = cv.clientHeight, fit = w / h < 0.8 ? 2.15 : 1.2; camera.position.set(0, 13 * fit, 16 * fit); controls.target.set(0, -0.4, 0.2); homeDist = camera.position.distanceTo(controls.target); controls.update(); }
+function home() { const w = cv.clientWidth, h = cv.clientHeight, fit = w / h < 0.8 ? 2.35 : 1.5, sx = w / h < 0.8 ? 5 : 9; camera.position.set(sx * fit, 11 * fit, 15 * fit); controls.target.set(0, 0.2, 0); homeDist = camera.position.distanceTo(controls.target); controls.update(); }
 let first = true;
 function resize() {
   const w = cv.clientWidth, h = cv.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
@@ -252,9 +290,9 @@ function loop() {
   if (mixer) mixer.update(dt);
   controls.update();
   think(dt);
-  water.position.y = -0.55 + Math.sin(clock.elapsedTime * 0.8) * 0.02;
+  water.position.y = G0 - 0.5 + Math.sin(clock.elapsedTime * 0.8) * 0.015;
   lights.forEach((l, i) => (l.intensity = 0.8 + Math.sin(clock.elapsedTime * 7 + i * 2) * 0.08 + Math.sin(clock.elapsedTime * 13 + i) * 0.05));
-  if (C.chest && C.bounce > 0) { C.bounce -= dt; C.chest.position.y = 0.5 + Math.max(0, Math.sin((0.6 - C.bounce) * 16)) * 0.12 * (C.bounce / 0.6); }
+  if (C.chest && C.bounce > 0) { C.bounce -= dt; C.chest.position.y = C.chestY + Math.max(0, Math.sin((0.6 - C.bounce) * 16)) * 0.12 * (C.bounce / 0.6); }
   renderer.render(scene, camera);
   pin($('pinBook'), book, 0.75); pin($('pinMug'), mug, 0.7); pin($('pinChest'), C.chest, 1.05);
   requestAnimationFrame(loop);
