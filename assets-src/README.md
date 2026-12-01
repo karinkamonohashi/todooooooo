@@ -15,7 +15,7 @@
 | summer_plains_v1.0_standard.zip / character_demo.zip / water_animation_demo.zip | Schwarnhild | 商用OK・改造OK・再配布NG・**作者名の表記が必要** |
 
 | Tiny_Swords.zip / Tiny_Swords_Free_Pack.zip | Pixel Frog | ZIP内に記載なし（配布ページの条件：商用OK・改造OK・再配布/再販NG。要確認） |
-| KayKit_Forest_Nature_Pack_1.0_FREE.zip / KayKit_Adventurers_2.0_FREE.zip（3D） | Kay Lousberg | CC0（自由に使える・表記不要） |
+| KayKit_Forest_Nature_Pack_1.0_FREE.zip / KayKit_Adventurers_2.0_FREE.zip / KayKit_Dungeon_Pack_1.1_FREE.zip（3D） | Kay Lousberg | CC0（自由に使える・表記不要） |
 
 ## reference/
 
