@@ -105,7 +105,21 @@ water.rotation.x = -Math.PI / 2; water.position.y = -0.55; scene.add(water);
 
 /* ---------- 素材を読む（.json に入れた glTF） ---------- */
 const loader = new THREE.GLTFLoader();
-const loadJson = (name) => fetch('m/' + name + '.json').then((r) => r.text()).then((t) => new Promise((res, rej) => loader.parse(t, 'm/', res, rej)));
+loader.setCrossOrigin('anonymous');
+// claude.ai のページでは data: の読み込みが止められるので、中のデータを取り出して GLB（1つの塊）に組み直してから読む
+function toGlb(js) {
+  const uri = js.buffers[0].uri, b64 = uri.slice(uri.indexOf(',') + 1), bin = atob(b64);
+  const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  delete js.buffers[0].uri;
+  let jb = new TextEncoder().encode(JSON.stringify(js)); const jp = (4 - (jb.length % 4)) % 4, bp = (4 - (bytes.length % 4)) % 4;
+  const total = 12 + 8 + jb.length + jp + 8 + bytes.length + bp, out = new ArrayBuffer(total), dv = new DataView(out), u8 = new Uint8Array(out);
+  dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+  dv.setUint32(12, jb.length + jp, true); dv.setUint32(16, 0x4e4f534a, true); u8.set(jb, 20); u8.fill(0x20, 20 + jb.length, 20 + jb.length + jp);
+  const o = 20 + jb.length + jp; dv.setUint32(o, bytes.length + bp, true); dv.setUint32(o + 4, 0x004e4942, true); u8.set(bytes, o + 8);
+  return out;
+}
+const loadJson = (name) => fetch('m/' + name + '.json').then((r) => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.json(); })
+  .then((js) => new Promise((res, rej) => loader.parse(toGlb(js), 'm/', res, (e) => rej(new Error(name + ': ' + (e && e.message))))));
 const shadowAll = (o) => o.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
 const place = (g, x, z, s = 1, ry = 0) => { const o = g.scene.clone(true); shadowAll(o); o.position.set(x, 0.5, z); o.scale.setScalar(s); o.rotation.y = ry; island.add(o); return o; };
 
@@ -151,7 +165,7 @@ Promise.all([...F, ...D.map((n) => 'd_' + n), 'book', 'mug', 'rogue', 'anim-gene
   play('Idle_A');
   $('loading').hidden = true;
   resize(); loop();
-}).catch((e) => { $('loading').textContent = '読み込めませんでした'; console.error(e); });
+}).catch((e) => { $('loading').textContent = '読み込めませんでした（' + (e && e.message ? e.message : e) + '）'; console.error(e); });
 
 function play(name, once) {
   const a = acts[name]; if (!a || a === cur) return a;
