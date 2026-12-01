@@ -12,7 +12,7 @@
 | Pet_Cats_Pack.zip | — | CC0 |
 | EPIC_RPG_World_Pack_-_FREE_DemoAncient_Ruins.zip | — | ZIP内に記載なし（配布ページで確認） |
 | UIBundleFree.zip / Animated_Chests.zip / Pixelart_Study_-_Expression_Sheets_-_Full.zip | — | ZIP内に記載なし（配布ページで確認済みとのこと） |
-| summer_plains_v1.0_standard.zip / character_demo.zip / water_animation_demo.zip | — | 確認中 |
+| summer_plains_v1.0_standard.zip / character_demo.zip / water_animation_demo.zip | Schwarnhild | 商用OK・改造OK・再配布NG・**作者名の表記が必要** |
 
 ## reference/
 
