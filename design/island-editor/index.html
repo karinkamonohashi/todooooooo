@@ -1,0 +1,109 @@
+<title>島づくりエディタ</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool  IDEA a level editor for your own tiny island
+   PICTURE the island canvas itself, centre stage  COLOUR sea teal stage, warm paper panels, one coral accent
+   TYPE M PLUS Rounded 1c  LAYOUT PC: toolbar top, parts shelf left, island centre, properties right */
+:root { color-scheme: light dark; --bg: light-dark(#f3efe6, #1d1b18); --panel: light-dark(#fffaf0, #2a2723); --panel2: light-dark(#efe6d3, #36322c); --ink: light-dark(#3b3346, #efe9df); --mute: light-dark(#8a8197, #a59d90); --line: light-dark(#e2d6bf, #443e35); --acc: #ef7a5a; --sea: #47aba9; }
+:root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+.colors { display: flex; gap: 4px; flex-wrap: wrap; padding: 8px 10px 0; }
+.colors button { min-height: 26px; padding: 0 10px; font-size: 12px; border-radius: 99px; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.5 'M PLUS Rounded 1c', system-ui, sans-serif; overflow: hidden; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1.5px solid var(--line); background: var(--panel); border-radius: 10px; padding: 5px 12px; min-height: 34px; font-weight: 700; }
+button:hover { border-color: var(--mute); }
+button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+button.pri { background: var(--acc); border-color: var(--acc); color: #fff; }
+select, input[type=text], input[type=number] { background: var(--panel); border: 1.5px solid var(--line); border-radius: 8px; padding: 4px 8px; min-height: 34px; }
+input[type=number] { width: 4.2em; }
+input[type=range] { accent-color: var(--acc); }
+.app { display: grid; grid-template-columns: 250px minmax(0, 1fr) 280px; grid-template-rows: auto minmax(0, 1fr); height: 100%; }
+header { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); background: var(--panel); border-bottom: 1.5px solid var(--line); }
+header h1 { margin: 0 6px 0 0; font-size: 18px; font-weight: 800; white-space: nowrap; }
+.seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; }
+.sep { width: 1px; height: 26px; background: var(--line); }
+.grow { flex: 1; }
+.shelf { background: var(--panel); border-right: 1.5px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px; border-bottom: 1.5px solid var(--line); }
+.tabs button { min-height: 28px; padding: 2px 10px; font-size: 12px; border-radius: 99px; }
+.items { flex: 1 1 0; overflow-y: auto; padding: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 96px; gap: 8px; align-content: start; }
+.it { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 2px; padding: 4px; border-radius: 10px; background: var(--panel2); border: 1.5px solid transparent; cursor: pointer; }
+.it:hover { border-color: var(--mute); } .it.sel { border-color: var(--acc); }
+.it i { display: block; background-repeat: no-repeat; background-position: center; image-rendering: pixelated; }
+.it small { font-size: 11px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brushes { padding: 10px; display: grid; gap: 8px; }
+.brushes .b { display: flex; align-items: center; gap: 10px; justify-content: flex-start; min-height: 48px; }
+.brushes .b i { width: 32px; height: 32px; border-radius: 6px; flex: none; }
+.stage { position: relative; overflow: auto; background: var(--sea); display: grid; place-items: center; padding: 40px; }
+.stage canvas { image-rendering: pixelated; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15), 0 10px 40px rgba(0, 0, 0, 0.25); touch-action: none; }
+.hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 6px 14px; border-radius: 99px; background: rgba(30, 40, 40, 0.75); color: #fff; font-size: 12px; white-space: nowrap; pointer-events: none; }
+.props { background: var(--panel); border-left: 1.5px solid var(--line); overflow-y: auto; padding: 14px 16px 30px; }
+.props h2 { margin: 0 0 4px; font-size: 16px; }
+.props h3 { margin: 18px 0 6px; font-size: 13px; color: var(--mute); }
+.props .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.props .row label { display: flex; align-items: center; gap: 6px; }
+.props .row input[type=range] { flex: 1; }
+.props p { margin: 4px 0; color: var(--mute); font-size: 12px; }
+.roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.roles button { min-height: 32px; font-size: 12px; padding: 2px 6px; }
+.toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 50; padding: 8px 18px; border-radius: 99px; background: var(--ink); color: var(--bg); font-weight: 700; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+.toast.on { opacity: 1; }
+.modal { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.45); display: grid; place-items: center; padding: 16px; }
+.modal[hidden] { display: none; }
+.card { width: min(440px, 100%); background: var(--panel); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.card h3 { margin: 0; font-size: 16px; }
+.card textarea { width: 100%; min-height: 70px; border: 1.5px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; font-size: 16px; background: var(--bg); }
+.card .foot { display: flex; gap: 8px; align-items: center; } .card .foot span { flex: 1; font-size: 12px; color: var(--acc); }
+@media (max-width: 1000px) { .app { grid-template-columns: 200px minmax(0, 1fr) 240px; } }
+</style>
+
+<div class="app">
+  <header>
+    <h1>島づくりエディタ</h1>
+    <div class="seg" id="modes"><button data-mode="ground">地面をぬる</button><button data-mode="place" class="on">物を置く・動かす</button><button data-mode="play">お試し</button></div>
+    <span class="sep"></span>
+    <label>地面の色 <select id="tileColor"><option value="1">みどり</option><option value="2">きみどり</option><option value="3">あおみどり</option><option value="4">きいろ</option><option value="5">ちゃいろ</option></select></label>
+    <label>広さ <input type="number" id="mapW" min="4" max="30"> × <input type="number" id="mapH" min="4" max="30"> マス</label>
+    <div class="seg"><button id="zOut" aria-label="縮小">－</button><button id="zLabel" disabled style="min-width:4em">100%</button><button id="zIn" aria-label="拡大">＋</button></div>
+    <button id="gridBtn" class="on">マス目</button>
+    <button id="undoBtn" title="元に戻す（Ctrl+Z）">↶ 元に戻す</button>
+    <span class="grow"></span>
+    <input type="text" id="name" value="わたしの島" aria-label="島の名前" style="width:9em">
+    <button id="saveBtn">保存</button>
+    <select id="loadSel" aria-label="保存した島を開く"></select>
+    <button id="pngBtn">画像で保存</button>
+    <button id="sendBtn" class="pri">Claudeへ送る</button>
+  </header>
+
+  <aside class="shelf" id="shelf">
+    <div class="tabs" id="tabs"></div>
+    <div class="colors" id="colors"></div>
+    <div class="items" id="items"></div>
+    <div class="brushes" id="brushes" hidden>
+      <button class="b" data-brush="1"><i id="bGrass"></i>草地</button>
+      <button class="b" data-brush="2"><i id="bHigh"></i>台地（1段高い）</button>
+      <button class="b" data-brush="0"><i style="background:var(--sea)"></i>水（消す）</button>
+      <p class="hint" style="position:static;transform:none;white-space:normal;background:none;color:var(--mute);padding:0">マスをクリック・ドラッグでぬれます。ふちや角は自動でつながります。台地は草地の上にぬってください。</p>
+    </div>
+  </aside>
+
+  <main class="stage" id="stage"><canvas id="cv"></canvas><div class="hint" id="hint"></div></main>
+
+  <aside class="props" id="props"></aside>
+</div>
+<div class="toast" id="toast"></div>
+<div class="modal" id="sendBox" hidden><div class="card">
+  <h3>Claudeに送る</h3>
+  <p style="margin:0;font-size:13px;color:var(--mute)">この島の地面と、置いた物・役割・動きの設定がそのまま届きます。</p>
+  <textarea id="sendNote" placeholder="ひとこと（なくてもOK）　例：これをホームにしたい"></textarea>
+  <div class="foot"><span id="sendStatus" role="status"></span><button id="sendNo">やめる</button><button id="sendGo" class="pri">送る</button></div>
+</div></div>
+
+<script src="editor.js"></script>
