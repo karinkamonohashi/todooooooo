@@ -61,7 +61,27 @@ add('ui-wood-slot', 'UI・紙と板', '木の板のマス', f'{F}/Wood Table/Woo
 add('ui-banner', 'UI・紙と板', '巻物', f'{F}/Banners/Banner.png', slice=(C128, C128, 384, 320), text=1)
 add('ui-banner-slot', 'UI・紙と板', '巻物のマス', f'{F}/Banners/Banner_Slots.png')
 add('ui-slots', 'UI・紙と板', '枠（店の見本）', f'{S}/Banner/Slots.png', slice=(C64, C64, 256, 192), text=1)
-add('ui-store-banner', 'UI・紙と板', '大きな巻物シート（店の見本・全部）', f'{S}/Banner/Banner.png')
+# 店の見本の大きな巻物シート → のびる巻物（下が巻いてある）＋つなぎの部品にバラす
+_sb = Image.open(f'{S}/Banner/Banner.png').convert('RGBA'); used.add(f'{S}/Banner/Banner.png')
+def _crop(im, x, y, w, h): return im.crop((x, y, x + w, y + h))
+def store_scroll(top_mid):
+    out = Image.new('RGBA', (448, 226)); P = lambda im, x, y: out.paste(im, (x, y), im)
+    tile_t, tile_m = _crop(_sb, top_mid, 0, 64, 64), _crop(_sb, 320, 128, 64, 64)
+    P(_crop(_sb, 0, 0, 64, 64), 0, 0); P(tile_t, 64, 0); P(tile_t, 128, 0)
+    P(_crop(_sb, 0, 128, 64, 64), 0, 64); P(tile_m, 64, 64); P(tile_m, 128, 64)
+    P(_crop(_sb, 0, 256, 192, 98), 0, 128)
+    P(tile_t, 192, 0); P(tile_m, 192, 64); P(_crop(_sb, 256, 256, 64, 98), 192, 128)
+    P(tile_t, 256, 0); P(tile_t, 320, 0); P(_crop(_sb, 640, 0, 64, 64), 384, 0)
+    P(tile_m, 256, 64); P(tile_m, 320, 64); P(_crop(_sb, 640, 128, 64, 64), 384, 64)
+    P(_crop(_sb, 512, 256, 192, 98), 256, 128)
+    return out
+def addimg(id, g, label, im, **kw):
+    path = os.path.join(OUT, 'ui', id + '-src.png'); im.save(path)
+    e = add(id, g, label, path, **kw); used.discard(path); os.remove(path) if 'slice' not in e else None; return e
+for vid, tm, t in [('ui-scroll', 256, '巻物（下が巻いてある）'), ('ui-scroll2', 384, '巻物（上に切れこみ）')]:
+    addimg(vid, 'UI・紙と板', t, store_scroll(tm), slice=([(0, 192), (192, 64), (256, 192)], [(0, 64), (64, 64), (128, 98)], 448, 290), text=1)
+for i, x in enumerate([0, 128, 256, 384]):
+    addimg(f'ui-scroll-part{i+1}', 'UI・紙と板', f'巻物のつなぎ{i+1}', _crop(_sb, x, 384, 64, 128))
 add('ui2-carved', 'UI・紙と板', '彫った板', f'{U}/Banners/Carved_9Slides.png', slice=(C3, C3, 256, 192), text=1, tc='#fff4dc')
 add('ui2-carved3', 'UI・紙と板', '彫った板（横長）', f'{U}/Banners/Carved_3Slides.png', slice=(C3, [(0, 64)], 256, 64), text=1, tc='#fff4dc')
 add('ui2-carved1', 'UI・紙と板', '彫った板（小）', f'{U}/Banners/Carved_Regular.png')
@@ -79,8 +99,15 @@ for i, c in enumerate(COL):
 shutil.copy(f'{F}/Ribbons/SmallRibbons.png', os.path.join(OUT, 'ui', 'ui-ribbons-small.png'))
 shutil.copy(f'{F}/Swords/Swords.png', os.path.join(OUT, 'ui', 'ui-swords.png'))
 used.update([f'{F}/Ribbons/BigRibbons.png', f'{F}/Ribbons/SmallRibbons.png', f'{F}/Swords/Swords.png'])
+# 店の見本のリボンシート → リボンの板・しっぽ・紙とリボンの組み合わせにバラす（横にのびる）
 for c in COL:
-    add(f'ui-store-ribbon-{c}', 'UI・リボンと剣', f'リボンシート（店の見本・{JP[c]}）', f'{S}/Ribbons/Ribbon_{c.capitalize()}.png', color=c, base='ui-store-ribbon')
+    src = f'{S}/Ribbons/Ribbon_{c.capitalize()}.png'; used.add(src); im = Image.open(src).convert('RGBA')
+    for k, (y, t) in enumerate([(128, 'リボンの上かざり'), (320, 'リボンの下かざり')]):
+        addimg(f'ui-rdeco{k+1}-{c}', 'UI・リボンと剣', f'{t}（{JP[c]}）', _crop(im, 0, y, 400, 128), slice=([(48, 144), (188, 4), (256, 144)], [(0, 128)], 384, 128), text=1, tc='#fff', color=c, base=f'ui-rdeco{k+1}')
+    addimg(f'ui-rtail-{c}', 'UI・リボンと剣', f'リボンのしっぽ（{JP[c]}）', _crop(im, 48, 448, 96, 112), color=c, base='ui-rtail')
+    for k, (y, h, t) in enumerate([(0, 176, '紙＋リボンのしっぽ'), (192, 176, '紙の下にリボン'), (400, 176, 'リボンの下に紙')]):
+        comb = Image.new('RGBA', (372, h)); comb.paste(_crop(im, 512, y, 196, h), (0, 0)); comb.paste(_crop(im, 768, y, 176, h), (196, 0))
+        addimg(f'ui-rcombo{k+1}-{c}', 'UI・リボンと剣', f'{t}（{JP[c]}）', comb, slice=([(0, 192), (188, 4), (196, 176)], [(0, h)], 368, h), text=1, color=c, base=f'ui-rcombo{k+1}')
 for c, cj in [('Blue', 'blue'), ('Red', 'red'), ('Yellow', 'yellow')]:
     add(f'ui2-ribbon-{cj}', 'UI・リボンと剣', f'リボン2（{JP[cj]}）', f'{U}/Ribbons/Ribbon_{c}_3Slides.png', slice=(C3, [(0, 64)], 256, 64), text=1, tc='#fff', color=cj, base='ui2-ribbon')
     for k, t in [('Up', '上'), ('Down', '下'), ('Left', '左'), ('Right', '右')]:

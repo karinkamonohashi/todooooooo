@@ -3,7 +3,7 @@
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=DotGothic16&family=Zen+Maru+Gothic:wght@700&family=Kiwi+Maru:wght@500&family=Mochiy+Pop+One&family=Hachi+Maru+Pop&family=Yusei+Magic&family=Klee+One:wght@600&family=RocknRoll+One&family=Dela+Gothic+One&family=Kaisei+Decol:wght@700&display=swap" rel="stylesheet">
 <style>
 /* VOICE everyday tool  IDEA a level editor for your own tiny island
    PICTURE the island canvas itself, centre stage  COLOUR sea teal stage, warm paper panels, one coral accent
@@ -12,6 +12,13 @@
 :root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
 * { box-sizing: border-box; min-width: 0; }
 [hidden] { display: none !important; }
+@font-face { font-family: 'umeboshi'; src: url('fonts/umeboshi_zatumemo.ttf') format('truetype'); font-display: swap; }
+.ptabs { display: flex; gap: 4px; padding: 10px 12px 0; position: sticky; top: 0; background: var(--panel); z-index: 2; border-bottom: 1.5px solid var(--line); }
+.ptabs button { border-radius: 10px 10px 0 0; border-bottom: 0; min-height: 34px; } .ptabs button b { color: var(--acc); }
+.ptabs button.on { background: var(--bg); color: var(--ink); border-color: var(--line); }
+.props .ta { width: 100%; border: 1.5px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; background: var(--bg); margin: 3px 0; }
+.rule { border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 8px; margin: 8px 0; background: var(--panel2); }
+.rule .tag { font-size: 12px; font-weight: 700; } .mini { min-height: 24px; padding: 0 8px; font-size: 11px; }
 .colors { display: flex; gap: 4px; flex-wrap: wrap; padding: 8px 10px 0; }
 .colors button { min-height: 26px; padding: 0 10px; font-size: 12px; border-radius: 99px; }
 html, body { margin: 0; height: 100%; }
@@ -45,7 +52,8 @@ header h1 { margin: 0 6px 0 0; font-size: 18px; font-weight: 800; white-space: n
 .stage { position: relative; overflow: auto; background: var(--sea); display: grid; place-items: center; padding: 40px; }
 .stage canvas { image-rendering: pixelated; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15), 0 10px 40px rgba(0, 0, 0, 0.25); touch-action: none; }
 .hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 6px 14px; border-radius: 99px; background: rgba(30, 40, 40, 0.75); color: #fff; font-size: 12px; white-space: nowrap; pointer-events: none; }
-.props { background: var(--panel); border-left: 1.5px solid var(--line); overflow-y: auto; padding: 14px 16px 30px; }
+.props { background: var(--panel); border-left: 1.5px solid var(--line); overflow-y: auto; }
+#props { padding: 14px 16px 30px; }
 .props h2 { margin: 0 0 4px; font-size: 16px; }
 .props h3 { margin: 18px 0 6px; font-size: 13px; color: var(--mute); }
 .props .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
@@ -96,6 +104,7 @@ body.is-screen .mapsize { display: none !important; }
     <div class="seg"><button id="zOut" aria-label="縮小">－</button><button id="zLabel" disabled style="min-width:4em">100%</button><button id="zIn" aria-label="拡大">＋</button></div>
     <button id="gridBtn" class="on">マス目</button>
     <span class="sep"></span>
+    <label>時間 <select id="timeSel"><option value="day">昼</option><option value="morning">朝</option><option value="evening">夕方</option><option value="night">夜</option><option value="auto">今の時刻</option></select></label>
     <button id="stageOn" title="レベルや買い物で、島がどう変わるかを見る">段階を見る</button>
     <span id="stageCtl" hidden style="display:inline-flex;align-items:center;gap:6px"><input type="range" id="stageLv" min="1" max="10" value="1" style="width:110px"><b id="stageLvV" style="width:3em">Lv1</b><button id="stageBuy" title="今のレベルで買える物を、全部買ったとき">買える物を買った</button><small id="stageCount" style="color:var(--mute)"></small></span>
     <button id="bookBtn">図鑑</button>
@@ -121,7 +130,7 @@ body.is-screen .mapsize { display: none !important; }
 
   <main class="stage" id="stage"><canvas id="cv"></canvas><div class="hint" id="hint"></div></main>
 
-  <aside class="props" id="props"></aside>
+  <aside class="props"><div class="ptabs" id="ptabs"></div><div id="props"></div></aside>
 </div>
 <div class="toast" id="toast"></div>
 <div class="modal" id="sendBox" hidden><div class="card">
@@ -139,6 +148,7 @@ body.is-screen .mapsize { display: none !important; }
 
 <div class="modal" id="pageBox" hidden><div class="card">
   <h3>ページを足す</h3>
+  <div class="row" style="display:flex;gap:6px;align-items:center"><span style="font-size:13px">画面</span><div class="seg"><button data-dev="phone" class="on">📱 スマホ</button><button data-dev="pc">🖥 パソコン</button></div></div>
   <div class="addlist">
     <button data-add="blank"><b>まっさらな画面</b><small>スマホの大きさ。UI部品や島を自由に置く</small></button>
     <button data-add="ホーム"><b>ホームのお手本</b><small>島＋上のバー（レベル・コイン）＋下のボタン</small></button>
