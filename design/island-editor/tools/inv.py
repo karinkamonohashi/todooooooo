@@ -1,7 +1,7 @@
 import os, hashlib, sys, re
 from PIL import Image
 R=sys.argv[1]; TS=sys.argv[2]; OUT=sys.argv[3]
-used={hashlib.md5(open(os.path.join(TS,f),'rb').read()).hexdigest() for f in os.listdir(TS) if f.endswith('.png')}
+used={hashlib.md5(open(os.path.join(r,f),'rb').read()).hexdigest() for r,d,fs in os.walk(TS) for f in fs if f.endswith('.png')}
 rows=[]
 for pack in ['Tiny_Swords_Free_Pack/Tiny Swords (Free Pack)','Tiny_Swords/Tiny Swords (Update 010)']:
     base=os.path.join(R,pack)
