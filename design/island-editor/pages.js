@@ -266,7 +266,15 @@ window.ISE_PAGES = (uid) => {
       o.st = white ? (t >= 40 ? 'h1' : 'btn') : t >= 40 ? 'h1' : t >= 32 ? 'h2' : t <= 24 ? 'small' : 'body';
       if (o.st === 'h1' && !white) o.st = 'h2';
       delete o.ts; delete o.tc; if (o.font !== 'umeboshi') delete o.font; if (o.at && o.at.pc) delete o.at.pc.ts; });
-    return { ...P, device: 'phone', alt: { pc: { tiles: Q.tiles, w: Q.w, h: Q.h } }, objs: out };
+    let objs = out;
+    if (P.name === 'ショップ') {
+      // 棚の品物は島レイヤー（位置は画面で共通）なので、パソコンでは棚も品物に合わせて置く（パソコンで見える位置＝スマホ＋(890, −124)）
+      objs = objs.filter((o) => !(o.hide && o.at.pc.y > 280 && o.at.pc.y < 1000));
+      objs.forEach((o) => { if (o.y >= 460 && o.y < 1200 && o.id.startsWith('ui')) { o.at.pc = { ...o.at.pc, x: o.x + 890, y: o.y - 124, ...(o.w ? { w: o.w, h: o.h } : {}), ...(o.s ? { s: o.s } : {}) }; delete o.at.pc.hide; }
+        if (o.id === 'ui-banner') o.at.pc = { x: 1660, y: 346, w: 840, h: 440, pad: 120 };
+        if (o.id === 'ui2-btn9-blue') o.at.pc = { x: 1900, y: 820, w: 420, h: 150 }; });
+    }
+    return { ...P, device: 'phone', alt: { pc: { tiles: Q.tiles, w: Q.w, h: Q.h } }, objs };
   });
 };
 
@@ -341,4 +349,103 @@ window.ISE_SAMPLES = (uid) => {
   // パソコンでは、戻るボタンは左上のまま
   shop.objs.slice(0, 2).forEach((o) => { o.at.pc.x -= 890; });
   return [star, shop];
+};
+
+/* ---------------- お手本（2026-12）：クエスト掲示板・クエストを書く ----------------
+   モンハンの依頼書のように、掲示板に紙が貼ってある。カードは「ペア」にしてあるので、まとめて動く。
+   スマホとパソコンの並びを、それぞれ持っている（at.pc）。 */
+window.ISE_SAMPLES3 = (uid) => {
+  // o2：スマホの位置 [x,y] と パソコンの位置 [x,y] を両方持つ物
+  const o2 = (id, ph, pc, ex = {}) => { const o = { uid: uid(), id, x: ph[0], y: ph[1], flip: false, spd: 1, role: '', ...ex }; o.at = { pc: { x: pc[0], y: pc[1] } }; ['w', 'h', 's'].forEach((k) => ex[k] != null && (o.at.pc[k] = ex[k])); if (pc[2]) Object.assign(o.at.pc, pc[2]); return o; }; // pc[2]：パソコンだけの大きさ
+  const T2 = (text, ph, pc, w, h, st, ex = {}) => o2('ui-text', ph, pc, { w, h, text, st, ...ex });
+  const page = (name, bg, objs, memo, rules) => ({ name, screen: 1, device: 'phone', bg, w: 40, h: 27, color: 1, tiles: Array.from({ length: 27 }, () => Array(40).fill(0)), isl: 1, cam: { phone: { x: 832, y: 0 } }, objs, notes: { memo, rules } });
+  const RED = '#b83a2e', DARK = '#4a3527', GOLD = '#c98a12';
+  // 依頼書（カード）1枚：左上の位置をスマホ・パソコンそれぞれ
+  const CW = 345, CH = 540;
+  const card = (ph, pc, q) => {
+    const g = uid(), at = (dx, dy) => [[ph[0] + dx, ph[1] + dy], [pc[0] + dx, pc[1] + dy]];
+    const A = (id, dx, dy, ex = {}) => o2(id, ...at(dx, dy), { grp: g, ...ex }), TT = (t, dx, dy, w, h, st, ex = {}) => A('ui-text', dx, dy, { w, h, text: t, st, ...ex });
+    let lx = 40;
+    return [
+      A(q.paper, 0, 0, { w: CW, h: CH }),
+      A('ui-tbtn-round-red', 18, 14, { s: 0.4 }), A('ui-tbtn-round-red', CW - 44, 14, { s: 0.4 }),
+      TT('★'.repeat(q.stars) + '☆'.repeat(8 - q.stars), 20, 46, CW - 40, 40, 'h2', { tc: q.dark ? '#f3e7c4' : RED }),
+      A(q.tag, 40, 92, { w: CW - 80, h: 50, text: q.label, st: 'small', tc: '#fff' }),
+      TT(q.title, 20, 150, CW - 40, 60, 'h2', q.dark ? { tc: '#f3e7c4' } : {}),
+      TT('━━━ ◆ ━━━', 20, 208, CW - 40, 30, 'small', { tc: q.dark ? GOLD : RED }),
+      A('ui-wood-slot', (CW - 110) / 2, 244, { s: 0.57 }), A(q.icon, (CW - 64) / 2, 268, { s: 1 }),
+      TT('- - - - - - - - - - - - -', 20, 370, CW - 40, 24, 'small', { tc: q.dark ? '#a89a7a' : '#a08a6a' }),
+      TT('拾えるもの', 36, 398, 130, 34, 'small', { ta: 'left', tc: q.dark ? GOLD : RED }),
+      ...q.loot.flatMap(([ic, n]) => { const a = [A(ic, lx + 130, 398, { s: 0.5 }), TT('×' + n, lx + 164, 398, 60, 34, 'small', { ta: 'left', ...(q.dark ? { tc: '#f3e7c4' } : {}) })]; lx += 90; return a; }),
+      TT('期限', 36, 440, 80, 34, 'small', { ta: 'left', tc: q.dark ? GOLD : RED }),
+      TT(q.limit, 116, 440, CW - 140, 34, 'small', { ta: 'left', ...(q.dark ? { tc: '#f3e7c4' } : {}) }),
+      ...(q.fx ? [A('ui-tbtn-round-red', CW - 60, 470, { s: 0.75, text: '!', ts: 30, tc: '#fff', fx: 'pulse' })] : []),
+    ];
+  };
+  const Q = [
+    { paper: 'ui-paper-sp', dark: 1, stars: 5, tag: 'ui-sribbon1-red', label: '今日中・務め', title: '書類を出す', icon: 'ui-icon05', loot: [['ui-icon03', 2]], limit: '今日の18時まで', fx: 1 },
+    { paper: 'ui-paper', stars: 3, tag: 'ui-sribbon1-blue', label: 'デイリー・暮らし', title: '皿洗い', icon: 'ui-icon01', loot: [['ui-icon02', 1]], limit: '毎日' },
+    { paper: 'ui-scroll2', stars: 1, tag: 'ui-sribbon1-yellow', label: '休息', title: '宿屋で休む', icon: 'ui-icon12', loot: [['ui-icon04', 2]], limit: 'いつでも' },
+  ];
+  const PCX = (i) => 450 + i * (CW + 60), PCY = 520, PHX = (i) => (i % 2 ? 405 : 30), PHY = (i) => (i < 2 ? 430 : 1000);
+  const board = page('お手本：クエスト掲示板', '#3b2a20', [
+    o2('ui2-btn3-blue', [24, 26], [40, 40], { w: 300, h: 72, text: '　 島にもどる', st: 'btn', link: 'お手本：ホーム' }), o2('ui-icon08', [40, 36], [56, 50], { s: 0.75, link: 'お手本：ホーム' }),
+    o2('ui2-carved3', [24, 116], [914, 40], { w: 732, h: 84, text: '2026/12/04（金）', st: 'h2' }),
+    o2('ui2-btn3-yellow', [24, 214], [914, 150], { w: 232, h: 72, text: '今日', st: 'body' }),
+    o2('ui2-btn3-blue', [274, 214], [1164, 150], { w: 232, h: 72, text: '1週間', st: 'btn' }),
+    o2('ui2-btn3-blue', [524, 214], [1414, 150], { w: 232, h: 72, text: 'メモ', st: 'btn' }),
+    o2('ui-sribbon2-blue', [24, 306], [740, 250], { w: 732, h: 74, text: '今日の★ 合計 9。いいペースだよ', st: 'small', tc: '#fff' }),
+    o2('ui-wood', [10, 396], [380, 450, { w: 1800, h: 680 }], { w: 760, h: 1210 }),
+    ...Q.flatMap((q, i) => card([PHX(i), PHY(i)], [PCX(i), PCY], q)),
+    // 4つ目の場所：クエストを書く
+    o2('ui-slots', [PHX(3), PHY(3)], [PCX(3), PCY], { w: CW, h: CH, text: '＋\nクエストを書く', st: 'h2', link: 'お手本：クエストを書く' }),
+    T2('今日のクエストは、日付が変わると片づきます。\n「くり返す」にしたものは、次の日も貼り出されます。', [20, 1610], [910, 1170], 740, 70, 'small', { tc: '#f3e7c4' }),
+  ], 'モンハンの依頼書のように、掲示板に紙を貼る見た目。★は「見こみの大変さ」（自分の物差し）。クリアしたときに変えられる。拾い物は金・木・肉。今日中は黒い紙、休息は巻物。', [
+    { when: '依頼書を押したとき', then: '紙が少し大きくなって、クリア・書き直す・消すが出る' },
+    { when: 'クリアしたとき', then: '紙にハンコが押されて、「お手本：クエストクリア」の画面になる（どれくらい大変だったか、を聞く）' },
+    { when: '「＋ クエストを書く」を押したとき', then: '「お手本：クエストを書く」の画面を開く' },
+    { when: '日付が変わったとき', then: '今日のクエストは片づく。くり返すものだけ、新しい紙で貼り出される。終わらなかったものも責めない（「また今度」の箱に入るだけ）' },
+  ]);
+
+  // クエストを書く：なにを・いつまで・ジャンル・大変さ（見こみ）
+  const chip = (id, ph, pc, w, text, st, ex = {}) => o2(id, ph, pc, { w, h: 72, text, st, ...ex });
+  const L = (t, ph, pc) => T2(t, ph, pc, 640, 44, 'small', { ta: 'left', tc: DARK });
+  const write = page('お手本：クエストを書く', '#3b2a20', [
+    o2('ui2-btn-blue', [28, 40], [40, 40], { s: 1.25, link: 'お手本：クエスト掲示板' }), o2('ui-icon09', [40, 52], [52, 52], { s: 0.875, link: 'お手本：クエスト掲示板' }),
+    o2('ui-ribbon-red', [150, 36], [1030, 30], { w: 480, h: 128, text: 'クエストを書く', st: 'h1' }),
+    o2('ui-scroll', [24, 180], [300, 190, { w: 1960, h: 1040 }], { w: 732, h: 1230 }),
+    L('なにをする？', [80, 250], [370, 270]),
+    o2('ui-paper', [70, 300], [360, 320], { w: 640, h: 96, text: '皿洗い', st: 'h2', ta: 'left', pad: 32 }),
+    L('いつまで？', [80, 430], [370, 450]),
+    chip('ui2-btn3-yellow', [70, 480], [360, 500], 200, '今日中', 'body'), chip('ui2-btn3-blue', [290, 480], [580, 500], 200, '毎日', 'btn'), chip('ui2-btn3-blue', [510, 480], [800, 500], 200, '今週', 'btn'),
+    L('ジャンル', [80, 590], [370, 610]),
+    ...[['務め', 'ui-icon05'], ['暮らし', 'ui-icon01'], ['休息', 'ui-icon12']].flatMap(([t, ic], i) => [
+      o2(i === 1 ? 'ui2-btn9-yellow' : 'ui2-btn9-blue', [70 + i * 220, 640], [360 + i * 220, 660], { w: 200, h: 120 }),
+      o2(ic, [70 + i * 220 + 22, 668], [360 + i * 220 + 22, 688], { s: 1 }),
+      T2(t, [70 + i * 220 + 86, 668], [360 + i * 220 + 86, 688], 100, 64, i === 1 ? 'body' : 'btn', { ta: 'left' }),
+    ]),
+    // ここから右の列（パソコン）
+    L('どれくらい大変そう？（あとで変えられる）', [80, 800], [1470, 270]),
+    ...[['余裕', 2], ['ふつう', 4], ['がんばる', 6], ['大仕事', 8]].map(([t, n], i) => chip(i === 1 ? 'ui2-btn3-yellow' : 'ui2-btn3-blue', [70 + (i % 2) * 330, 850 + Math.floor(i / 2) * 90], [1460 + (i % 2) * 330, 320 + Math.floor(i / 2) * 90], 310, `${t}  ★${n}`, i === 1 ? 'body' : 'btn')),
+    T2('★★★★☆☆☆☆', [80, 1040], [1470, 500], 640, 56, 'h2', { tc: RED }),
+    o2('ui-tbtn-square-blue', [80, 1110], [1470, 580], { s: 0.75 }), T2('✓', [80, 1110], [1470, 580], 48, 48, 'btn'),
+    T2('毎日くり返す', [144, 1110], [1534, 580], 400, 48, 'body', { ta: 'left' }),
+    o2('ui2-btn9-blue', [190, 1200], [1580, 680], { w: 400, h: 120, text: '掲示板に貼る', st: 'btn', link: 'お手本：クエスト掲示板' }),
+    o2('ui-avatar05', [30, 1470], [1400, 880], { s: 0.6 }),
+    o2('ui-paper', [200, 1480], [1580, 890], { w: 550, h: 150, text: '大変さは、そのときの\n自分の物差しでいいよ。', st: 'body', fx: 'bob' }),
+  ], '入力はできるだけ少なく。「なにを」だけ書けば貼れる。ほかは初期値（今日中・前と同じジャンル・★はいつもの値）。', [
+    { when: '「掲示板に貼る」を押したとき', then: '紙が掲示板にぺたっと貼られる動き。書いたのが★6以上なら、相棒が「大物だね」とひとこと' },
+    { when: 'なにをするか、だけ書いたとき', then: 'ほかは初期値のまま貼れる（今日中・前と同じジャンル・★はこれまでの平均）' },
+  ]);
+  return [board, write];
+};
+
+// 全部のお手本を「お手本：〇〇」として、スマホとパソコンの並びつきで（行き先も お手本どうしに）
+window.ISE_ALL_SAMPLES = (uid) => {
+  const base = window.ISE_PAGES(uid), map = {};
+  base.forEach((P) => (map[P.name] = 'お手本：' + P.name));
+  const all = [...base.map((P) => ({ ...P, name: map[P.name] })), ...window.ISE_SAMPLES(uid), ...window.ISE_SAMPLES3(uid)];
+  map['ホーム'] = 'お手本：ホーム';
+  all.forEach((P) => P.objs.forEach((o) => { if (o.link && map[o.link]) o.link = map[o.link]; if (P.name === 'お手本：ホーム' && o.link === 'お手本：クエストの紙') o.link = 'お手本：クエスト掲示板'; }));
+  return all;
 };
