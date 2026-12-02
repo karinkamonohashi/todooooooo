@@ -1,7 +1,6 @@
 /* 島づくりエディタ：お手本のページ（スマホ 390×844 の2倍＝780×1688 で作っている）
    UI部品の x,y は左上。島の物（建物・人・動物など）の x,y は足もと。 */
-window.ISE_PAGES = (uid, device = 'phone') => {
-  if (device === 'pc') return window.ISE_PAGES_PC(uid);
+window.ISE_PAGES_PHONE = (uid) => {
   const o = (id, x, y, ex = {}) => ({ uid: uid(), id, x, y, flip: false, spd: 1, role: '', ...ex });
   const T = (text, x, y, w, h, ts, ex = {}) => o('ui-text', x, y, { w, h, text, ts, ...ex });
   const DARK = '#4a3527', CREAM = '#fff4dc', RED = '#b83a2e';
@@ -219,7 +218,7 @@ window.ISE_PAGES_PC = (uid) => {
   const shop = page('ショップ', '#4a3527', [
     o('ui2-btn3-blue', 40, 36, { w: 380, h: 84, text: '　 島にもどる', ts: 32, tc: '#fff', link: L('ホーム') }), o('ui-icon08', 60, 46, { s: 1, link: L('ホーム') }),
     o('ui-ribbon-yellow', 1030, 28, { w: 500, h: 128, text: 'ショップ', ts: 46, tc: DARK }),
-    o('ui2-btn3-yellow', 80, 190, { w: 340, h: 84, text: '草原の飾り', ts: 32, tc: DARK }),
+    o('ui2-btn3-yellow', 80, 190, { w: 340, h: 84, text: '飾り', ts: 32, tc: DARK }),
     o('ui2-btn3-blue', 440, 190, { w: 340, h: 84, text: '建物', ts: 32, tc: '#fff' }),
     o('ui2-btn3-blue', 800, 190, { w: 340, h: 84, text: 'なかま', ts: 32, tc: '#fff' }),
     o('ui2-carved3', 1440, 190, { w: 1040, h: 84 }), o('ui-icon03', 1470, 200, { s: 1 }),
@@ -227,8 +226,8 @@ window.ISE_PAGES_PC = (uid) => {
     o('ui-wood', 60, 320, { w: 2440, h: 640 }),
     o('ui-rcombo1-red', 1100, 300, { w: 360, h: 176 }), T('草原の飾り  6/8', 1110, 312, 340, 52, 26, { tc: DARK }),
     ...shelf,
-    o('ui-scroll', 80, 1000, { w: 1640, h: 400, text: 'つるはし看板\n分かれ道に立てる看板。島に「地図への道」ができます。', ts: 34, tc: DARK, ta: 'left', pad: 120 }),
-    o('ui2-btn9-blue', 1820, 1080, { w: 460, h: 160, text: '買う　30', ts: 44, tc: '#fff' }),
+    o('ui-banner', 80, 1000, { w: 1640, h: 400, text: '羊（ひつじ）\nのんびり草を食べます。\n島を歩き回ります。', ts: 34, tc: DARK, ta: 'left', pad: 120 }),
+    o('ui2-btn9-blue', 1820, 1080, { w: 460, h: 160, text: '買う 120', ts: 44, tc: '#fff' }),
   ]);
 
   const quest = page('クエストの紙', '#47aba9', [
@@ -242,4 +241,26 @@ window.ISE_PAGES_PC = (uid) => {
     o('ui-avatar05', 200, 1000, { s: 1 }), o('ui-paper', 460, 1060, { w: 440, h: 180, text: 'いっしょにがんばろ！', ts: 34, tc: DARK, fx: 'bob', font: 'umeboshi' }),
   ]);
   return [home, journal, shop, quest];
+};
+
+/* ---------------- スマホとパソコンを1つのページにまとめる ----------------
+   同じ物（種類と文字が同じもの）は1つにして、パソコンでの位置・大きさを at.pc に持つ。
+   片方にしかない物は、もう片方では「出さない」（hide）。 */
+window.ISE_PAGES = (uid) => {
+  const LAY = ['x', 'y', 'w', 'h', 's', 'ts', 'pad', 'hide'];
+  const lay = (o) => Object.fromEntries(LAY.filter((k) => o[k] != null).map((k) => [k, o[k]]));
+  const key = (o) => o.id + '|' + (o.text || '');
+  const ph = window.ISE_PAGES_PHONE(uid), pc = window.ISE_PAGES_PC(uid);
+  return ph.map((P, i) => {
+    const Q = pc[i], used = new Set(), base = P.objs.map((o) => ({ ...o, at: { pc: { hide: true, x: o.x, y: o.y } } })), out = [...base];
+    let last = null;
+    Q.objs.forEach((q) => {
+      if (q.link) q.link = q.link.replace(/（PC）$/, '');
+      const m = base.find((o) => !used.has(o) && key(o) === key(q));
+      if (m) { used.add(m); m.at = { pc: lay(q) }; last = m; return; }
+      const n = { ...q, hide: true, at: { pc: lay(q) } }; // パソコンだけの物
+      out.splice(last ? out.indexOf(last) + 1 : 0, 0, n); last = n;
+    });
+    return { ...P, device: 'phone', alt: { pc: { tiles: Q.tiles, w: Q.w, h: Q.h } }, objs: out };
+  });
 };

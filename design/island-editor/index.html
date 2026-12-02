@@ -97,6 +97,7 @@ body.is-screen .mapsize { display: none !important; }
 <div class="app">
   <header>
     <h1>島づくりエディタ</h1>
+    <div class="seg" id="viewSeg" title="画面の大きさ（同じページのまま切りかえ）"><button data-view="phone">📱 スマホ</button><button data-view="pc">🖥 パソコン</button></div>
     <div class="seg" id="modes"><button data-mode="ground">地面をぬる</button><button data-mode="place" class="on">物を置く・動かす</button><button data-mode="play">お試し</button></div>
     <span class="sep"></span>
     <label class="tilecol">地面の色 <select id="tileColor"><option value="1">みどり</option><option value="2">きみどり</option><option value="3">あおみどり</option><option value="4">きいろ</option><option value="5">ちゃいろ</option></select></label>
@@ -149,7 +150,7 @@ body.is-screen .mapsize { display: none !important; }
 
 <div class="modal" id="pageBox" hidden><div class="card">
   <h3>ページを足す</h3>
-  <div class="row" style="display:flex;gap:6px;align-items:center"><span style="font-size:13px">画面</span><div class="seg"><button data-dev="phone" class="on">📱 スマホ</button><button data-dev="pc">🖥 パソコン</button></div></div>
+  
   <div class="addlist">
     <button data-add="blank"><b>まっさらな画面</b><small>スマホの大きさ。UI部品や島を自由に置く</small></button>
     <button data-add="ホーム"><b>ホームのお手本</b><small>島＋上のバー（レベル・コイン）＋下のボタン</small></button>
