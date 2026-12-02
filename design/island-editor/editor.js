@@ -200,8 +200,8 @@ function drawUI(o, c, alpha) {
       if ((i === 1 && stretchX) || (j === 1 && c.fill === 'stretch')) { ctx.drawImage(im, sx + ox, sy + oy, i === 1 ? sw : cw, j === 1 ? sh : ch, dx, dy, dw, dh); return; }
       for (let y = dy; y < dy + dh; y += ch) for (let x = dx; x < dx + dw; x += cw) { const w2 = Math.min(cw, dx + dw - x), h2 = Math.min(ch, dy + dh - y); ctx.drawImage(im, sx + ox, sy + oy, w2, h2, x, y, w2, h2); }
     }));
-    if (c.bar) { const v = Math.max(0, Math.min(100, o.val ?? 60)) / 100, x0 = b.x + c.bar.x0, x1 = b.x + W - c.bar.x1, fy = b.y + (c.bar.y / 64) * H, fh = (c.bar.h / 64) * H; if (v > 0) ctx.drawImage(IMG[c.bar.src], 0, c.bar.y, 64, c.bar.h, x0, fy, (x1 - x0) * v, fh); }
-  } else { const a = c.anims.idle; ctx.drawImage(IMG[a.src], 0, 0, c.fw, c.fh, b.x, b.y, b.w, b.h); }
+    if (c.bar) { const v = Math.max(0, Math.min(100, o.val ?? 60)) / 100, x0 = b.x + c.bar.x0, x1 = b.x + W - c.bar.x1, fy = b.y + (c.bar.y / 64) * H, fh = (c.bar.h / 64) * H; if (v > 0) ctx.drawImage(IMG[c.bar.src], c.bar.ox || 0, (c.bar.oy || 0) + c.bar.y, 64, c.bar.h, x0, fy, (x1 - x0) * v, fh); }
+  } else { const a = c.anims.idle; ctx.drawImage(IMG[a.src], a.ox || 0, a.oy || 0, c.fw, c.fh, b.x, b.y, b.w, b.h); }
   ctx.restore();
   if (o.text) {
     const size = o.ts || 32, lines = String(o.text).split('\n'), lh = size * 1.35, pad = Math.max(16, size * 0.6);
@@ -216,8 +216,9 @@ const layerOf = (o, c) => o.layer || c.layer || 'obj';
 function drawSprite(src, a, f, x, y, c, flip, alpha) {
   const im = IMG[src]; if (!im) return;
   ctx.save(); ctx.globalAlpha = alpha;
-  if (flip) { ctx.translate(x + c.fw, y); ctx.scale(-1, 1); ctx.drawImage(im, f * c.fw, a.row * c.fh, c.fw, c.fh, 0, 0, c.fw, c.fh); }
-  else ctx.drawImage(im, f * c.fw, a.row * c.fh, c.fw, c.fh, x, y, c.fw, c.fh);
+  const sx = f * c.fw + (a.ox || 0), sy = a.row * c.fh + (a.oy || 0);
+  if (flip) { ctx.translate(x + c.fw, y); ctx.scale(-1, 1); ctx.drawImage(im, sx, sy, c.fw, c.fh, 0, 0, c.fw, c.fh); }
+  else ctx.drawImage(im, sx, sy, c.fw, c.fh, x, y, c.fw, c.fh);
   ctx.restore();
 }
 function loop(now) {
@@ -274,8 +275,8 @@ function label(t, cx, y) {
 /* ---------- 一覧・図鑑 ---------- */
 function thumb(c, a, box = 70, animate = false) {
   const s = Math.min(1, box / Math.max(c.fw, c.fh)), im = IMG[a.src], W = im ? im.width * s : 0, H = im ? im.height * s : 0;
-  const st = `width:${c.fw * s}px;height:${c.fh * s}px;background-image:url(ts/${a.src}.png);background-size:${W}px ${H}px;background-position:0 ${-a.row * c.fh * s}px;image-rendering:pixelated`;
-  return animate && a.n > 1 ? `<i class="spr" style="${st};--to:${-a.n * c.fw * s}px;--n:${a.n};--d:${a.n / a.fps}s;--y:${-a.row * c.fh * s}px"></i>` : `<i style="${st}"></i>`;
+  const st = `width:${c.fw * s}px;height:${c.fh * s}px;background-image:url(ts/${a.src}.png);background-size:${W}px ${H}px;background-position:${-(a.ox || 0) * s}px ${-(a.row * c.fh + (a.oy || 0)) * s}px;image-rendering:pixelated`;
+  return animate && a.n > 1 ? `<i class="spr" style="${st};--to:${-a.n * c.fw * s}px;--n:${a.n};--d:${a.n / a.fps}s;--y:${-(a.row * c.fh + (a.oy || 0)) * s}px"></i>` : `<i style="${st}"></i>`;
 }
 function renderTabs() {
   const groups = [...new Set(CAT.map((c) => c.g))];
