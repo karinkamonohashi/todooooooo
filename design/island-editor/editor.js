@@ -14,6 +14,11 @@ let CAT = [], IMG = {};
 let S = null; // { name, w, h, color, tiles: [[...]], objs: [...] }
 let mode = 'place', brush = 1, zoom = 1, grid = true, sel = null, placing = null, drag = null, painting = false, hover = null, tab = '建物';
 const undo = [];
+// 段階（アンロック）：o.unlock = 'start' | 'lv' | 'shop'、o.lv = レベル、o.price = コイン
+let stage = { on: false, lv: 1, bought: false };
+const unlockOf = (o) => (o.role === 'quest' || o.role === 'hero' ? 'start' : o.unlock || 'start');
+const isOpen = (o) => { const u = unlockOf(o); return !stage.on || u === 'start' || (u === 'lv' && stage.lv >= (o.lv || 1)) || (u === 'shop' && stage.bought); };
+const unlockTxt = (o) => { const u = unlockOf(o); return u === 'lv' ? `Lv${o.lv || 1}` : u === 'shop' ? `ショップ ${o.price || 0}コイン` : '最初から'; };
 const snapshot = () => { undo.push(JSON.stringify(S)); if (undo.length > 60) undo.shift(); };
 const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -24,10 +29,10 @@ function starter() {
   for (let y = 2; y < 4; y++) for (let x = 2; x < w - 2; x++) t[y][x] = 2;
   const o = (id, x, y, extra = {}) => ({ uid: uid(), id, x, y, flip: false, spd: 1, role: '', ...extra });
   return { name: 'わたしの島', w, h, color: 1, tiles: t, objs: [
-    o('b-castle-blue', 288, 236, { role: 'quest' }), o('b-house1-blue', 130, 470, { role: 'rest' }), o('fire1', 210, 470),
-    o('tree1', 70, 300), o('tree2', 510, 330), o('tree3', 500, 690), o('tree2', 70, 690), o('bush1', 420, 650), o('bush2', 130, 650),
-    o('rock1', 440, 470), o('gold2', 440, 400, { role: 'chest' }), o('deco17', 330, 690, { role: 'map' }),
-    o('u-pawn-blue', 300, 520, { role: 'hero', wander: 70 }), o('sheep', 470, 590, { wander: 50 }), o('sheep', 170, 590, { wander: 50 }),
+    o('b-castle-blue', 288, 236, { role: 'quest' }), o('b-house1-blue', 130, 470, { role: 'rest', unlock: 'lv', lv: 2 }), o('fire1', 210, 470, { unlock: 'lv', lv: 2 }),
+    o('tree1', 70, 300), o('tree2', 510, 330, { unlock: 'lv', lv: 3 }), o('tree3', 500, 690, { unlock: 'lv', lv: 5 }), o('tree2', 70, 690, { unlock: 'lv', lv: 4 }), o('bush1', 420, 650, { unlock: 'shop', price: 30 }), o('bush2', 130, 650, { unlock: 'shop', price: 30 }),
+    o('rock1', 440, 470), o('gold2', 440, 400, { role: 'chest', unlock: 'lv', lv: 3 }), o('deco17', 330, 690, { role: 'map' }),
+    o('u-pawn-blue', 300, 520, { role: 'hero', wander: 70 }), o('sheep', 470, 590, { wander: 50, unlock: 'shop', price: 120 }), o('sheep', 170, 590, { wander: 50, unlock: 'lv', lv: 6 }),
   ] };
 }
 
@@ -111,12 +116,12 @@ function loop(now) {
   if (grid && mode !== 'play') { ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.beginPath(); for (let x = 0; x <= S.w; x++) { ctx.moveTo(x * TILE + 0.5, 0); ctx.lineTo(x * TILE + 0.5, cv.height); } for (let y = 0; y <= S.h; y++) { ctx.moveTo(0, y * TILE + 0.5); ctx.lineTo(cv.width, y * TILE + 0.5); } ctx.stroke(); }
   // 物（足もとが下のものほど手前）
   const list = [...S.objs]; if (placing && hover && mode === 'place') list.push({ uid: '_ghost', id: placing, x: hover.x, y: hover.y, ghost: true });
-  list.map((o) => { const r = o.ghost ? { dx: 0, dy: 0, t: 0, wait: 0 } : rt(o); return [o, r, o.y + r.dy]; }).sort((a, b) => a[2] - b[2]).forEach(([o, r]) => {
+  list.filter((o) => o.ghost || isOpen(o) || mode !== 'play').map((o) => { const r = o.ghost ? { dx: 0, dy: 0, t: 0, wait: 0 } : rt(o); return [o, r, o.y + r.dy]; }).sort((a, b) => a[2] - b[2]).forEach(([o, r]) => {
     const c = catOf(o.id); if (!c) return;
     if (!o.ghost) walk(o, c, r, dt);
     const f = o.ghost ? 0 : frameOf(o, c, r, dt), im = r.moving && c.run ? IMG[c.run] : IMG[c.id];
     const x = Math.round(o.x + r.dx - c.fw / 2), y = Math.round(o.y + r.dy - c.foot), flip = r.moving ? r.flip : o.flip;
-    ctx.save(); if (o.ghost) ctx.globalAlpha = 0.6;
+    ctx.save(); if (o.ghost) ctx.globalAlpha = 0.6; else if (!isOpen(o)) ctx.globalAlpha = 0.18;
     if (flip) { ctx.translate(x + c.fw, y); ctx.scale(-1, 1); ctx.drawImage(im, f * c.fw, 0, c.fw, c.fh, 0, 0, c.fw, c.fh); } else ctx.drawImage(im, f * c.fw, 0, c.fw, c.fh, x, y, c.fw, c.fh);
     ctx.restore();
     if (o.role && (mode === 'play' || o === sel)) label(ROLE_TXT[o.role], o.x + r.dx, y + topOf(c) - 6);
@@ -159,6 +164,7 @@ function renderProps() {
   if (!sel) {
     el.innerHTML = `<h2>${esc(S.name)}</h2><p>${S.w}×${S.h}マス・置いた物 ${S.objs.length}個</p>
       <h3>使い方</h3><p>① 「地面をぬる」で島の形を作る<br>② 左の一覧から物をえらんで、島をクリックで置く（ドラッグでもOK）<br>③ 置いた物を押すと、ここで向き・動き・役割を変えられる<br>④ 「お試し」で動きを確かめて、「Claudeへ送る」</p>
+      <h3>島がにぎやかになる順番</h3>${stageList()}
       <h3>役割がついた物</h3>${ROLES.slice(1).map(([k, t]) => { const n = S.objs.filter((o) => o.role === k).length; return `<p>${t}：${n ? n + '個' : '<b style="color:var(--acc)">まだありません</b>'}</p>`; }).join('')}
       <h3>キー</h3><p>矢印で1ドット（Shiftで8ドット）、Delete で削除、Ctrl+D で複製、Ctrl+Z で元に戻す、Esc で選択をやめる</p>
       <h3>最初から</h3><div class="row"><button id="resetBtn">見本の島に戻す</button><button id="clearBtn">まっさらにする</button></div>`;
@@ -169,12 +175,18 @@ function renderProps() {
   const c = catOf(sel.id), o = sel;
   el.innerHTML = `<h2>${esc(c.label)}</h2><p>位置 ${Math.round(o.x)}, ${Math.round(o.y)}</p>
     <h3>役割（アプリでの意味）</h3><div class="roles">${ROLES.map(([k, t]) => `<button data-role="${k}" class="${(o.role || '') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
+    <h3>いつ島に出てくるか</h3>${o.role === 'quest' || o.role === 'hero' ? '<p>「今日のクエスト」と「相棒」は、いつも最初からいます。</p>' : `<div class="roles"><button data-unlock="start" class="${unlockOf(o) === 'start' ? 'on' : ''}">最初から</button><button data-unlock="lv" class="${unlockOf(o) === 'lv' ? 'on' : ''}">レベルで出る</button><button data-unlock="shop" class="${unlockOf(o) === 'shop' ? 'on' : ''}">ショップで買う</button></div>
+      ${unlockOf(o) === 'lv' ? `<div class="row"><span>Lv</span><input type="range" id="pLv" min="2" max="30" value="${o.lv || 2}"><b id="pLvV">${o.lv || 2}</b></div><p>このレベルになると、島に出てきます。</p>` : ''}
+      ${unlockOf(o) === 'shop' ? `<div class="row"><span>値段</span><input type="number" id="pPrice" min="0" max="9999" step="10" value="${o.price || 50}" style="width:6em"><span>コイン</span></div><p>ショップに並んで、買うと島に出てきます。</p>` : ''}`}
     <h3>向き・並び</h3><div class="row"><button id="pFlip" class="${o.flip ? 'on' : ''}">左右反転</button><button id="pDup">複製</button><button id="pDel" style="color:var(--acc)">削除</button></div>
     ${c.color ? `<div class="row"><span>色</span>${['blue', 'red', 'yellow', 'purple', 'black'].map((k) => `<button data-recolor="${k}" class="${c.color === k ? 'on' : ''}" style="min-height:28px;padding:0 8px">${{ blue: '青', red: '赤', yellow: '黄', purple: '紫', black: '黒' }[k]}</button>`).join('')}</div>` : ''}
     ${c.kind !== 'still' ? `<h3>動き</h3>
       <div class="row"><span>速さ</span><input type="range" id="pSpd" min="0" max="2" step="0.1" value="${o.spd ?? 1}"><b id="pSpdV">${o.spd ?? 1}</b></div>
       ${c.kind === 'loop' ? `<div class="row"><span>止まる時間</span><input type="range" id="pPause" min="0" max="10" step="0.5" value="${o.pause ?? c.pause}"><b id="pPauseV">${o.pause ?? c.pause}秒</b></div><p>1回動いたあと、少し止まります。0 だとずっと動きます。</p>` : ''}
       ${c.kind === 'walker' ? `<div class="row"><span>歩く範囲</span><input type="range" id="pWander" min="0" max="200" step="10" value="${o.wander ?? 0}"><b id="pWanderV">${o.wander ?? 0}</b></div><p>0 だとその場にいます。歩くのは「お試し」のときとアプリの中だけです。</p>` : ''}` : '<p>この物は動きません。</p>'}`;
+  el.querySelectorAll('[data-unlock]').forEach((b) => (b.onclick = () => { snapshot(); o.unlock = b.dataset.unlock; if (o.unlock === 'lv' && !o.lv) o.lv = 2; if (o.unlock === 'shop' && o.price == null) o.price = 50; afterChange(); }));
+  if ($('pLv')) { $('pLv').onpointerdown = snapshot; $('pLv').oninput = (e) => { o.lv = +e.target.value; $('pLvV').textContent = o.lv; save(); }; $('pLv').onchange = renderStageBar; }
+  if ($('pPrice')) $('pPrice').onchange = (e) => { snapshot(); o.price = Math.max(0, +e.target.value | 0); save(); renderStageBar(); };
   el.querySelectorAll('[data-role]').forEach((b) => (b.onclick = () => { snapshot(); if (b.dataset.role === 'hero') S.objs.forEach((x) => x.role === 'hero' && (x.role = '')); o.role = b.dataset.role; afterChange(); }));
   el.querySelectorAll('[data-recolor]').forEach((b) => (b.onclick = () => { const n = `${c.base}-${b.dataset.recolor}`; if (catOf(n)) { snapshot(); o.id = n; afterChange(); } }));
   $('pFlip').onclick = () => { snapshot(); o.flip = !o.flip; afterChange(); };
@@ -183,10 +195,24 @@ function renderProps() {
   const rng = (id, key, unit = '') => { const r = $(id); if (!r) return; r.oninput = () => { o[key] = +r.value; $(id + 'V').textContent = r.value + unit; save(); }; r.onpointerdown = snapshot; };
   rng('pSpd', 'spd'); rng('pPause', 'pause', '秒'); rng('pWander', 'wander');
 }
+function stageList() {
+  const lvs = {}; let start = 0; const shop = [];
+  S.objs.forEach((o) => { const u = unlockOf(o); if (u === 'start') start++; else if (u === 'lv') (lvs[o.lv || 2] = lvs[o.lv || 2] || []).push(o); else shop.push(o); });
+  const name = (o) => esc(catOf(o.id).label.replace(/（.*/, ''));
+  return `<p>最初から：${start}個</p>` + Object.keys(lvs).sort((a, b) => a - b).map((k) => `<p>Lv${k}：${lvs[k].map(name).join('、')}</p>`).join('') + (shop.length ? `<p>ショップ：${shop.map((o) => `${name(o)}（${o.price || 0}）`).join('、')}</p>` : '');
+}
 function del() { if (!sel) return; snapshot(); S.objs = S.objs.filter((x) => x !== sel); sel = null; afterChange(); }
 function renderLoad() {
   const all = ls.get('saved', {});
   $('loadSel').innerHTML = `<option value="">保存した島を開く…</option>` + Object.keys(all).map((n) => `<option>${esc(n)}</option>`).join('');
+}
+function renderStageBar() {
+  const max = Math.max(2, ...S.objs.filter((o) => unlockOf(o) === 'lv').map((o) => o.lv || 2));
+  if (stage.lv > max) stage.lv = max;
+  $('stageOn').classList.toggle('on', stage.on); $('stageCtl').hidden = !stage.on;
+  $('stageLv').max = max; $('stageLv').value = stage.lv; $('stageLvV').textContent = 'Lv' + stage.lv; $('stageBuy').classList.toggle('on', stage.bought);
+  const n = S.objs.filter(isOpen).length; $('stageCount').textContent = stage.on ? `${n}/${S.objs.length}個` : '';
+  if (!sel) renderProps();
 }
 function hintText() {
   $('hint').textContent = mode === 'ground' ? 'クリック・ドラッグで地面をぬる' : mode === 'play' ? '役割をつけた物を押してみてください' : placing ? `「${catOf(placing).label}」をクリックで置く（Escでやめる）` : '物をドラッグで動かす・押して設定';
@@ -199,14 +225,14 @@ function setMode(m) {
   if (m === 'place') RT.forEach((r) => { r.dx = r.dy = 0; r.moving = false; });
   hintText(); renderProps();
 }
-function afterChange(ground) { if (ground) rebuildGround(); $('mapW').value = S.w; $('mapH').value = S.h; $('tileColor').value = S.color; $('name').value = S.name; renderProps(); save(); }
+function afterChange(ground) { setTimeout(renderStageBar); if (ground) rebuildGround(); $('mapW').value = S.w; $('mapH').value = S.h; $('tileColor').value = S.color; $('name').value = S.name; renderProps(); save(); }
 function save() { ls.set('current', S); }
 function fitZoom() { const r = $('stage').getBoundingClientRect(); zoom = Math.max(0.25, Math.min(1.5, Math.floor(Math.min((r.width - 80) / (S.w * TILE), (r.height - 80) / (S.h * TILE)) * 4) / 4)); applyZoom(); }
 function applyZoom() { cv.style.width = S.w * TILE * zoom + 'px'; cv.style.height = S.h * TILE * zoom + 'px'; $('zLabel').textContent = Math.round(zoom * 100) + '%'; }
 
 /* ---------- 操作 ---------- */
 const pos = (e) => { const r = cv.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * cv.width, y = ((e.clientY - r.top) / r.height) * cv.height; return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
-function hit(p) { const list = [...S.objs].sort((a, b) => b.y - a.y); return list.find((o) => { const b = box(o); return p.x >= b.x + 8 && p.x <= b.x + b.w - 8 && p.y >= b.y + topOf(catOf(o.id)) && p.y <= o.y + 6; }) || null; }
+function hit(p) { const list = S.objs.filter((o) => mode !== 'play' || isOpen(o)).sort((a, b) => b.y - a.y); return list.find((o) => { const b = box(o); return p.x >= b.x + 8 && p.x <= b.x + b.w - 8 && p.y >= b.y + topOf(catOf(o.id)) && p.y <= o.y + 6; }) || null; }
 function paint(p) { if (p.cx < 0 || p.cy < 0 || p.cx >= S.w || p.cy >= S.h) return; if (S.tiles[p.cy][p.cx] === brush) return; S.tiles[p.cy][p.cx] = brush; rebuildGround(); }
 cv.addEventListener('pointerdown', (e) => {
   const p = pos(e); cv.setPointerCapture(e.pointerId);
@@ -243,6 +269,9 @@ $('tileColor').onchange = (e) => { snapshot(); S.color = +e.target.value; afterC
 const resize = () => { const w = Math.max(4, Math.min(30, +$('mapW').value | 0)), h = Math.max(4, Math.min(30, +$('mapH').value | 0)); snapshot(); S.tiles = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (S.tiles[y] && S.tiles[y][x]) || 0)); S.w = w; S.h = h; afterChange(true); applyZoom(); };
 $('mapW').onchange = resize; $('mapH').onchange = resize;
 $('zIn').onclick = () => { zoom = Math.min(2, zoom + 0.25); applyZoom(); }; $('zOut').onclick = () => { zoom = Math.max(0.25, zoom - 0.25); applyZoom(); };
+$('stageOn').onclick = () => { stage.on = !stage.on; renderStageBar(); };
+$('stageLv').oninput = (e) => { stage.lv = +e.target.value; renderStageBar(); };
+$('stageBuy').onclick = () => { stage.bought = !stage.bought; renderStageBar(); };
 $('gridBtn').onclick = () => { grid = !grid; $('gridBtn').classList.toggle('on', grid); };
 $('undoBtn').onclick = doUndo;
 $('name').onchange = (e) => { S.name = e.target.value.trim() || 'わたしの島'; save(); renderProps(); };
@@ -258,7 +287,7 @@ $('pngBtn').onclick = async () => {
 /* ---------- Claude へ送る ---------- */
 let CM = null; if (window.claude && window.claude.use) window.claude.use('comments').then((c) => (CM = c)).catch(() => {});
 function encode() {
-  return JSON.stringify({ name: S.name, w: S.w, h: S.h, color: S.color, tiles: S.tiles.map((r) => r.join('')), objs: S.objs.map((o) => { const x = { id: o.id, x: Math.round(o.x), y: Math.round(o.y) }; if (o.flip) x.flip = 1; if (o.role) x.role = o.role; if (o.spd != null && o.spd !== 1) x.spd = o.spd; if (o.pause != null) x.pause = o.pause; if (o.wander) x.wander = o.wander; return x; }) });
+  return JSON.stringify({ name: S.name, w: S.w, h: S.h, color: S.color, tiles: S.tiles.map((r) => r.join('')), objs: S.objs.map((o) => { const x = { id: o.id, x: Math.round(o.x), y: Math.round(o.y) }; if (o.flip) x.flip = 1; if (o.role) x.role = o.role; if (o.spd != null && o.spd !== 1) x.spd = o.spd; if (o.pause != null) x.pause = o.pause; if (o.wander) x.wander = o.wander; const u = unlockOf(o); if (u === 'lv') x.lv = o.lv || 2; if (u === 'shop') x.price = o.price || 0; return x; }) });
 }
 $('sendBtn').onclick = () => { $('sendNote').value = ''; $('sendStatus').textContent = ''; $('sendBox').hidden = false; };
 $('sendNo').onclick = () => ($('sendBox').hidden = true);
