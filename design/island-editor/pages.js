@@ -261,6 +261,11 @@ window.ISE_PAGES = (uid) => {
       const n = { ...q, hide: true, at: { pc: lay(q) } }; // パソコンだけの物
       out.splice(last ? out.indexOf(last) + 1 : 0, 0, n); last = n;
     });
+    // 文字は共通スタイルに（全部のページで大きさ・色がそろう）
+    out.forEach((o) => { if (!o.text || o.id === 'ui-tbtn-round-red') return; const white = o.tc === '#fff', t = o.ts || 32;
+      o.st = white ? (t >= 40 ? 'h1' : 'btn') : t >= 40 ? 'h1' : t >= 32 ? 'h2' : t <= 24 ? 'small' : 'body';
+      if (o.st === 'h1' && !white) o.st = 'h2';
+      delete o.ts; delete o.tc; if (o.font !== 'umeboshi') delete o.font; if (o.at && o.at.pc) delete o.at.pc.ts; });
     return { ...P, device: 'phone', alt: { pc: { tiles: Q.tiles, w: Q.w, h: Q.h } }, objs: out };
   });
 };

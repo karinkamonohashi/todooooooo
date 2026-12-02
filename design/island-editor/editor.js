@@ -42,6 +42,44 @@ const FONT_W = Object.fromEntries(FONTS.map((f) => [f[0], f[2]]));
 const fontReq = new Set();
 function fontCss(fam, size) { if (!fontReq.has(fam) && document.fonts) { fontReq.add(fam); document.fonts.load(`${FONT_W[fam] || 400} 32px "${fam}"`, 'あア漢A1').catch(() => {}); } return `${FONT_W[fam] || 400} ${size}px "${fam}", "M PLUS Rounded 1c", sans-serif`; }
 // 時間帯（色味）
+// ---- アプリ共通の設定（全部のページで同じ）：マス目の大きさ・基本の文字・文字スタイル・マイ部品 ----
+const deep = (x) => JSON.parse(JSON.stringify(x));
+const APP_DEF = { grid: 1, font: 'M PLUS Rounded 1c', styles: [
+  { sid: 'h1', name: '大見出し', font: '', tc: '#fff', ts: { phone: 44, pc: 46 } },
+  { sid: 'h2', name: '見出し', font: '', tc: '#4a3527', ts: { phone: 34, pc: 36 } },
+  { sid: 'body', name: '本文', font: '', tc: '#4a3527', ts: { phone: 28, pc: 30 } },
+  { sid: 'small', name: '小さい文字', font: '', tc: '#4a3527', ts: { phone: 22, pc: 22 } },
+  { sid: 'btn', name: 'ボタン', font: '', tc: '#fff', ts: { phone: 30, pc: 32 } },
+], presets: [] };
+let APP = Object.assign(deep(APP_DEF), ls.get('app', {}));
+const saveApp = () => ls.set('app', APP);
+const curDev = (P = S) => (P && P.screen ? P.device || 'phone' : 'phone');
+const styleOf = (o) => o.st && APP.styles.find((x) => x.sid === o.st);
+const TC = { '#4a3527': 'こげ茶', '#fff': '白', '#fff4dc': 'クリーム', '#f3e7c4': '金', '#3b3346': '黒', '#b83a2e': '赤' };
+// マイ部品：大きさと見た目をひな形にして、同じ部品は全部のページでつながる
+const P_COMMON = ['id', 'fx', 'pad', 'ta', 'st', 'font', 'tc', 'layer', 'anim', 'flip'], P_LAY = ['w', 'h', 's', 'ts'];
+const presetOf = (o) => o && o.preset && APP.presets.find((p) => p.pid === o.preset);
+const pickK = (o, ks) => Object.fromEntries(ks.filter((k) => o[k] != null).map((k) => [k, o[k]]));
+function applyPreset(x, p, P) {
+  P_COMMON.forEach((k) => { if (p.common[k] != null) x[k] = p.common[k]; else if (k !== 'id') delete x[k]; });
+  const d = curDev(P);
+  Object.entries(p.lay).forEach(([dv, L]) => { const t = dv === d ? x : ((x.at = x.at || {})[dv] = x.at[dv] || {}); P_LAY.forEach((k) => { if (L[k] != null) t[k] = L[k]; else delete t[k]; }); });
+}
+function pullPreset(o) { const p = presetOf(o); if (!p) return; p.common = pickK(o, P_COMMON); p.lay[curDev()] = pickK(o, P_LAY); saveApp(); PAGES.forEach((P) => P.objs.forEach((x) => { if (x !== o && x.preset === p.pid) { applyPreset(x, p, P); RT.delete(x.uid); } })); }
+function syncPresets() { PAGES.forEach((P) => P.objs.forEach((x) => { const p = presetOf(x); if (p) applyPreset(x, p, P); else if (x.preset) delete x.preset; })); }
+function makePreset(o) {
+  const c = catOf(o.id), name = prompt('マイ部品の名前（ほかのページでも、この大きさ・見た目で置けます）', o.text ? String(o.text).split('\n')[0].slice(0, 12) : c.label.replace(/（.*/, ''));
+  if (name == null) return; snapshot();
+  const p = { pid: uid(), name: name.trim() || c.label, common: pickK(o, P_COMMON), lay: { [curDev()]: pickK(o, P_LAY) } };
+  APP.presets.push(p); o.preset = p.pid; saveApp(); renderTabs(); afterChange(); toast(`マイ部品「${p.name}」にしました`);
+}
+function presetRow(o) {
+  const p = presetOf(o);
+  return p ? `<h3>マイ部品</h3><p>「${esc(p.name)}」とつながっています。大きさや見た目を変えると、全部のページの「${esc(p.name)}」が同じに変わります（位置と文字はそれぞれ）。</p><div class="row"><button onclick="window.__ise_unlink()">つながりを切る（この物だけにする）</button></div>`
+    : `<h3>マイ部品</h3><div class="row"><button onclick="window.__ise_mkpreset()">この大きさ・見た目をマイ部品にする</button></div><p>左の「★ マイ部品」から、ほかのページにも同じ大きさで置けます。</p>`;
+}
+window.__ise_mkpreset = () => sel && makePreset(sel);
+window.__ise_unlink = () => { if (!sel) return; snapshot(); delete sel.preset; afterChange(); };
 const TIMES = { day: '昼', morning: '朝', evening: '夕方', night: '夜', auto: '今の時刻' };
 function timeNow() { const h = new Date().getHours(); return h >= 5 && h < 9 ? 'morning' : h >= 9 && h < 16 ? 'day' : h >= 16 && h < 19 ? 'evening' : 'night'; }
 const BGS = { '#47aba9': '海', '#6fa64a': '草', '#e9dcb8': '紙', '#4a3527': '木', '#2b2f45': '夜', '#1d1b18': '黒' };
@@ -109,12 +147,13 @@ const A_w = (d) => DEVICES[d].w, A_h = (d) => DEVICES[d].h;
 function setView(dev) {
   viewDev = dev; ls.set('viewDev', dev);
   $('viewSeg').querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === dev));
-  if (S.screen && (S.device || 'phone') !== dev) { switchDevice(S, dev); save(); resetRT(); sel = null; afterChange(true); fitZoom(); renderPages(); toast(dev === 'pc' ? 'パソコンの画面にしました（はじめてのときは自動で並べています）' : 'スマホの画面にしました'); }
+  if (S.screen && (S.device || 'phone') !== dev) { switchDevice(S, dev); syncPresets(); save(); resetRT(); sel = null; afterChange(true); fitZoom(); renderPages(); toast(dev === 'pc' ? 'パソコンの画面にしました（はじめてのときは自動で並べています）' : 'スマホの画面にしました'); }
 }
 function setS(x) { S = fixPage(x); PAGES[pageI] = S; }
 function goPage(i, keepMode) {
   if (i < 0 || i >= PAGES.length) return; pageI = i; S = PAGES[i]; undo.length = 0; redo.length = 0; sel = null; placing = null; resetRT();
   if (S.screen && (S.device || 'phone') !== viewDev) { switchDevice(S, viewDev); save(); }
+  syncPresets();
   if (!keepMode && mode === 'ground' && isScreen() && false) setMode('place');
   renderPages(); renderTabs(); afterChange(true); fitZoom(); hintText();
 }
@@ -345,8 +384,8 @@ function drawUIInner(o, c, alpha) {
   else if (mode === 'place' && o === sel) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.setLineDash([4, 4]); ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); }
   ctx.restore();
   if (o.text) {
-    const size = o.ts || 32, lines = String(o.text).split('\n'), lh = size * 1.35, pad = o.pad ?? (c.virtual ? 0 : Math.max(16, size * 0.6));
-    ctx.save(); ctx.globalAlpha = alpha; ctx.font = fontCss(o.font || S.font || FONTS[0][0], size); ctx.fillStyle = o.tc || c.tc || '#4a3527'; ctx.textBaseline = 'middle';
+    const st = styleOf(o), size = o.ts || (st && (st.ts[curDev()] || st.ts.phone)) || 32, lines = String(o.text).split('\n'), lh = size * 1.35, pad = o.pad ?? (c.virtual ? 0 : Math.max(16, size * 0.6));
+    ctx.save(); ctx.globalAlpha = alpha; ctx.font = fontCss(o.font || (st && st.font) || S.font || APP.font, size); ctx.fillStyle = o.tc || (st && st.tc) || c.tc || '#4a3527'; ctx.textBaseline = 'middle';
     ctx.textAlign = o.ta === 'left' ? 'left' : 'center'; const tx = o.ta === 'left' ? b.x + pad : b.x + b.w / 2;
     let ty = b.y + b.h / 2 - ((lines.length - 1) * lh) / 2 - (c.bar ? 0 : size * 0.06);
     for (const ln of lines) { ctx.fillText(ln, tx, ty, Math.max(10, b.w - pad * (o.ta === 'left' ? 1 : 2))); ty += lh; }
@@ -377,7 +416,7 @@ function loop(now) {
     if (edge) ctx.drawImage(IMG.foam, ((ff + x * 3 + y * 5) % 16) * 192, 0, 192, 192, x * TILE - 64, y * TILE - 64, 192, 192);
   }
   ctx.drawImage(groundCv, 0, 0);
-  if (grid && mode !== 'play' && (!isScreen() || mode === 'ground' || layerEdit === 'island')) { ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.beginPath(); for (let x = 0; x <= S.w; x++) { ctx.moveTo(x * TILE + 0.5, 0); ctx.lineTo(x * TILE + 0.5, cv.height); } for (let y = 0; y <= S.h; y++) { ctx.moveTo(0, y * TILE + 0.5); ctx.lineTo(cv.width, y * TILE + 0.5); } ctx.stroke(); }
+  if (grid && mode !== 'play' && (!isScreen() || mode === 'ground' || layerEdit === 'island')) { ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.beginPath(); const GN = APP.grid || 1; for (let x = 0; x <= S.w; x += GN) { ctx.moveTo(x * TILE + 0.5, 0); ctx.lineTo(x * TILE + 0.5, cv.height); } for (let y = 0; y <= S.h; y += GN) { ctx.moveTo(0, y * TILE + 0.5); ctx.lineTo(cv.width, y * TILE + 0.5); } ctx.stroke(); }
   if (isScreen() && mode !== 'play' && S.objs.some((o) => catOf(o.id).kind === 'ui')) { /* 島の広さのふち */ ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.setLineDash([10, 8]); ctx.lineWidth = 2; ctx.strokeRect(1, 1, islW() - 2, islH() - 2); ctx.setLineDash([]); }
   ctx.restore();
   // 並べる：地面に貼る → ふつう（足もとの位置＋手動の調整） → 空
@@ -422,7 +461,7 @@ function loop(now) {
     for (const [x, t] of GUIDES.v) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, cv.height); ctx.stroke(); if (t) ctx.fillText(t, x + 8, 30); }
     for (const [y, t] of GUIDES.h) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(cv.width, y + 0.5); ctx.stroke(); if (t) ctx.fillText(t, 8, y - 8); }
     ctx.restore(); }
-  if (mode === 'ground' && hover) { const w = wp(hover); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(w.cx * TILE - C.x + 1.5, w.cy * TILE - C.y + 1.5, TILE - 3, TILE - 3); }
+  if (mode === 'ground' && hover) { const w = wp(hover), N = brush === 3 ? 1 : APP.grid || 1, gx = Math.floor(w.cx / N) * N, gy = Math.floor(w.cy / N) * N; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(gx * TILE - C.x + 1.5, gy * TILE - C.y + 1.5, TILE * N - 3, TILE * N - 3); }
   requestAnimationFrame(loop);
 }
 // 時間帯：島（地面・水・島の物）だけに色をかける。UI はそのまま
@@ -451,18 +490,26 @@ function thumb(c, a, box = 70, animate = false) {
   const st = `width:${c.fw * s}px;height:${c.fh * s}px;background-image:url(ts/${a.src}.png);background-size:${W}px ${H}px;background-position:${-(a.ox || 0) * s}px ${-(a.row * c.fh + (a.oy || 0)) * s}px;image-rendering:pixelated`;
   return animate && a.n > 1 ? `<i class="spr" style="${st};--to:${-a.n * c.fw * s}px;--n:${a.n};--d:${a.n / a.fps}s;--y:${-(a.row * c.fh + (a.oy || 0)) * s}px"></i>` : `<i style="${st}"></i>`;
 }
+let placingPreset = null;
 function renderTabs() {
-  const groups = [...new Set(CAT.map((c) => c.g))];
+  const groups = ['★ マイ部品', ...new Set(CAT.map((c) => c.g))];
   $('tabs').innerHTML = groups.map((g) => `<button data-tab="${esc(g)}" class="${g === tab ? 'on' : ''}">${esc(g)}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; renderTabs(); }));
   const col = ls.get('shelfColor', 'blue'), has = CAT.filter((c) => c.g === tab && c.color), cols = [...new Set(has.map((c) => c.color))];
   const cur = cols.includes(col) ? col : cols[0];
   const list = CAT.filter((c) => c.g === tab && !(c.color && c.color !== cur));
   $('colors').innerHTML = cols.length ? `<span style="font-size:12px;color:var(--mute);align-self:center">色</span>${cols.map((k) => `<button data-col="${k}" class="${cur === k ? 'on' : ''}">${COLORS[k]}</button>`).join('')}` : ''; $('colors').hidden = !cols.length;
+  if (tab === '★ マイ部品') {
+    $('colors').hidden = true;
+    $('items').innerHTML = APP.presets.map((p) => { const c = catOf(p.common.id); if (!c) return ''; const n = PAGES.reduce((a, P) => a + P.objs.filter((x) => x.preset === p.pid).length, 0);
+      return `<div class="it${placingPreset === p.pid ? ' sel' : ''}" data-pid="${p.pid}" title="${esc(p.name)}（${n}か所で使用中）"><span class="th">${thumb(c, animOf(c, c.def))}</span><small>${esc(p.name)} <b>${n}</b></small></div>`; }).join('') || '<p style="grid-column:1/-1;font-size:12px;color:var(--mute)">まだありません。物を選んで、右の「マイ部品にする」を押すと、ここに入ります。</p>';
+    $('items').querySelectorAll('[data-pid]').forEach((el) => (el.onclick = () => { const p = APP.presets.find((x) => x.pid === el.dataset.pid); placingPreset = placingPreset === p.pid ? null : p.pid; placing = placingPreset ? p.common.id : null; sel = null; setMode('place'); renderTabs(); renderProps(); hintText(); }));
+    return;
+  }
   $('items').innerHTML = list.map((c) => `<div class="it${placing === c.id ? ' sel' : ''}" draggable="true" data-id="${c.id}" title="${esc(c.label)}（動き ${Object.keys(c.anims).length}）"><span class="th">${thumb(c, animOf(c, c.def))}</span><small>${esc(c.label)}${Object.keys(c.anims).length > 1 ? ` <b>${Object.keys(c.anims).length}</b>` : ''}</small></div>`).join('');
   $('colors').querySelectorAll('[data-col]').forEach((b) => (b.onclick = () => { ls.set('shelfColor', b.dataset.col); renderTabs(); }));
   $('items').querySelectorAll('.it').forEach((el) => {
-    el.onclick = () => { placing = placing === el.dataset.id ? null : el.dataset.id; sel = null; setMode('place'); renderTabs(); renderProps(); hintText(); };
+    el.onclick = () => { placingPreset = null; placing = placing === el.dataset.id ? null : el.dataset.id; sel = null; setMode('place'); renderTabs(); renderProps(); hintText(); };
     el.ondragstart = (e) => e.dataTransfer.setData('text/ise', el.dataset.id);
   });
 }
@@ -534,18 +581,18 @@ function renderPropsMain() {
       <h3>画面の大きさ</h3><div class="row">${Object.entries(DEVICES).map(([k, d]) => `<button data-dev2="${k}" class="${(S.device || 'phone') === k ? 'on' : ''}">${d.label}（${d.size}）</button>`).join('')}</div>
       <p>上の 📱／🖥 でも切りかえられます。物も文字も同じで、位置と大きさだけ画面ごとに覚えます。はじめて切りかえたときは自動で並べるので、あとは好きに直してください。</p>
       ${S.objs.some((o) => o.hide) ? `<div class="row"><label><input type="checkbox" id="showHid" ${showHidden ? 'checked' : ''}> ${devOf(S).label}で出さない物も、うすく見せる（${S.objs.filter((o) => o.hide).length}個）</label></div>` : ''}
-      <h3>文字の種類（このページの基本）</h3><div class="row"><select id="pgFont">${FONTS.map(([f, t]) => `<option value="${f}" ${(S.font || FONTS[0][0]) === f ? 'selected' : ''}>${t}</option>`).join('')}</select><button id="pgFontAll">全部の文字をこれに</button></div>
+      <h3>文字の種類（このページの基本）</h3><div class="row"><select id="pgFont"><option value="">アプリ共通（${esc((FONTS.find((f) => f[0] === APP.font) || FONTS[0])[1])}）</option>${FONTS.map(([f, t]) => `<option value="${f}" ${S.font === f ? 'selected' : ''}>${t}</option>`).join('')}</select><button id="pgFontAll">全部の文字をこれに</button></div>
       <h3>使い方</h3><p>左の「UI・…」の一覧から紙・リボン・ボタン・アイコンなどを置きます。<br>押すと、文字・大きさ・色を変えられます。右下の黄色い四角をドラッグで大きさを変えられます（Shift でこまかく）。<br>紙や板は、ふちをくずさずに、好きな大きさにのびます。</p>
       <h3>背景の色</h3><div class="row">${Object.entries(BGS).map(([k, t]) => `<button data-bg="${k}" class="${S.bg === k ? 'on' : ''}"><i style="display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;background:${k}"></i> ${t}</button>`).join('')}</div>
       <p>「地面をぬる」で、画面の中に島を作ることもできます。</p>
       <h3>ページを押したとき</h3><p>ボタンなどに「押したら行くページ」をつけると、「お試し」でページを行き来できます。</p>
-      <h3>このページ</h3><div class="row"><button id="pgDup">複製</button><button id="pgUp">← 前へ</button><button id="pgDown">後ろへ →</button><button id="scrClear">まっさらにする</button><button id="pgDel" style="color:var(--acc)">ページを消す</button></div>`;
+      <h3>このページ</h3><div class="row"><button id="pgDup">複製</button><button id="pgUp">← 前へ</button><button id="pgDown">後ろへ →</button>${clearButtons()}<button id="pgDel" style="color:var(--acc)">ページを消す</button></div>`;
     el.querySelectorAll('[data-bg]').forEach((b) => (b.onclick = () => { snapshot(); S.bg = b.dataset.bg; afterChange(); }));
     el.querySelectorAll('[data-dev2]').forEach((b) => (b.onclick = () => setView(b.dataset.dev2)));
     if ($('showHid')) $('showHid').onchange = (e) => { showHidden = e.target.checked; };
-    $('pgFont').onchange = (e) => { snapshot(); S.font = e.target.value; afterChange(); };
-    $('pgFontAll').onclick = () => { snapshot(); S.font = $('pgFont').value; S.objs.forEach((o) => delete o.font); afterChange(); toast('このページの文字を全部そろえました'); };
-    $('scrClear').onclick = () => { snapshot(); S.objs = []; afterChange(); };
+    $('pgFont').onchange = (e) => { snapshot(); S.font = e.target.value || undefined; afterChange(); };
+    $('pgFontAll').onclick = () => { snapshot(); S.font = $('pgFont').value || undefined; S.objs.forEach((o) => delete o.font); afterChange(); toast('このページの文字を全部そろえました'); };
+    el.querySelectorAll('[data-clr]').forEach((b) => (b.onclick = () => clearLayer(b.dataset.clr)));
     pageButtons();
     return;
   }
@@ -580,6 +627,7 @@ function renderPropsMain() {
     ${c.kind !== 'still' ? `<div class="row"><span>速さ</span><input type="range" id="pSpd" min="0" max="2" step="0.1" value="${o.spd ?? 1}"><b id="pSpdV">${o.spd ?? 1}</b></div>
       <div class="row"><span>止まる時間</span><input type="range" id="pPause" min="0" max="10" step="0.5" value="${o.pause ?? c.pause}"><b id="pPauseV">${o.pause ?? c.pause}秒</b></div><p>動きを1回したあと、少し止まります。0 だとずっと動きます。</p>` : '<p>この物は動きません。</p>'}
     ${isScreen() ? alignRow(o) : ''}
+    ${presetRow(o)}
     ${noteLink(o)}${hideRow(o)}
     <h3>大きさ</h3><div class="row">${[0.75, 1, 1.25, 1.5, 2, 3].map((k) => `<button data-ws="${k}" class="${(o.s || 1) === k ? 'on' : ''}" style="min-height:28px;padding:0 9px">${k}倍</button>`).join('')}</div>
     <h3>重なり（レイヤー）</h3>
@@ -611,7 +659,7 @@ function renderPropsMain() {
   rng('pSpd', 'spd'); rng('pPause', 'pause', '秒'); rng('pWander', 'wander');
 }
 function renderUIProps(el) {
-  const o = sel, c = catOf(o.id), d = dims(o, c), TC = { '#4a3527': 'こげ茶', '#fff': '白', '#fff4dc': 'クリーム', '#f3e7c4': '金', '#3b3346': '黒', '#b83a2e': '赤' };
+  const o = sel, c = catOf(o.id), d = dims(o, c), st = styleOf(o), T = st ? { ts: st.ts[curDev()] || st.ts.phone, tc: st.tc || c.tc || '#4a3527', font: st.font } : { ts: o.ts || 32, tc: o.tc || c.tc || '#4a3527', font: o.font };
   el.innerHTML = `<h2>${esc(c.label)}</h2><p>位置 ${o.x}, ${o.y}・大きさ ${d.w}×${d.h}</p>
     ${c.slice || c.virtual ? `<h3>大きさ</h3><div class="row"><span>横</span><input type="number" id="uW" min="32" max="2000" step="8" value="${d.w}" style="width:5.5em"><span>縦</span><input type="number" id="uH" min="16" max="2000" step="8" value="${d.h}" style="width:5.5em"></div><div class="row"><button id="uReset">元の大きさ</button></div>`
       : `<h3>大きさ</h3><div class="row">${[0.5, 1, 1.5, 2, 3, 4].map((k) => `<button data-s="${k}" class="${(o.s || 1) === k ? 'on' : ''}" style="min-height:28px;padding:0 9px">${k}倍</button>`).join('')}</div>`}
@@ -619,14 +667,17 @@ function renderUIProps(el) {
     ${alignRow(o)}
     ${c.bar ? `<h3>ゲージの量</h3><div class="row"><input type="range" id="uVal" min="0" max="100" value="${o.val ?? 60}"><b id="uValV">${o.val ?? 60}%</b></div>` : ''}
     <h3>文字</h3><textarea id="uText" rows="3" style="width:100%;border:1.5px solid var(--line);border-radius:8px;padding:6px;font:inherit;background:var(--bg)" placeholder="文字（改行もできます）">${esc(o.text || '')}</textarea>
-    <div class="row"><span>文字の大きさ</span><input type="range" id="uTs" min="12" max="96" step="2" value="${o.ts || 32}"><b id="uTsV">${o.ts || 32}</b></div>
-    <div class="row">${Object.entries(TC).map(([k, t]) => `<button data-tc="${k}" class="${(o.tc || c.tc || '#4a3527') === k ? 'on' : ''}" style="min-height:28px;padding:0 8px"><i style="display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #0003;vertical-align:-1px;background:${k}"></i> ${t}</button>`).join('')}</div>
-    <div class="row"><span>種類</span><select id="uFont"><option value="">ページの基本（${esc((FONTS.find((f) => f[0] === (S.font || FONTS[0][0])) || FONTS[0])[1])}）</option>${FONTS.map(([f, t]) => `<option value="${f}" ${o.font === f ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
+    <div class="row"><span>スタイル</span><select id="uSt"><option value="">なし（この物だけ）</option>${APP.styles.map((x) => `<option value="${x.sid}" ${o.st === x.sid ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
+    ${st ? `<p style="color:var(--acc)">下の大きさ・色・種類を変えると、全部のページの「${esc(st.name)}」が変わります。</p>` : '<p>スタイルを選ぶと、全部のページで文字の大きさ・色・種類がそろいます。</p>'}
+    <div class="row"><span>文字の大きさ</span><input type="range" id="uTs" min="12" max="96" step="2" value="${T.ts}"><b id="uTsV">${T.ts}</b></div>
+    <div class="row">${Object.entries(TC).map(([k, t]) => `<button data-tc="${k}" class="${T.tc === k ? 'on' : ''}" style="min-height:28px;padding:0 8px"><i style="display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #0003;vertical-align:-1px;background:${k}"></i> ${t}</button>`).join('')}</div>
+    <div class="row"><span>種類</span><select id="uFont"><option value="">ページの基本（${esc((FONTS.find((f) => f[0] === (S.font || APP.font)) || FONTS[0])[1])}）</option>${FONTS.map(([f, t]) => `<option value="${f}" ${T.font === f ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div class="row"><button data-ta="center" class="${o.ta !== 'left' ? 'on' : ''}">まんなか</button><button data-ta="left" class="${o.ta === 'left' ? 'on' : ''}">左よせ</button><span>余白</span><input type="number" id="uPad" min="0" max="300" step="4" value="${o.pad ?? ''}" placeholder="自動" style="width:4.5em"></div>
     <h3>動き</h3><div class="row">${Object.entries(UIFX).map(([k, t]) => `<button data-ufx="${k}" class="${(o.fx || '') === k ? 'on' : ''}" style="min-height:28px;padding:0 8px">${t}</button>`).join('')}</div>
     <p>落ち着いた、小さな動きです。お知らせのバッジは「どきどき」、つり下げた値札は「ゆらゆら」がおすすめ。</p>
     <h3>押したら行くページ</h3><div class="row"><select id="uLink"><option value="">なし</option>${PAGES.map((P) => `<option ${o.link === P.name ? 'selected' : ''}>${esc(P.name)}</option>`).join('')}</select></div>
     <p>「お試し」で押すと、そのページに移ります。ボタンは押したとき少し沈みます。</p>
+    ${presetRow(o)}
     ${noteLink(o)}${hideRow(o)}
     <h3>重なり</h3><div class="row"><button id="uBottom">いちばん奥</button><button id="pBack">奥へ</button><button id="pFront">手前へ</button><button id="uTop">いちばん手前</button></div>
     <p>UI部品は、あとから置いた物ほど手前に出ます（島の物より上）。</p>
@@ -638,12 +689,13 @@ function renderUIProps(el) {
   el.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { snapshot(); o.s = +b.dataset.s; afterChange(); }));
   if ($('uVal')) { $('uVal').onpointerdown = snapshot; $('uVal').oninput = (e) => { o.val = +e.target.value; $('uValV').textContent = o.val + '%'; save(); }; }
   $('uText').onfocus = snapshot; $('uText').oninput = (e) => { o.text = e.target.value; save(); };
-  $('uTs').onpointerdown = snapshot; $('uTs').oninput = (e) => { o.ts = +e.target.value; $('uTsV').textContent = o.ts; save(); };
-  el.querySelectorAll('[data-tc]').forEach((b) => (b.onclick = () => { snapshot(); o.tc = b.dataset.tc; afterChange(); }));
+  $('uTs').onpointerdown = snapshot; $('uTs').oninput = (e) => { const v = +e.target.value; if (st) { st.ts[curDev()] = v; saveApp(); } else o.ts = v; $('uTsV').textContent = v; save(); };
+  $('uSt').onchange = (e) => { snapshot(); o.st = e.target.value || undefined; if (o.st) { delete o.ts; delete o.tc; delete o.font; } afterChange(); };
+  el.querySelectorAll('[data-tc]').forEach((b) => (b.onclick = () => { snapshot(); if (st) { st.tc = b.dataset.tc; saveApp(); } else o.tc = b.dataset.tc; afterChange(); }));
   el.querySelectorAll('[data-ufx]').forEach((b) => (b.onclick = () => { snapshot(); o.fx = b.dataset.ufx || undefined; afterChange(); }));
   $('uLink').onchange = (e) => { snapshot(); o.link = e.target.value || undefined; save(); };
   alignWire(el, o);
-  $('uFont').onchange = (e) => { snapshot(); o.font = e.target.value || undefined; afterChange(); };
+  $('uFont').onchange = (e) => { snapshot(); if (st) { st.font = e.target.value; saveApp(); } else o.font = e.target.value || undefined; afterChange(); };
   $('uPad').onchange = (e) => { snapshot(); o.pad = e.target.value === '' ? undefined : Math.max(0, +e.target.value | 0); save(); };
   el.querySelectorAll('[data-ta]').forEach((b) => (b.onclick = () => { snapshot(); o.ta = b.dataset.ta === 'left' ? 'left' : undefined; afterChange(); }));
   el.querySelectorAll('[data-recolor]').forEach((b) => (b.onclick = () => { snapshot(); o.id = b.dataset.recolor; afterChange(); }));
@@ -652,6 +704,18 @@ function renderUIProps(el) {
   $('pFlip').onclick = () => { snapshot(); o.flip = !o.flip; afterChange(); };
   $('pDup').onclick = () => { snapshot(); const dd = { ...o, uid: uid(), x: o.x + 24, y: o.y + 24 }; S.objs.push(dd); sel = dd; afterChange(); };
   $('pDel').onclick = () => del();
+}
+function clearButtons() {
+  const isl = '<button data-clr="island">島をまっさらに</button>', ui = '<button data-clr="ui">バー・UIをまっさらに</button>';
+  return layerEdit === 'island' ? isl : layerEdit === 'ui' ? ui : isl + ui + '<button data-clr="all">全部まっさらに</button>';
+}
+function clearLayer(which) {
+  const t = { island: '島（地面と、島の物）', ui: 'バー・UI（紙・ボタン・文字など）', all: '島もバー・UIも全部' }[which];
+  if (!confirm(`「${S.name}」の${t}を消しますか？\n（元に戻す で戻せます）`)) return;
+  snapshot();
+  if (which !== 'ui') { S.tiles = blank(S.w, S.h); S.objs = S.objs.filter((o) => catOf(o.id).kind === 'ui'); }
+  if (which !== 'island') S.objs = S.objs.filter((o) => catOf(o.id).kind !== 'ui');
+  sel = null; resetRT(); afterChange(true); toast('消しました');
 }
 function pageButtons() {
   $('pgDup').onclick = () => { const P = JSON.parse(JSON.stringify(S)); P.objs.forEach((o) => (o.uid = uid())); let n = S.name + 'のコピー', k = 2; while (PAGES.some((x) => x.name === n)) n = S.name + 'のコピー' + k++; P.name = n; PAGES.splice(pageI + 1, 0, P); save(); goPage(pageI + 1); };
@@ -684,7 +748,7 @@ function setMode(m) {
   resetRT(); hintText(); renderProps();
 }
 function afterChange(ground) { setTimeout(renderStageBar); $('timeSel').value = S.time || 'day'; if (ground) rebuildGround(); document.body.classList.toggle('is-screen', isScreen()); $('mapW').value = S.w; $('mapH').value = S.h; $('tileColor').value = S.color; $('name').value = S.name; renderProps(); save(); }
-function save() { PAGES[pageI] = S; ls.set('pages', PAGES); ls.set('pageI', pageI); }
+function save() { if (sel && sel.preset && S.objs.includes(sel)) pullPreset(sel); PAGES[pageI] = S; ls.set('pages', PAGES); ls.set('pageI', pageI); }
 function fitZoom() { const r = $('stage').getBoundingClientRect(); zoom = Math.max(0.1, Math.min(1.5, Math.floor(Math.min((r.width - 80) / pxW(), (r.height - 80) / pxH()) * 20) / 20)); applyZoom(); }
 function applyZoom() { cv.style.width = pxW() * zoom + 'px'; cv.style.height = pxH() * zoom + 'px'; $('zLabel').textContent = Math.round(zoom * 100) + '%'; }
 
@@ -735,8 +799,11 @@ function hit(p) {
 }
 function paint(p) {
   p = wp(p);
-  if (p.cx < 0 || p.cy < 0 || p.cx >= S.w || p.cy >= S.h) return; if (S.tiles[p.cy][p.cx] === brush) return;
-  S.tiles[p.cy][p.cx] = brush;
+  if (p.cx < 0 || p.cy < 0 || p.cx >= S.w || p.cy >= S.h) return;
+  const N = brush === 3 ? 1 : APP.grid || 1, x0 = Math.floor(p.cx / N) * N, y0 = Math.floor(p.cy / N) * N;
+  let changed = false;
+  for (let y = y0; y < Math.min(S.h, y0 + N); y++) for (let x = x0; x < Math.min(S.w, x0 + N); x++) if (S.tiles[y][x] !== brush) { S.tiles[y][x] = brush; changed = true; }
+  if (!changed) return;
   if (brush === 3 && !slopeDir(p.cx, p.cy)) { if (!paint.warned) toast('坂は、台地のいちばん下の段の、左か右どなりにぬってください'); paint.warned = true; setTimeout(() => (paint.warned = false), 2500); }
   if (brush === 3 && p.cy + 1 < S.h && S.tiles[p.cy + 1][p.cx] < 1) S.tiles[p.cy + 1][p.cx] = 1; // ふもとは草地に
   rebuildGround();
@@ -752,7 +819,7 @@ cv.addEventListener('pointerdown', (e) => {
       setTimeout(() => { PRESS = null; const j = PAGES.findIndex((P) => P.name === ln.link); if (j >= 0) goPage(j, true); else toast(`「${ln.link}」のページがまだありません`); }, 160); return; }
     const anyBtn = [...under].reverse().find((o) => pressedId(o.id)); if (anyBtn) { PRESS = { uid: anyBtn.uid }; setTimeout(() => (PRESS = null), 160); }
     const o = hit(p); if (o && o.role) toast({ quest: '今日のクエストが開きます', rest: '休むクエストが開きます', hero: '相棒が話しかけてきます', chest: '1日1回のごほうび！', map: '地図が開きます' }[o.role]); return; }
-  if (placing) { snapshot(); const o = newObj(placing, p.x, p.y); S.objs.push(o); if (!e.shiftKey) { sel = o; placing = null; renderTabs(); } afterChange(); hintText(); return; }
+  if (placing) { snapshot(); const o = newObj(placing, p.x, p.y); const pp = placingPreset && APP.presets.find((x) => x.pid === placingPreset); if (pp) { applyPreset(o, pp, S); o.preset = pp.pid; if (catOf(o.id).kind === 'ui') { const d = dims(o, catOf(o.id)); o.x = Math.round(p.x - d.w / 2); o.y = Math.round(p.y - d.h / 2); } } S.objs.push(o); if (!e.shiftKey) { sel = o; placing = null; placingPreset = null; renderTabs(); } afterChange(); hintText(); return; }
   if (sel && catOf(sel.id).kind === 'ui') { const b = box(sel); if (Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18) { snapshot(); drag = { resize: true, moved: false, w0: b.w, h0: b.h, px: p.x, py: p.y, s0: sel.s || 1 }; return; } }
   const o = hit(p); sel = o; renderProps();
   if (o) { snapshot(); const q = catOf(o.id).kind === 'ui' ? p : wp(p); drag = { dx: q.x - o.x, dy: q.y - o.y, moved: false }; return; }
@@ -860,7 +927,7 @@ $('svClose').onclick = () => ($('saveBox').hidden = true);
 $('svPage').onclick = () => { savePageVersion($('svName').value.trim()); $('svName').value = ''; };
 $('svAll').onclick = () => { saveAllVersion($('svName').value.trim()); $('svName').value = ''; };
 $('svExport').onclick = async () => {
-  save(); const name = `島づくり_${new Date().toISOString().slice(0, 10)}.json`, blob = new Blob([JSON.stringify({ app: 'island-editor', v: 1, t: Date.now(), pages: PAGES, versions: versions() })], { type: 'application/json' });
+  save(); const name = `島づくり_${new Date().toISOString().slice(0, 10)}.json`, blob = new Blob([JSON.stringify({ app: 'island-editor', v: 1, t: Date.now(), pages: PAGES, versions: versions(), appSettings: APP })], { type: 'application/json' });
   try { const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; if (dl) { await dl.save({ filename: name, data: blob }); toast('書き出しました'); return; } } catch (e) { if (e && e.code === 'cancelled') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
 };
@@ -871,12 +938,43 @@ $('svFile').onchange = async (e) => {
     const d = JSON.parse(await f.text()); if (!d || !Array.isArray(d.pages)) throw 0;
     const how = confirm(`「${f.name}」には ${d.pages.length} ページあります。\nOK：今のページを全部置きかえる（今の状態は自動で保存します）\nキャンセル：今のページに足す`);
     putVersion({ id: uid(), t: Date.now(), label: '読み込む前の自動保存', all: true, pages: clone(PAGES) });
+    if (d.appSettings && (how || confirm('ファイルの共通スタイル・マイ部品も読み込みますか？（今のものと置きかわります）'))) { APP = Object.assign(deep(APP_DEF), d.appSettings); saveApp(); renderTabs(); }
     if (how) PAGES = d.pages.map(fixPage);
     else d.pages.forEach((P) => { let n = P.name, k = 2; while (PAGES.some((x) => x.name === n)) n = P.name + ' ' + k++; PAGES.push(fixPage({ ...P, name: n })); });
     if (Array.isArray(d.versions) && d.versions.length) ls.set('versions', [...versions(), ...d.versions.filter((v) => !versions().some((w) => w.id === v.id))].slice(0, 40));
     const to = how ? 0 : PAGES.length - d.pages.length; S = PAGES[to]; goPage(to); save(); renderSaves(); toast('読み込みました');
   } catch (err) { toast('このファイルは読めませんでした'); }
 };
+function renderApp() {
+  const used = (pid) => PAGES.reduce((a, P) => a + P.objs.filter((x) => x.preset === pid).length, 0), usedSt = (sid) => PAGES.reduce((a, P) => a + P.objs.filter((x) => x.st === sid).length, 0);
+  const fontSel = (v, attr, empty) => `<select ${attr}>${empty ? `<option value="">${empty}</option>` : ''}${FONTS.map(([f, t]) => `<option value="${f}" ${v === f ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+  $('appBody').innerHTML = `
+    <h4>マス目の大きさ（地面をぬる単位）</h4><div class="row2">${[1, 2, 3, 4].map((n) => `<button data-grid="${n}" class="${(APP.grid || 1) === n ? 'on' : ''}">${n}×${n}</button>`).join('')}</div>
+    <p class="note">全部のページで同じです。マス目の線もこの大きさになります（坂だけは1マスずつ）。</p>
+    <h4>基本の文字</h4><div class="row2">${fontSel(APP.font, 'id="apFont"')}</div>
+    <p class="note">ページで「アプリ共通」にしている文字は、全部これになります。</p>
+    <h4>文字スタイル</h4><p class="note">スタイルをつけた文字は、ここを変えると全部のページで変わります。大きさはスマホとパソコンで別々に決められます。</p>
+    ${APP.styles.map((x, i) => `<div class="st-row"><input value="${esc(x.name)}" data-stn="${i}" style="width:7em"><span>${fontSel(x.font, `data-stf="${i}"`, '基本の文字')}</span>
+      <select data-stc="${i}">${Object.entries(TC).map(([k, t]) => `<option value="${k}" ${x.tc === k ? 'selected' : ''}>${t}</option>`).join('')}</select>
+      <label>📱<input type="number" data-sts="${i}" data-dv="phone" value="${x.ts.phone}" min="10" max="120" style="width:4em"></label><label>🖥<input type="number" data-sts="${i}" data-dv="pc" value="${x.ts.pc || x.ts.phone}" min="10" max="120" style="width:4em"></label>
+      <small>${usedSt(x.sid)}か所</small><button data-std="${i}" class="mini" style="color:var(--acc)">消す</button>
+      <span class="st-prev" style="font:${FONT_W[x.font || APP.font] || 400} 18px '${x.font || APP.font}';color:${x.tc};background:${x.tc === '#fff' || x.tc === '#fff4dc' || x.tc === '#f3e7c4' ? '#7a6a55' : '#f3ecd9'}">あいう Aa 123</span></div>`).join('')}
+    <div class="row2"><button id="apAddSt">＋ スタイルを足す</button></div>
+    <h4>マイ部品</h4>${APP.presets.length ? APP.presets.map((p, i) => `<div class="st-row"><input value="${esc(p.name)}" data-pn="${i}" style="width:10em"><small>${esc((catOf(p.common.id) || { label: '' }).label)}・${used(p.pid)}か所</small><button data-pd="${i}" class="mini" style="color:var(--acc)">消す</button></div>`).join('') : '<p class="note">まだありません。物を選んで「マイ部品にする」を押すと、ここに入ります。</p>'}`;
+  const B = $('appBody'), re = () => { saveApp(); renderApp(); renderTabs(); renderProps(); };
+  B.querySelectorAll('[data-grid]').forEach((b) => (b.onclick = () => { APP.grid = +b.dataset.grid; re(); }));
+  $('apFont').onchange = (e) => { APP.font = e.target.value; re(); };
+  B.querySelectorAll('[data-stn]').forEach((x) => (x.onchange = () => { APP.styles[+x.dataset.stn].name = x.value.trim() || '名前なし'; re(); }));
+  B.querySelectorAll('[data-stf]').forEach((x) => (x.onchange = () => { APP.styles[+x.dataset.stf].font = x.value; re(); }));
+  B.querySelectorAll('[data-stc]').forEach((x) => (x.onchange = () => { APP.styles[+x.dataset.stc].tc = x.value; re(); }));
+  B.querySelectorAll('[data-sts]').forEach((x) => (x.onchange = () => { APP.styles[+x.dataset.sts].ts[x.dataset.dv] = Math.max(10, +x.value || 28); re(); }));
+  B.querySelectorAll('[data-std]').forEach((x) => (x.onclick = () => { const st = APP.styles[+x.dataset.std]; if (!confirm(`スタイル「${st.name}」を消しますか？（使っている文字は、今の見た目のまま残ります）`)) return; PAGES.forEach((P) => P.objs.forEach((o) => { if (o.st === st.sid) { delete o.st; o.ts = st.ts[curDev(P)] || st.ts.phone; o.tc = st.tc; if (st.font) o.font = st.font; } })); APP.styles.splice(+x.dataset.std, 1); save(); re(); }));
+  $('apAddSt').onclick = () => { APP.styles.push({ sid: uid(), name: '新しいスタイル', font: '', tc: '#4a3527', ts: { phone: 28, pc: 30 } }); re(); };
+  B.querySelectorAll('[data-pn]').forEach((x) => (x.onchange = () => { APP.presets[+x.dataset.pn].name = x.value.trim() || '名前なし'; re(); }));
+  B.querySelectorAll('[data-pd]').forEach((x) => (x.onclick = () => { const p = APP.presets[+x.dataset.pd]; if (!confirm(`マイ部品「${p.name}」を消しますか？（置いてある物は、そのまま残ります）`)) return; PAGES.forEach((P) => P.objs.forEach((o) => { if (o.preset === p.pid) delete o.preset; })); APP.presets.splice(+x.dataset.pd, 1); save(); re(); }));
+}
+$('appOpen').onclick = () => { $('appBox').hidden = false; renderApp(); };
+$('appClose').onclick = () => ($('appBox').hidden = true);
 $('pngBtn').onclick = async () => {
   const keep = [grid, sel]; grid = false; sel = null; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const blob = await new Promise((r) => cv.toBlob(r, 'image/png')); [grid, sel] = keep;
@@ -886,9 +984,10 @@ $('pngBtn').onclick = async () => {
 
 /* ---------- Claude へ送る ---------- */
 let CM = null; if (window.claude && window.claude.use) window.claude.use('comments').then((c) => (CM = c)).catch(() => {});
+function encodeApp() { return JSON.stringify({ grid: APP.grid, font: APP.font, styles: APP.styles, presets: APP.presets.map((p) => ({ pid: p.pid, name: p.name, ...p })) }); }
 function encodeAll() { const keepS = S; const out = PAGES.map((P) => { S = P; return encode(); }); S = keepS; return '[' + out.join(',\n') + ']'; }
 function encode() {
-  const keep = ['flip', 'role', 'act', 'anim', 'tool', 'wander', 'swim', 'layer', 'z', 'pause', 'w', 'h', 's', 'text', 'ts', 'tc', 'ta', 'val', 'pad', 'fx', 'link', 'font', 'uid', 'hide'];
+  const keep = ['flip', 'role', 'act', 'anim', 'tool', 'wander', 'swim', 'layer', 'z', 'pause', 'w', 'h', 's', 'text', 'ts', 'tc', 'ta', 'val', 'pad', 'fx', 'link', 'font', 'uid', 'hide', 'st', 'preset'];
   return JSON.stringify({ name: S.name, ...(isScreen() ? { screen: 1, device: S.device || 'phone', bg: S.bg, size: devOf(S).size, font: S.font, cam: S.cam, island: [S.w, S.h] } : {}), time: S.time, notes: S.notes && (S.notes.memo || S.notes.rules.length) ? S.notes : undefined, w: S.w, h: S.h, color: S.color, tiles: S.tiles.map((r) => r.join('')), objs: S.objs.map((o) => {
     const x = { id: o.id, x: Math.round(o.x), y: Math.round(o.y) }; keep.forEach((k) => { if (o[k] != null && o[k] !== false && o[k] !== '') x[k] = o[k] === true ? 1 : o[k]; });
     if (o.at) { const other = Object.fromEntries(Object.entries(o.at).filter(([k]) => k !== (S.device || 'phone'))); if (Object.keys(other).length) x.at = other; }
@@ -902,7 +1001,7 @@ $('sendGo').onclick = async () => {
   try {
     if ((await CM.canSendToClaude()) !== 'available') { $('sendStatus').textContent = '今は Claude が受け取れません。少ししてからもう一度'; b.disabled = false; return; }
     const note = $('sendNote').value.trim();
-    await CM.sendToClaude({ anchor: await CM.anchorFor($('stage')), text: $('sendAll').checked ? `【島づくりエディタ】全部のページ（${PAGES.map((P) => P.name).join('・')}）${note ? '\n→ ' + note : ''}\n${PAGES.map(rulesText).join('\n')}\n\n${encodeAll()}` : `【島づくりエディタ】${S.name}${note ? '\n→ ' + note : ''}\n${rulesText(S)}\n\n${encode()}` });
+    await CM.sendToClaude({ anchor: await CM.anchorFor($('stage')), text: $('sendAll').checked ? `【島づくりエディタ】全部のページ（${PAGES.map((P) => P.name).join('・')}）${note ? '\n→ ' + note : ''}\n${PAGES.map(rulesText).join('\n')}\n\n共通スタイル・マイ部品：${encodeApp()}\n\n${encodeAll()}` : `【島づくりエディタ】${S.name}${note ? '\n→ ' + note : ''}\n${rulesText(S)}\n\n共通スタイル・マイ部品：${encodeApp()}\n\n${encode()}` });
     $('sendBox').hidden = true; toast('Claude に送りました');
   } catch (e) { $('sendStatus').textContent = '送れませんでした（' + ((e && e.code) || 'error') + '）'; }
   b.disabled = false;
