@@ -106,7 +106,7 @@ body:not(.is-screen) #layerSeg { display: none !important; }
 <div class="app">
   <header>
     <h1>島づくりエディタ</h1>
-    <div class="seg" id="viewSeg" title="画面の大きさ（同じページのまま切りかえ）"><button data-view="phone">📱 スマホ</button><button data-view="pc">🖥 パソコン</button></div>
+    <div class="seg" id="viewSeg" title="このページの画面の大きさ（ページごと）"><button data-view="phone">📱 スマホ</button><button data-view="pc">🖥 パソコン</button></div>
     <div class="seg" id="layerSeg" title="さわるレイヤー（画面のページ）"><button data-layer2="all" class="on">全部</button><button data-layer2="island">🏝 島</button><button data-layer2="ui">バー・UI</button></div>
     <div class="seg" id="modes"><button data-mode="ground">地面をぬる</button><button data-mode="place" class="on">物を置く・動かす</button><button data-mode="play">お試し</button></div>
     <span class="sep"></span>
@@ -181,6 +181,8 @@ body:not(.is-screen) #layerSeg { display: none !important; }
     <button data-add="冒険日誌"><b>冒険日誌のお手本</b><small>カレンダー・この月の記録・おたより</small></button>
     <button data-add="ショップ"><b>ショップのお手本</b><small>棚の品物が動く・値札・買うボタン</small></button>
     <button data-add="クエストの紙"><b>クエストの紙のお手本</b><small>今日のクエスト・クリアボタン</small></button>
+    <button data-add="お手本：クエストクリア"><b>クエストクリア（星）</b><small>どれくらい大変だった？を自分の物差しで</small></button>
+    <button data-add="お手本：ごほうびショップ"><b>ごほうびショップ</b><small>自分で決めたごほうび・休みの宣言・おやすみ券</small></button>
     <button data-add="island"><b>島だけ</b><small>前と同じ、マス目の島づくり</small></button>
   </div>
   <div class="foot"><span></span><button id="pageNo">やめる</button></div>

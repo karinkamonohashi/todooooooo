@@ -269,3 +269,76 @@ window.ISE_PAGES = (uid) => {
     return { ...P, device: 'phone', alt: { pc: { tiles: Q.tiles, w: Q.w, h: Q.h } }, objs: out };
   });
 };
+
+/* ---------------- お手本（2026-12）：星でがんばりを認める・ごほうびと休み ----------------
+   スマホの並びで作ってある。パソコンにすると自動で並べる。文字は共通スタイル（st）を使う。 */
+window.ISE_SAMPLES = (uid) => {
+  const o = (id, x, y, ex = {}) => ({ uid: uid(), id, x, y, flip: false, spd: 1, role: '', ...ex });
+  const T = (text, x, y, w, h, st, ex = {}) => o('ui-text', x, y, { w, h, text, st, ...ex });
+  const water = () => Array.from({ length: 27 }, () => Array(40).fill(0));
+  const page = (name, bg, objs, memo, rules) => ({ name, screen: 1, device: 'phone', bg, w: 40, h: 27, color: 1, tiles: water(), isl: 1, cam: { phone: { x: 832, y: 0 } }, objs, notes: { memo, rules } });
+  const RED = '#b83a2e', GOLD = '#c98a12';
+  // パソコンの並び：見出しはまんなか、そのあとは左と右の2列に分ける
+  const pcLay = (P, cut1, cut2, dyR) => { P.objs.forEach((o) => { const L = { w: o.w, h: o.h, s: o.s };
+    if (o.y < cut1) Object.assign(L, { x: o.x + 890, y: o.y }); else if (o.y < cut2) Object.assign(L, { x: o.x + 420, y: o.y + 40 }); else Object.assign(L, { x: o.x + 1380, y: o.y - dyR });
+    Object.keys(L).forEach((k) => L[k] == null && delete L[k]); o.at = { pc: L }; }); return P; };
+
+  // クエストクリア：どれくらい大変だったかを、自分の物差しで
+  const faces = [['余裕', 2], ['ふつう', 4], ['がんばった', 6], ['限界だった', 8]];
+  const star = page('お手本：クエストクリア', '#47aba9', [
+    o('ui-banner', 60, 230, { w: 660, h: 900 }),
+    o('ui-ribbon-red', 150, 130, { w: 480, h: 128, text: 'クエストクリア！', st: 'h1' }),
+    T('皿洗い', 100, 330, 580, 64, 'h2'),
+    T('どれくらい大変だった？', 100, 400, 580, 52, 'body'),
+    ...faces.flatMap(([t, n], i) => [o(i === 3 ? 'ui2-btn9-yellow' : 'ui2-btn9-blue', 110 + (i % 2) * 290, 470 + Math.floor(i / 2) * 140, { w: 270, h: 120, text: `${t}\n★${n}`, st: i === 3 ? 'body' : 'btn' })]),
+    T('★★★★★★★★', 100, 760, 580, 60, 'h2', { tc: GOLD }),
+    T('疲れている日の皿洗いは、それだけで大仕事。', 100, 820, 580, 44, 'small'),
+    T('もらったもの', 100, 900, 580, 44, 'small', { ta: 'left' }),
+    o('ui-icon03', 110, 950, { s: 0.75 }), T('金 ×3', 170, 950, 150, 48, 'body', { ta: 'left' }),
+    o('ui-icon11', 340, 950, { s: 0.75 }), T('なかよし +8', 400, 950, 260, 48, 'body', { ta: 'left' }),
+    o('ui-avatar05', 40, 1170, { s: 0.75 }),
+    o('ui-paper', 250, 1180, { w: 490, h: 200, text: '限界だったのに、\nちゃんとやったんだね。\nえらいよ。今日はもう十分。', st: 'body', fx: 'bob' }),
+    o('ui2-btn9-blue', 240, 1440, { w: 300, h: 110, text: '閉じる', st: 'btn', link: 'ホーム' }),
+  ], '星は「お給料」じゃなくて「認める」ためのもの。拾い物はあまり増やさない（星8でも星1の3倍くらいまで）。', [
+    { when: '顔のボタンを押したとき', then: '★の数が出て、相棒がその大変さに合わせたひとことを言う。星が多いほど、なかよし度が少し多く上がる' },
+    { when: '★8が何日も続いたとき', then: '相棒が「最近ずっと大変そうだね。大丈夫？」と気づかう。責めない' },
+    { when: '1日の★の合計が多い日', then: '相棒が「今日はもう十分だよ」と言う。ときどき「おやすみ券」をくれる' },
+  ]);
+
+  // ごほうびショップ：自分で決めたごほうびを買う。休みはいつでも無料
+  const rewards = [['ケーキを買う', [['ui-icon03', 5]]], ['ゲーム1時間', [['ui-icon03', 3], ['ui-icon04', 2]]], ['欲しかった本', [['ui-icon03', 12]]]];
+  const shop = page('お手本：ごほうびショップ', '#4a3527', [
+    o('ui2-btn3-blue', 24, 30, { w: 300, h: 72, text: '　 島にもどる', st: 'btn', link: 'ホーム' }), o('ui-icon08', 40, 40, { s: 0.75, link: 'ホーム' }),
+    o('ui-ribbon-yellow', 150, 116, { w: 480, h: 128, text: 'ショップ', st: 'h2' }),
+    o('ui2-btn3-blue', 24, 266, { w: 232, h: 72, text: '島の飾り', st: 'btn' }),
+    o('ui2-btn3-yellow', 274, 266, { w: 232, h: 72, text: 'ごほうび', st: 'body' }),
+    o('ui2-btn3-blue', 524, 266, { w: 232, h: 72, text: '休み', st: 'btn' }),
+    o('ui2-carved3', 24, 362, { w: 732, h: 80 }),
+    o('ui-icon03', 44, 370, { s: 1 }), T('12', 108, 370, 70, 64, 'body', { ta: 'left' }),
+    o('ui-icon02', 180, 370, { s: 1 }), T('8', 244, 370, 60, 64, 'body', { ta: 'left' }),
+    o('ui-icon04', 300, 370, { s: 1 }), T('5', 364, 370, 60, 64, 'body', { ta: 'left' }),
+    T('冒険 214日目', 440, 370, 300, 64, 'small'),
+    ...rewards.flatMap(([t, cost], i) => { const y = 480 + i * 150; let x = 80; return [
+      o('ui-paper', 40, y, { w: 700, h: 132 }),
+      T(t, 80, y + 22, 420, 48, 'body', { ta: 'left' }),
+      ...cost.flatMap(([ic, n]) => { const a = [o(ic, x, y + 74, { s: 0.5 }), T('×' + n, x + 36, y + 74, 70, 32, 'small', { ta: 'left' })]; x += 120; return a; }),
+      o('ui2-btn3-blue', 560, y + 30, { w: 160, h: 72, text: '買う', st: 'btn' }),
+    ]; }),
+    o('ui2-btn3-yellow', 220, 940, { w: 340, h: 72, text: '＋ ごほうびを足す', st: 'body' }),
+    T('ごほうびと値段は、自分で決めます。', 40, 1020, 700, 40, 'small'),
+    o('ui-banner', 24, 1080, { w: 732, h: 420 }),
+    T('休み', 90, 1150, 600, 56, 'h2', { ta: 'left' }),
+    T('休むのも冒険。宣言するだけでOK。\n休みの日も1日に数えて、肉がもらえます。', 90, 1210, 600, 90, 'small', { ta: 'left' }),
+    o('ui2-btn9-blue', 140, 1320, { w: 500, h: 110, text: '今日は休みの日にする', st: 'btn' }),
+    o('ui-avatar05', 30, 1530, { s: 0.5 }),
+    o('ui-paper', 170, 1530, { w: 580, h: 120, text: 'これ、あげる。明日は休んでいいよ。\n（おやすみ券 1枚）', st: 'small', fx: 'bob' }),
+  ], '休みは買わせない。ごほうびは自分で値段を決める。島の飾りとはタブを分ける。', [
+    { when: '「今日は休みの日にする」を押したとき', then: '相棒が「いいね、ゆっくりしよ」と言う。休みの日も冒険1日として数え、肉（休息の拾い物）がもらえる。コストはなし' },
+    { when: 'おやすみ券をもらったとき', then: '★8が続いた日などに相棒がくれる。使うと次の日が休みの日になる' },
+    { when: '「＋ ごほうびを足す」を押したとき', then: '名前と値段（金・木・肉の組み合わせ）を自分で決めて足せる' },
+  ]);
+  pcLay(star, 230, 1150, 760); pcLay(shop, 460, 1075, 640);
+  // パソコンでは、戻るボタンは左上のまま
+  shop.objs.slice(0, 2).forEach((o) => { o.at.pc.x -= 890; });
+  return [star, shop];
+};
