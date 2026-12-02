@@ -205,9 +205,11 @@ function renderPages() {
   $('pages').querySelectorAll('[data-page]').forEach((b) => (b.onclick = () => goPage(+b.dataset.page, true)));
   $('addPage').onclick = () => { $('pageBox').hidden = false; };
 }
+function addAllSamples() { let n = 0; window.ISE_ALL_SAMPLES(uid).forEach((P) => { let nm = P.name, k = 2; while (PAGES.some((x) => x.name === nm)) nm = P.name + ' ' + k++; if (nm !== P.name) { const old = P.name; P.name = nm; } PAGES.push(fixPage(P)); n++; }); save(); renderPages(); toast(`お手本を${n}ページ足しました（スマホとパソコンの並びつき）`); }
 function addPage(kind) {
+  if (kind === 'allSamples') return addAllSamples();
   const dev = 'phone', tpl = window.ISE_PAGES(uid, dev), names = new Set(PAGES.map((x) => x.name));
-  let P = kind === 'blank' ? { name: '新しいページ', screen: 1, device: dev, bg: '#4a3527', w: 1, h: 1, color: 1, tiles: [[0]], objs: [] } : kind === 'island' ? starter() : JSON.parse(JSON.stringify(tpl.find((x) => x.name === kind || x.name === kind + '（PC）') || window.ISE_SAMPLES(uid).find((x) => x.name === kind)));
+  let P = kind === 'blank' ? { name: '新しいページ', screen: 1, device: dev, bg: '#4a3527', w: 1, h: 1, color: 1, tiles: [[0]], objs: [] } : kind === 'island' ? starter() : JSON.parse(JSON.stringify(tpl.find((x) => x.name === kind || x.name === kind + '（PC）') || window.ISE_SAMPLES(uid).find((x) => x.name === kind) || window.ISE_SAMPLES3(uid).find((x) => x.name === kind)));
   let n = P.name, k = 2; while (names.has(n)) n = P.name + ' ' + k++; P.name = n;
   PAGES.push(fixPage(P)); save(); goPage(PAGES.length - 1);
 }
@@ -241,6 +243,7 @@ async function boot() {
     Object.entries(ls.get('saved', {})).forEach(([n, v]) => { if (v && v.objs && !PAGES.some((x) => x.name === n)) PAGES.push({ ...v, name: n }); });
   }
   ls.set('pcAdded', true);
+  if (!ls.get('samples3', false)) { window.ISE_ALL_SAMPLES(uid).forEach((P) => { if (!PAGES.some((x) => x.name === P.name)) PAGES.push(P); }); ls.set('samples3', true); ls.set('samples2', true); }
   if (!ls.get('samples2', false)) { window.ISE_SAMPLES(uid).forEach((P) => { if (!PAGES.some((x) => x.name === P.name)) PAGES.push(P); }); ls.set('samples2', true); }
   // 前の版で「パソコン」にしただけのスマホのページは、スマホに戻す
   PAGES.forEach((P) => { if (P.screen && P.device === 'pc' && !P.alt && !P.objs.some((o) => o.at) && !/（PC）$/.test(P.name) && P.objs.every((o) => o.x < 800)) P.device = 'phone'; });
