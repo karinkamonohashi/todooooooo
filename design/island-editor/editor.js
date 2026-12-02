@@ -108,15 +108,35 @@ function toIslandLayer(P) {
 // 島の拡大：画面のページで、島（地面・島の物）をまとめて大きく見せる。UI はそのまま。全部のページ共通、スマホとパソコンで別々
 const ZOOMS = [1, 1.25, 1.5, 2, 2.5, 3];
 const kOf = (P = S) => (P && P.screen ? (APP.zoom && APP.zoom[P.device || 'phone']) || 1 : 1);
-function setIslandZoom(dev, k1) {
+function setIslandZoom(dev, k1, quiet) {
+  k1 = Math.max(0.5, Math.min(4, Math.round(k1 * 100) / 100));
   APP.zoom = APP.zoom || {}; const k0 = APP.zoom[dev] || 1; if (k0 === k1) return; const D = DEVICES[dev];
   PAGES.forEach((P) => { if (!P.screen || !P.cam || !P.cam[dev]) return; const c = P.cam[dev], mx = c.x + D.w / (2 * k0), my = c.y + D.h / (2 * k0); P.cam[dev] = { x: Math.round(mx - D.w / (2 * k1)), y: Math.round(my - D.h / (2 * k1)) }; });
-  APP.zoom[dev] = k1; saveApp(); save(); renderProps();
+  APP.zoom[dev] = k1; saveApp(); if (quiet) return; save(); renderProps();
+}
+// ---- 大きさの調整：どれもスライダー・数字・よく使う値で ----
+function sizeCtl(key, val, o) {
+  const { min, max, step, presets, unit = '倍', label = '' } = o, v = Math.round(val * 1000) / 1000;
+  return `<div class="szc" data-szc="${key}">${label ? `<span class="szl">${label}</span>` : ''}<input type="range" min="${min}" max="${max}" step="${step}" value="${v}"><input type="number" min="${min}" max="${max}" step="${step}" value="${v}"><span>${unit}</span></div>`
+    + (presets ? `<div class="szq">${presets.map((q) => `<button data-szq="${key}" data-v="${q}" class="${v === q ? 'on' : ''}">${q}${unit}</button>`).join('')}</div>` : '');
+}
+// apply(値, 確定か)：動かしている間は確定=false（欄は作り直さない）
+function sizeWire(el, key, apply) {
+  const box = el.querySelector(`[data-szc="${key}"]`); if (!box) return;
+  const r = box.querySelector('input[type=range]'), n = box.querySelector('input[type=number]');
+  let snapped = false; const snap1 = () => { if (!snapped) { snapshot(); snapped = true; } };
+  r.onpointerdown = snap1; r.onkeydown = snap1;
+  r.oninput = () => { snap1(); n.value = r.value; apply(+r.value, false); };
+  r.onchange = () => { apply(+r.value, true); snapped = false; };
+  n.onfocus = () => { snapped = false; snap1(); }; n.onchange = () => { const v = parseFloat(n.value); if (!(v > 0)) return; r.value = v; apply(v, true); };
+  el.querySelectorAll(`[data-szq="${key}"]`).forEach((b) => (b.onclick = () => { snapshot(); apply(+b.dataset.v, true); }));
 }
 function zoomRow() {
-  return `<div class="row2 zr">${Object.entries(DEVICES).map(([dv, d]) => `<span>${dv === 'pc' ? '🖥' : '📱'} ${d.label}</span>${ZOOMS.map((k) => `<button data-iz="${dv}:${k}" class="${((APP.zoom && APP.zoom[dv]) || 1) === k ? 'on' : ''}">${k}倍</button>`).join('')}`).join('<br>')}</div>`;
+  return `<div class="zr">${Object.entries(DEVICES).map(([dv, d]) => sizeCtl('iz-' + dv, (APP.zoom && APP.zoom[dv]) || 1, { min: 0.5, max: 4, step: 0.05, presets: ZOOMS, label: (dv === 'pc' ? '🖥 ' : '📱 ') + d.label })).join('')}</div>`;
 }
-function zoomWire(el) { el.querySelectorAll('[data-iz]').forEach((b) => (b.onclick = () => { const [dv, k] = b.dataset.iz.split(':'); setIslandZoom(dv, +k); if ($('appBox') && !$('appBox').hidden) renderApp(); })); }
+function zoomWire(el) {
+  Object.keys(DEVICES).forEach((dv) => sizeWire(el, 'iz-' + dv, (v, fin) => { setIslandZoom(dv, v, !fin); if (fin && $('appBox') && !$('appBox').hidden) renderApp(); }));
+}
 const camOf = (P) => (P && P.screen && P.cam ? P.cam[P.device || 'phone'] || { x: 0, y: 0 } : { x: 0, y: 0 });
 const islW = () => S.w * TILE, islH = () => S.h * TILE;
 let layerEdit = 'all';
@@ -644,7 +664,7 @@ function renderPropsMain() {
     ${isScreen() ? alignRow(o) : ''}
     ${presetRow(o)}
     ${noteLink(o)}${hideRow(o)}
-    <h3>大きさ</h3><div class="row">${[0.75, 1, 1.25, 1.5, 2, 3].map((k) => `<button data-ws="${k}" class="${(o.s || 1) === k ? 'on' : ''}" style="min-height:28px;padding:0 9px">${k}倍</button>`).join('')}</div>
+    <h3>大きさ</h3>${sizeCtl('ws', o.s || 1, { min: 0.25, max: 4, step: 0.05, presets: [0.75, 1, 1.25, 1.5, 2, 3] })}<p>Shift を押しながらピンチ（Ctrl＋Shift＋ホイール）でも変えられます。</p>
     <h3>重なり（レイヤー）</h3>
     <div class="roles"><button data-layer="ground" class="${layerOf(o, c) === 'ground' ? 'on' : ''}">地面に貼る</button><button data-layer="obj" class="${layerOf(o, c) === 'obj' ? 'on' : ''}">ふつう</button><button data-layer="sky" class="${layerOf(o, c) === 'sky' ? 'on' : ''}">空（いちばん上）</button></div>
     <div class="row"><button id="pBack">↑ 奥へ</button><b style="min-width:3em;text-align:center">${o.z ? (o.z > 0 ? '+' : '') + o.z : '自動'}</b><button id="pFront">↓ 手前へ</button><button id="pZ0">自動に戻す</button></div>
@@ -661,7 +681,7 @@ function renderPropsMain() {
   el.querySelectorAll('[data-layer]').forEach((b) => (b.onclick = () => { snapshot(); o.layer = b.dataset.layer === (c.layer || 'obj') ? undefined : b.dataset.layer; afterChange(); }));
   el.querySelectorAll('[data-recolor]').forEach((b) => (b.onclick = () => { snapshot(); o.id = b.dataset.recolor; upd(); }));
   if (isScreen()) alignWire(el, o);
-  el.querySelectorAll('[data-ws]').forEach((b) => (b.onclick = () => { snapshot(); o.s = +b.dataset.ws === 1 ? undefined : +b.dataset.ws; upd(); }));
+  sizeWire(el, 'ws', (v, fin) => { o.s = v === 1 ? undefined : v; RT.delete(o.uid); if (fin) upd(); else save(); });
   $('pBack').onclick = () => { snapshot(); o.z = (o.z || 0) - 16; afterChange(); };
   $('pFront').onclick = () => { snapshot(); o.z = (o.z || 0) + 16; afterChange(); };
   $('pZ0').onclick = () => { snapshot(); delete o.z; afterChange(); };
@@ -676,15 +696,15 @@ function renderPropsMain() {
 function renderUIProps(el) {
   const o = sel, c = catOf(o.id), d = dims(o, c), st = styleOf(o), T = st ? { ts: st.ts[curDev()] || st.ts.phone, tc: st.tc || c.tc || '#4a3527', font: st.font } : { ts: o.ts || 32, tc: o.tc || c.tc || '#4a3527', font: o.font };
   el.innerHTML = `<h2>${esc(c.label)}</h2><p>位置 ${o.x}, ${o.y}・大きさ ${d.w}×${d.h}</p>
-    ${c.slice || c.virtual ? `<h3>大きさ</h3><div class="row"><span>横</span><input type="number" id="uW" min="32" max="2000" step="8" value="${d.w}" style="width:5.5em"><span>縦</span><input type="number" id="uH" min="16" max="2000" step="8" value="${d.h}" style="width:5.5em"></div><div class="row"><button id="uReset">元の大きさ</button></div>`
-      : `<h3>大きさ</h3><div class="row">${[0.5, 1, 1.5, 2, 3, 4].map((k) => `<button data-s="${k}" class="${(o.s || 1) === k ? 'on' : ''}" style="min-height:28px;padding:0 9px">${k}倍</button>`).join('')}</div>`}
+    ${c.slice || c.virtual ? `<h3>大きさ</h3>${sizeCtl('uw', d.w, { min: 16, max: Math.max(2600, d.w), step: 1, unit: '', label: '横' })}${sizeCtl('uh', d.h, { min: 16, max: Math.max(1700, d.h), step: 1, unit: '', label: '縦' })}${sizeCtl('uk', 100, { min: 20, max: 300, step: 1, unit: '%', label: '全体', presets: [50, 75, 125, 150, 200] })}<div class="row"><button id="uReset">元の大きさ</button></div>`
+      : `<h3>大きさ</h3>${sizeCtl('us', o.s || 1, { min: 0.25, max: 6, step: 0.05, presets: [0.5, 1, 1.5, 2, 3, 4] })}`}
     <p>右下の黄色い四角をドラッグしても変えられます。</p>
     ${alignRow(o)}
     ${c.bar ? `<h3>ゲージの量</h3><div class="row"><input type="range" id="uVal" min="0" max="100" value="${o.val ?? 60}"><b id="uValV">${o.val ?? 60}%</b></div>` : ''}
     <h3>文字</h3><textarea id="uText" rows="3" style="width:100%;border:1.5px solid var(--line);border-radius:8px;padding:6px;font:inherit;background:var(--bg)" placeholder="文字（改行もできます）">${esc(o.text || '')}</textarea>
     <div class="row"><span>スタイル</span><select id="uSt"><option value="">なし（この物だけ）</option>${APP.styles.map((x) => `<option value="${x.sid}" ${o.st === x.sid ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></div>
     ${st ? `<p style="color:var(--acc)">下の大きさ・色・種類を変えると、全部のページの「${esc(st.name)}」が変わります。</p>` : '<p>スタイルを選ぶと、全部のページで文字の大きさ・色・種類がそろいます。</p>'}
-    <div class="row"><span>文字の大きさ</span><input type="range" id="uTs" min="12" max="96" step="2" value="${T.ts}"><b id="uTsV">${T.ts}</b></div>
+    ${sizeCtl('uts', T.ts, { min: 10, max: 120, step: 1, unit: '', label: '文字の大きさ', presets: [20, 24, 28, 32, 40, 48] })}
     <div class="row">${Object.entries(TC).map(([k, t]) => `<button data-tc="${k}" class="${T.tc === k ? 'on' : ''}" style="min-height:28px;padding:0 8px"><i style="display:inline-block;width:12px;height:12px;border-radius:3px;border:1px solid #0003;vertical-align:-1px;background:${k}"></i> ${t}</button>`).join('')}</div>
     <div class="row"><span>種類</span><select id="uFont"><option value="">ページの基本（${esc((FONTS.find((f) => f[0] === (S.font || APP.font)) || FONTS[0])[1])}）</option>${FONTS.map(([f, t]) => `<option value="${f}" ${T.font === f ? 'selected' : ''}>${t}</option>`).join('')}</select></div>
     <div class="row"><button data-ta="center" class="${o.ta !== 'left' ? 'on' : ''}">まんなか</button><button data-ta="left" class="${o.ta === 'left' ? 'on' : ''}">左よせ</button><span>余白</span><input type="number" id="uPad" min="0" max="300" step="4" value="${o.pad ?? ''}" placeholder="自動" style="width:4.5em"></div>
@@ -698,13 +718,17 @@ function renderUIProps(el) {
     <p>UI部品は、あとから置いた物ほど手前に出ます（島の物より上）。</p>
     <h3>向き・ほか</h3><div class="row"><button id="pFlip" class="${o.flip ? 'on' : ''}">左右反転</button><button id="pDup">複製</button><button id="pDel" style="color:var(--acc)">削除</button></div>
     ${c.color ? `<div class="row"><span>色</span>${CAT.filter((x) => x.base === c.base).map((x) => `<button data-recolor="${x.id}" class="${x.id === c.id ? 'on' : ''}" style="min-height:28px;padding:0 8px">${{ blue: '青', red: '赤', yellow: '黄', purple: '紫', black: '黒' }[x.color]}</button>`).join('')}</div>` : ''}`;
-  const num = (id, k) => { const r = $(id); if (r) { r.onfocus = snapshot; r.onchange = () => { o[k] = Math.max(16, +r.value | 0); afterChange(); }; } };
-  num('uW', 'w'); num('uH', 'h');
+  const fin = (f) => (f ? afterChange() : save());
+  sizeWire(el, 'uw', (v, f) => { o.w = Math.max(16, Math.round(v)); fin(f); });
+  sizeWire(el, 'uh', (v, f) => { o.h = Math.max(16, Math.round(v)); fin(f); });
+  // 全体：縦横の比をそのままに、まんなかを中心に大きく・小さく（％は今の大きさに対して）
+  const base = { w: d.w, h: d.h, x: o.x, y: o.y };
+  sizeWire(el, 'uk', (v, f) => { const w = Math.max(16, Math.round(base.w * v / 100)), h = Math.max(16, Math.round(base.h * v / 100)); o.x = Math.round(base.x + (base.w - w) / 2); o.y = Math.round(base.y + (base.h - h) / 2); o.w = w; o.h = h; if (c.virtual && o.ts) o.ts = Math.round(o.ts * v / 100); fin(f); });
+  sizeWire(el, 'us', (v, f) => { const w0 = d.w, h0 = d.h; o.s = v; const d1 = dims(o, c); o.x = Math.round(o.x + (w0 - d1.w) / 2); o.y = Math.round(o.y + (h0 - d1.h) / 2); fin(f); });
   if ($('uReset')) $('uReset').onclick = () => { snapshot(); o.w = c.fw; o.h = c.fh; afterChange(); };
-  el.querySelectorAll('[data-s]').forEach((b) => (b.onclick = () => { snapshot(); o.s = +b.dataset.s; afterChange(); }));
   if ($('uVal')) { $('uVal').onpointerdown = snapshot; $('uVal').oninput = (e) => { o.val = +e.target.value; $('uValV').textContent = o.val + '%'; save(); }; }
   $('uText').onfocus = snapshot; $('uText').oninput = (e) => { o.text = e.target.value; save(); };
-  $('uTs').onpointerdown = snapshot; $('uTs').oninput = (e) => { const v = +e.target.value; if (st) { st.ts[curDev()] = v; saveApp(); } else o.ts = v; $('uTsV').textContent = v; save(); };
+  sizeWire(el, 'uts', (v, f) => { v = Math.round(v); if (st) { st.ts[curDev()] = v; saveApp(); } else o.ts = v; f ? afterChange() : save(); });
   $('uSt').onchange = (e) => { snapshot(); o.st = e.target.value || undefined; if (o.st) { delete o.ts; delete o.tc; delete o.font; } afterChange(); };
   el.querySelectorAll('[data-tc]').forEach((b) => (b.onclick = () => { snapshot(); if (st) { st.tc = b.dataset.tc; saveApp(); } else o.tc = b.dataset.tc; afterChange(); }));
   el.querySelectorAll('[data-ufx]').forEach((b) => (b.onclick = () => { snapshot(); o.fx = b.dataset.ufx || undefined; afterChange(); }));
@@ -891,7 +915,31 @@ function zoomAt(z, cx, cy) {
   const n = cv.getBoundingClientRect(); st.scrollLeft += n.left + fx * n.width - cx; st.scrollTop += n.top + fy * n.height - cy;
 }
 $('zIn').onclick = () => zoomAt(zoom * 1.25); $('zOut').onclick = () => zoomAt(zoom / 1.25); $('zLabel').onclick = () => fitZoom();
-$('stage').addEventListener('wheel', (e) => { if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault(); zoomAt(zoom * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0025)), e.clientX, e.clientY); }, { passive: false });
+let pinchT = 0, pinchTimer = null;
+function scaleSel(f) {
+  const o = sel, c = catOf(o.id), d = dims(o, c);
+  if (c.kind !== 'ui') o.s = Math.max(0.25, Math.min(4, (o.s || 1) * f));
+  else if (c.slice || c.virtual) { const w = Math.max(16, Math.round(d.w * f)), h = Math.max(16, Math.round(d.h * f)); o.x = Math.round(o.x + (d.w - w) / 2); o.y = Math.round(o.y + (d.h - h) / 2); o.w = w; o.h = h; if (c.virtual && o.ts) o.ts = Math.max(8, o.ts * f); }
+  else { o.s = Math.max(0.25, Math.min(6, (o.s || 1) * f)); const d1 = dims(o, c); o.x = Math.round(o.x + (d.w - d1.w) / 2); o.y = Math.round(o.y + (d.h - d1.h) / 2); }
+  RT.delete(o.uid);
+}
+$('stage').addEventListener('wheel', (e) => {
+  if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault();
+  const dy = e.deltaY || e.deltaX, f = Math.exp(-dy * (e.deltaMode ? 0.05 : 0.0025));
+  if (e.shiftKey && (sel || (isScreen() && layerEdit === 'island'))) {
+    if (Date.now() - pinchT > 500) snapshot(); pinchT = Date.now();
+    if (sel) scaleSel(f); else setIslandZoom(curDev(), ((APP.zoom && APP.zoom[curDev()]) || 1) * f, true);
+    save(); clearTimeout(pinchTimer); pinchTimer = setTimeout(() => renderProps(), 250); return;
+  }
+  zoomAt(zoom * f, e.clientX, e.clientY);
+}, { passive: false });
+// タブレット：2本指のピンチで拡大・縮小（物を選んでいれば、その物の大きさ）
+const touches = new Map(); let pinch0 = null;
+$('stage').addEventListener('pointerdown', (e) => { if (e.pointerType !== 'touch') return; touches.set(e.pointerId, [e.clientX, e.clientY]); if (touches.size === 2) { const [a, b] = [...touches.values()]; pinch0 = { d: Math.hypot(a[0] - b[0], a[1] - b[1]), z: zoom, cx: (a[0] + b[0]) / 2, cy: (a[1] + b[1]) / 2, last: 1 }; drag = null; painting = false; if (sel) snapshot(); e.stopPropagation(); } }, true);
+$('stage').addEventListener('pointermove', (e) => { if (!touches.has(e.pointerId)) return; touches.set(e.pointerId, [e.clientX, e.clientY]); if (!pinch0 || touches.size < 2) return; e.stopPropagation(); const [a, b] = [...touches.values()], k = Math.hypot(a[0] - b[0], a[1] - b[1]) / pinch0.d;
+  if (sel) { scaleSel(k / pinch0.last); pinch0.last = k; save(); } else zoomAt(pinch0.z * k, pinch0.cx, pinch0.cy); }, true);
+const touchEnd = (e) => { if (!touches.has(e.pointerId)) return; touches.delete(e.pointerId); if (touches.size < 2 && pinch0) { pinch0 = null; renderProps(); } };
+$('stage').addEventListener('pointerup', touchEnd, true); $('stage').addEventListener('pointercancel', touchEnd, true);
 let spaceDown = false, stagePan = null;
 addEventListener('keydown', (e) => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
