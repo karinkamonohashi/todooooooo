@@ -1,7 +1,7 @@
 # Tiny Swords 全ファイル一覧（PNG）
 
 色ちがい（青・赤・黄・紫・黒）は1行にまとめた。「入」はエディタに入っている数／全部の数。
-合計 607 ファイル中、エディタに入っているのは 425 ファイル。
+合計 607 ファイル中、エディタに入っているのは 592 ファイル。
 
 | パック | ファイル | 大きさ | コマ | 入 |
 |---|---|---|---|---|
@@ -81,71 +81,71 @@
 | Free Pack | Terrain/Tileset/Tilemap_color5.png | 576×384 | シート | 1/1 |
 | Free Pack | Terrain/Tileset/Water Background color.png | 64×64 |  | 0/1 |
 | Free Pack | Terrain/Tileset/Water Foam.png | 3072×192 | 16コマ（192×192） | 1/1 |
-| Free Pack | UI Elements/UI Banners from the store page/Banner/Banner.png | 704×512 | シート | 0/1 |
-| Free Pack | UI Elements/UI Banners from the store page/Banner/Slots.png | 320×320 | シート | 0/1 |
-| Free Pack | UI Elements/UI Banners from the store page/Ribbons/Ribbon_＊.png | 960×576 | シート | 0/5 |
-| Free Pack | UI Elements/UI Elements/Banners/Banner.png | 448×448 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Banners/Banner_Slots.png | 192×192 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Bars/BigBar_Base.png | 320×64 | 5コマ（64×64） | 0/1 |
-| Free Pack | UI Elements/UI Elements/Bars/BigBar_Fill.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Bars/SmallBar_Base.png | 320×64 | 5コマ（64×64） | 0/1 |
-| Free Pack | UI Elements/UI Elements/Bars/SmallBar_Fill.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Buttons/Big＊Button_Pressed.png | 320×320 | シート | 0/2 |
-| Free Pack | UI Elements/UI Elements/Buttons/Big＊Button_Regular.png | 320×320 | シート | 0/2 |
-| Free Pack | UI Elements/UI Elements/Buttons/Small＊RoundButton_Pressed.png | 128×128 | シート | 0/2 |
-| Free Pack | UI Elements/UI Elements/Buttons/Small＊RoundButton_Regular.png | 128×128 | シート | 0/2 |
-| Free Pack | UI Elements/UI Elements/Buttons/Small＊SquareButton_Pressed.png | 128×128 | シート | 0/2 |
-| Free Pack | UI Elements/UI Elements/Buttons/Small＊SquareButton_Regular.png | 128×128 | シート | 0/2 |
-| Free Pack | UI Elements/UI Elements/Buttons/TinyRound＊Button.png | 64×64 |  | 0/2 |
-| Free Pack | UI Elements/UI Elements/Buttons/TinySquare＊Button.png | 64×64 |  | 0/2 |
-| Free Pack | UI Elements/UI Elements/Cursors/Cursor_01.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Cursors/Cursor_02.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Cursors/Cursor_03.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Cursors/Cursor_04.png | 128×128 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_01.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_02.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_03.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_04.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_05.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_06.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_07.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_08.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_09.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_10.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_11.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_12.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_13.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_14.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_15.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_16.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_17.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_18.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_19.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_20.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_21.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_22.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_23.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_24.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_25.png | 256×256 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Icons/Icon_01.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Icons/Icon_02.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Icons/Icon_03.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Icons/Icon_04.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Icons/Icon_05.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Icons/Icon_06.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Icons/Icon_07.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Icons/Icon_08.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Icons/Icon_09.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Icons/Icon_10.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Icons/Icon_11.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Icons/Icon_12.png | 64×64 |  | 0/1 |
-| Free Pack | UI Elements/UI Elements/Papers/RegularPaper.png | 320×320 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Papers/SpecialPaper.png | 320×320 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Ribbons/BigRibbons.png | 448×640 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Ribbons/SmallRibbons.png | 320×640 | 縦2コマ | 0/1 |
-| Free Pack | UI Elements/UI Elements/Swords/Swords.png | 448×640 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Wood Table/WoodTable.png | 448×448 | シート | 0/1 |
-| Free Pack | UI Elements/UI Elements/Wood Table/WoodTable_Slots.png | 192×192 | シート | 0/1 |
+| Free Pack | UI Elements/UI Banners from the store page/Banner/Banner.png | 704×512 | シート | 1/1 |
+| Free Pack | UI Elements/UI Banners from the store page/Banner/Slots.png | 320×320 | シート | 1/1 |
+| Free Pack | UI Elements/UI Banners from the store page/Ribbons/Ribbon_＊.png | 960×576 | シート | 5/5 |
+| Free Pack | UI Elements/UI Elements/Banners/Banner.png | 448×448 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Banners/Banner_Slots.png | 192×192 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Bars/BigBar_Base.png | 320×64 | 5コマ（64×64） | 1/1 |
+| Free Pack | UI Elements/UI Elements/Bars/BigBar_Fill.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Bars/SmallBar_Base.png | 320×64 | 5コマ（64×64） | 1/1 |
+| Free Pack | UI Elements/UI Elements/Bars/SmallBar_Fill.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Buttons/Big＊Button_Pressed.png | 320×320 | シート | 2/2 |
+| Free Pack | UI Elements/UI Elements/Buttons/Big＊Button_Regular.png | 320×320 | シート | 2/2 |
+| Free Pack | UI Elements/UI Elements/Buttons/Small＊RoundButton_Pressed.png | 128×128 | シート | 2/2 |
+| Free Pack | UI Elements/UI Elements/Buttons/Small＊RoundButton_Regular.png | 128×128 | シート | 2/2 |
+| Free Pack | UI Elements/UI Elements/Buttons/Small＊SquareButton_Pressed.png | 128×128 | シート | 2/2 |
+| Free Pack | UI Elements/UI Elements/Buttons/Small＊SquareButton_Regular.png | 128×128 | シート | 2/2 |
+| Free Pack | UI Elements/UI Elements/Buttons/TinyRound＊Button.png | 64×64 |  | 2/2 |
+| Free Pack | UI Elements/UI Elements/Buttons/TinySquare＊Button.png | 64×64 |  | 2/2 |
+| Free Pack | UI Elements/UI Elements/Cursors/Cursor_01.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Cursors/Cursor_02.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Cursors/Cursor_03.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Cursors/Cursor_04.png | 128×128 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_01.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_02.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_03.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_04.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_05.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_06.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_07.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_08.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_09.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_10.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_11.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_12.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_13.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_14.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_15.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_16.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_17.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_18.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_19.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_20.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_21.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_22.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_23.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_24.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Human Avatars/Avatars_25.png | 256×256 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Icons/Icon_01.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Icons/Icon_02.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Icons/Icon_03.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Icons/Icon_04.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Icons/Icon_05.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Icons/Icon_06.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Icons/Icon_07.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Icons/Icon_08.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Icons/Icon_09.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Icons/Icon_10.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Icons/Icon_11.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Icons/Icon_12.png | 64×64 |  | 1/1 |
+| Free Pack | UI Elements/UI Elements/Papers/RegularPaper.png | 320×320 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Papers/SpecialPaper.png | 320×320 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Ribbons/BigRibbons.png | 448×640 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Ribbons/SmallRibbons.png | 320×640 | 縦2コマ | 1/1 |
+| Free Pack | UI Elements/UI Elements/Swords/Swords.png | 448×640 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Wood Table/WoodTable.png | 448×448 | シート | 1/1 |
+| Free Pack | UI Elements/UI Elements/Wood Table/WoodTable_Slots.png | 192×192 | シート | 1/1 |
 | Free Pack | Units/＊ Units/Archer/Archer_Idle.png | 1152×192 | 6コマ（192×192） | 5/5 |
 | Free Pack | Units/＊ Units/Archer/Archer_Run.png | 768×192 | 4コマ（192×192） | 5/5 |
 | Free Pack | Units/＊ Units/Archer/Archer_Shoot.png | 1536×192 | 8コマ（192×192） | 5/5 |
@@ -263,69 +263,69 @@
 | 旧版 010 | Terrain/Water/Rocks/Rocks_02.png | 1024×128 | 8コマ（128×128） | 1/1 |
 | 旧版 010 | Terrain/Water/Rocks/Rocks_03.png | 1024×128 | 8コマ（128×128） | 1/1 |
 | 旧版 010 | Terrain/Water/Rocks/Rocks_04.png | 1024×128 | 8コマ（128×128） | 1/1 |
-| 旧版 010 | UI/Banners/Banner_Connection_Down.png | 192×192 | シート | 0/1 |
-| 旧版 010 | UI/Banners/Banner_Connection_Left.png | 192×192 | シート | 0/1 |
-| 旧版 010 | UI/Banners/Banner_Connection_Right.png | 192×192 | シート | 0/1 |
-| 旧版 010 | UI/Banners/Banner_Connection_Up.png | 192×192 | シート | 0/1 |
-| 旧版 010 | UI/Banners/Banner_Horizontal.png | 192×192 | シート | 0/1 |
-| 旧版 010 | UI/Banners/Banner_Vertical.png | 192×192 | シート | 0/1 |
-| 旧版 010 | UI/Banners/Carved_3Slides.png | 192×64 | 3コマ（64×64） | 0/1 |
-| 旧版 010 | UI/Banners/Carved_9Slides.png | 192×192 | シート | 0/1 |
-| 旧版 010 | UI/Banners/Carved_Regular.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Buttons/Button_＊.png | 64×64 |  | 0/2 |
-| 旧版 010 | UI/Buttons/Button_＊_3Slides.png | 192×64 | 3コマ（64×64） | 0/2 |
-| 旧版 010 | UI/Buttons/Button_＊_3Slides_Pressed.png | 192×64 | 3コマ（64×64） | 0/2 |
-| 旧版 010 | UI/Buttons/Button_＊_9Slides.png | 192×192 | シート | 0/2 |
-| 旧版 010 | UI/Buttons/Button_＊_9Slides_Pressed.png | 192×192 | シート | 0/2 |
-| 旧版 010 | UI/Buttons/Button_＊_Pressed.png | 64×64 |  | 0/2 |
-| 旧版 010 | UI/Buttons/Button_Disable.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Buttons/Button_Disable_3Slides.png | 192×64 | 3コマ（64×64） | 0/1 |
-| 旧版 010 | UI/Buttons/Button_Disable_9Slides.png | 192×192 | シート | 0/1 |
-| 旧版 010 | UI/Buttons/Button_Hover.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Buttons/Button_Hover_3Slides.png | 192×64 | 3コマ（64×64） | 0/1 |
-| 旧版 010 | UI/Buttons/Button_Hover_9Slides.png | 192×192 | シート | 0/1 |
-| 旧版 010 | UI/Icons/Disable_01.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Disable_02.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Disable_03.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Disable_04.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Disable_05.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Disable_06.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Disable_07.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Disable_08.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Disable_09.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Disable_10.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Pressed_01.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Pressed_02.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Pressed_03.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Pressed_04.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Pressed_05.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Pressed_06.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Pressed_07.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Pressed_08.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Pressed_09.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Pressed_10.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Regular_01.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Regular_02.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Regular_03.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Regular_04.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Regular_05.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Regular_06.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Regular_07.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Regular_08.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Regular_09.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Icons/Regular_10.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Pointers/01.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Pointers/02.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Pointers/03.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Pointers/04.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Pointers/05.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Pointers/06.png | 64×64 |  | 0/1 |
-| 旧版 010 | UI/Ribbons/Ribbon_＊_3Slides.png | 192×64 | 3コマ（64×64） | 0/3 |
-| 旧版 010 | UI/Ribbons/Ribbon_＊_Connection_Down.png | 64×64 |  | 0/3 |
-| 旧版 010 | UI/Ribbons/Ribbon_＊_Connection_Down_Pressed.png | 64×64 |  | 0/3 |
-| 旧版 010 | UI/Ribbons/Ribbon_＊_Connection_Left.png | 64×64 |  | 0/3 |
-| 旧版 010 | UI/Ribbons/Ribbon_＊_Connection_Left_Pressed.png | 64×64 |  | 0/3 |
-| 旧版 010 | UI/Ribbons/Ribbon_＊_Connection_Right.png | 64×64 |  | 0/3 |
-| 旧版 010 | UI/Ribbons/Ribbon_＊_Connection_Right_Pressed.png | 64×64 |  | 0/3 |
-| 旧版 010 | UI/Ribbons/Ribbon_＊_Connection_Up.png | 64×64 |  | 0/3 |
-| 旧版 010 | UI/Ribbons/Ribbon_＊_Connection_Up_Pressed.png | 64×64 |  | 0/3 |
+| 旧版 010 | UI/Banners/Banner_Connection_Down.png | 192×192 | シート | 1/1 |
+| 旧版 010 | UI/Banners/Banner_Connection_Left.png | 192×192 | シート | 1/1 |
+| 旧版 010 | UI/Banners/Banner_Connection_Right.png | 192×192 | シート | 1/1 |
+| 旧版 010 | UI/Banners/Banner_Connection_Up.png | 192×192 | シート | 1/1 |
+| 旧版 010 | UI/Banners/Banner_Horizontal.png | 192×192 | シート | 1/1 |
+| 旧版 010 | UI/Banners/Banner_Vertical.png | 192×192 | シート | 1/1 |
+| 旧版 010 | UI/Banners/Carved_3Slides.png | 192×64 | 3コマ（64×64） | 1/1 |
+| 旧版 010 | UI/Banners/Carved_9Slides.png | 192×192 | シート | 1/1 |
+| 旧版 010 | UI/Banners/Carved_Regular.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Buttons/Button_＊.png | 64×64 |  | 2/2 |
+| 旧版 010 | UI/Buttons/Button_＊_3Slides.png | 192×64 | 3コマ（64×64） | 2/2 |
+| 旧版 010 | UI/Buttons/Button_＊_3Slides_Pressed.png | 192×64 | 3コマ（64×64） | 2/2 |
+| 旧版 010 | UI/Buttons/Button_＊_9Slides.png | 192×192 | シート | 2/2 |
+| 旧版 010 | UI/Buttons/Button_＊_9Slides_Pressed.png | 192×192 | シート | 2/2 |
+| 旧版 010 | UI/Buttons/Button_＊_Pressed.png | 64×64 |  | 2/2 |
+| 旧版 010 | UI/Buttons/Button_Disable.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Buttons/Button_Disable_3Slides.png | 192×64 | 3コマ（64×64） | 1/1 |
+| 旧版 010 | UI/Buttons/Button_Disable_9Slides.png | 192×192 | シート | 1/1 |
+| 旧版 010 | UI/Buttons/Button_Hover.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Buttons/Button_Hover_3Slides.png | 192×64 | 3コマ（64×64） | 1/1 |
+| 旧版 010 | UI/Buttons/Button_Hover_9Slides.png | 192×192 | シート | 1/1 |
+| 旧版 010 | UI/Icons/Disable_01.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Disable_02.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Disable_03.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Disable_04.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Disable_05.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Disable_06.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Disable_07.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Disable_08.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Disable_09.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Disable_10.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Pressed_01.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Pressed_02.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Pressed_03.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Pressed_04.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Pressed_05.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Pressed_06.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Pressed_07.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Pressed_08.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Pressed_09.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Pressed_10.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Regular_01.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Regular_02.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Regular_03.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Regular_04.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Regular_05.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Regular_06.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Regular_07.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Regular_08.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Regular_09.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Icons/Regular_10.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Pointers/01.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Pointers/02.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Pointers/03.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Pointers/04.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Pointers/05.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Pointers/06.png | 64×64 |  | 1/1 |
+| 旧版 010 | UI/Ribbons/Ribbon_＊_3Slides.png | 192×64 | 3コマ（64×64） | 3/3 |
+| 旧版 010 | UI/Ribbons/Ribbon_＊_Connection_Down.png | 64×64 |  | 3/3 |
+| 旧版 010 | UI/Ribbons/Ribbon_＊_Connection_Down_Pressed.png | 64×64 |  | 3/3 |
+| 旧版 010 | UI/Ribbons/Ribbon_＊_Connection_Left.png | 64×64 |  | 3/3 |
+| 旧版 010 | UI/Ribbons/Ribbon_＊_Connection_Left_Pressed.png | 64×64 |  | 3/3 |
+| 旧版 010 | UI/Ribbons/Ribbon_＊_Connection_Right.png | 64×64 |  | 3/3 |
+| 旧版 010 | UI/Ribbons/Ribbon_＊_Connection_Right_Pressed.png | 64×64 |  | 3/3 |
+| 旧版 010 | UI/Ribbons/Ribbon_＊_Connection_Up.png | 64×64 |  | 3/3 |
+| 旧版 010 | UI/Ribbons/Ribbon_＊_Connection_Up_Pressed.png | 64×64 |  | 3/3 |

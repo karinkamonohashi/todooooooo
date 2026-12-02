@@ -76,6 +76,8 @@ header h1 { margin: 0 6px 0 0; font-size: 18px; font-weight: 800; white-space: n
 .bk figure { margin: 0; width: 112px; display: grid; justify-items: center; gap: 4px; padding: 8px 4px; border-radius: 10px; background: var(--panel2); }
 .bk figure > i { display: block; background-repeat: no-repeat; }
 .bk figcaption { font-size: 11px; text-align: center; line-height: 1.3; } .bk figcaption span { color: var(--mute); }
+body.is-screen [data-mode=ground], body.is-screen #stageOn, body.is-screen .mapsize, body.is-screen .tilecol { display: none !important; }
+.tabs button[data-tab^="UI"] { border-style: dashed; }
 @media (max-width: 1000px) { .app { grid-template-columns: 200px minmax(0, 1fr) 240px; } }
 </style>
 
@@ -84,8 +86,8 @@ header h1 { margin: 0 6px 0 0; font-size: 18px; font-weight: 800; white-space: n
     <h1>島づくりエディタ</h1>
     <div class="seg" id="modes"><button data-mode="ground">地面をぬる</button><button data-mode="place" class="on">物を置く・動かす</button><button data-mode="play">お試し</button></div>
     <span class="sep"></span>
-    <label>地面の色 <select id="tileColor"><option value="1">みどり</option><option value="2">きみどり</option><option value="3">あおみどり</option><option value="4">きいろ</option><option value="5">ちゃいろ</option></select></label>
-    <label>広さ <input type="number" id="mapW" min="4" max="30"> × <input type="number" id="mapH" min="4" max="30"> マス</label>
+    <label class="tilecol">地面の色 <select id="tileColor"><option value="1">みどり</option><option value="2">きみどり</option><option value="3">あおみどり</option><option value="4">きいろ</option><option value="5">ちゃいろ</option></select></label>
+    <label class="mapsize">広さ <input type="number" id="mapW" min="4" max="30"> × <input type="number" id="mapH" min="4" max="30"> マス</label>
     <div class="seg"><button id="zOut" aria-label="縮小">－</button><button id="zLabel" disabled style="min-width:4em">100%</button><button id="zIn" aria-label="拡大">＋</button></div>
     <button id="gridBtn" class="on">マス目</button>
     <span class="sep"></span>
