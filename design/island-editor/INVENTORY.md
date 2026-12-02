@@ -1,7 +1,7 @@
 # Tiny Swords 全ファイル一覧（PNG）
 
 色ちがい（青・赤・黄・紫・黒）は1行にまとめた。「入」はエディタに入っている数／全部の数。
-合計 607 ファイル中、エディタに入っているのは 153 ファイル。
+合計 607 ファイル中、エディタに入っているのは 425 ファイル。
 
 | パック | ファイル | 大きさ | コマ | 入 |
 |---|---|---|---|---|
@@ -13,14 +13,14 @@
 | Free Pack | Buildings/＊ Buildings/House3.png | 128×192 | シート | 5/5 |
 | Free Pack | Buildings/＊ Buildings/Monastery.png | 192×320 | シート | 5/5 |
 | Free Pack | Buildings/＊ Buildings/Tower.png | 128×256 | 縦2コマ | 5/5 |
-| Free Pack | Particle FX/Dust_01.png | 512×64 | 8コマ（64×64） | 0/1 |
-| Free Pack | Particle FX/Dust_02.png | 640×64 | 10コマ（64×64） | 0/1 |
-| Free Pack | Particle FX/Explosion_01.png | 1536×192 | 8コマ（192×192） | 0/1 |
-| Free Pack | Particle FX/Explosion_02.png | 1920×192 | 10コマ（192×192） | 0/1 |
+| Free Pack | Particle FX/Dust_01.png | 512×64 | 8コマ（64×64） | 1/1 |
+| Free Pack | Particle FX/Dust_02.png | 640×64 | 10コマ（64×64） | 1/1 |
+| Free Pack | Particle FX/Explosion_01.png | 1536×192 | 8コマ（192×192） | 1/1 |
+| Free Pack | Particle FX/Explosion_02.png | 1920×192 | 10コマ（192×192） | 1/1 |
 | Free Pack | Particle FX/Fire_01.png | 512×64 | 8コマ（64×64） | 1/1 |
 | Free Pack | Particle FX/Fire_02.png | 640×64 | 10コマ（64×64） | 1/1 |
 | Free Pack | Particle FX/Fire_03.png | 768×64 | 12コマ（64×64） | 1/1 |
-| Free Pack | Particle FX/Water Splash.png | 1728×192 | 9コマ（192×192） | 0/1 |
+| Free Pack | Particle FX/Water Splash.png | 1728×192 | 9コマ（192×192） | 1/1 |
 | Free Pack | Terrain/Decorations/Bushes/Bushe1.png | 1024×128 | 8コマ（128×128） | 1/1 |
 | Free Pack | Terrain/Decorations/Bushes/Bushe2.png | 1024×128 | 8コマ（128×128） | 1/1 |
 | Free Pack | Terrain/Decorations/Bushes/Bushe3.png | 1024×128 | 8コマ（128×128） | 1/1 |
@@ -42,20 +42,20 @@
 | Free Pack | Terrain/Decorations/Rocks in the Water/Water Rocks_03.png | 1024×64 | 16コマ（64×64） | 1/1 |
 | Free Pack | Terrain/Decorations/Rocks in the Water/Water Rocks_04.png | 1024×64 | 16コマ（64×64） | 1/1 |
 | Free Pack | Terrain/Decorations/Rubber Duck/Rubber duck.png | 96×32 | 3コマ（32×32） | 1/1 |
-| Free Pack | Terrain/Resources/Gold/Gold Resource/Gold_Resource.png | 128×128 | シート | 0/1 |
+| Free Pack | Terrain/Resources/Gold/Gold Resource/Gold_Resource.png | 128×128 | シート | 1/1 |
 | Free Pack | Terrain/Resources/Gold/Gold Resource/Gold_Resource_Highlight.png | 768×128 | 6コマ（128×128） | 1/1 |
 | Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 1.png | 128×128 | シート | 1/1 |
-| Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 1_Highlight.png | 768×128 | 6コマ（128×128） | 0/1 |
+| Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 1_Highlight.png | 768×128 | 6コマ（128×128） | 1/1 |
 | Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 2.png | 128×128 | シート | 1/1 |
-| Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 2_Highlight.png | 768×128 | 6コマ（128×128） | 0/1 |
+| Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 2_Highlight.png | 768×128 | 6コマ（128×128） | 1/1 |
 | Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 3.png | 128×128 | シート | 1/1 |
-| Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 3_Highlight.png | 768×128 | 6コマ（128×128） | 0/1 |
+| Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 3_Highlight.png | 768×128 | 6コマ（128×128） | 1/1 |
 | Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 4.png | 128×128 | シート | 1/1 |
-| Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 4_Highlight.png | 768×128 | 6コマ（128×128） | 0/1 |
+| Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 4_Highlight.png | 768×128 | 6コマ（128×128） | 1/1 |
 | Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 5.png | 128×128 | シート | 1/1 |
-| Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 5_Highlight.png | 768×128 | 6コマ（128×128） | 0/1 |
+| Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 5_Highlight.png | 768×128 | 6コマ（128×128） | 1/1 |
 | Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 6.png | 128×128 | シート | 1/1 |
-| Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 6_Highlight.png | 768×128 | 6コマ（128×128） | 0/1 |
+| Free Pack | Terrain/Resources/Gold/Gold Stones/Gold Stone 6_Highlight.png | 768×128 | 6コマ（128×128） | 1/1 |
 | Free Pack | Terrain/Resources/Meat/Meat Resource/Meat Resource.png | 64×64 |  | 1/1 |
 | Free Pack | Terrain/Resources/Meat/Sheep/Sheep_Grass.png | 1536×128 | 12コマ（128×128） | 1/1 |
 | Free Pack | Terrain/Resources/Meat/Sheep/Sheep_Idle.png | 768×128 | 6コマ（128×128） | 1/1 |
@@ -148,47 +148,47 @@
 | Free Pack | UI Elements/UI Elements/Wood Table/WoodTable_Slots.png | 192×192 | シート | 0/1 |
 | Free Pack | Units/＊ Units/Archer/Archer_Idle.png | 1152×192 | 6コマ（192×192） | 5/5 |
 | Free Pack | Units/＊ Units/Archer/Archer_Run.png | 768×192 | 4コマ（192×192） | 5/5 |
-| Free Pack | Units/＊ Units/Archer/Archer_Shoot.png | 1536×192 | 8コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Archer/Arrow.png | 64×64 |  | 0/5 |
-| Free Pack | Units/＊ Units/Lancer/Lancer_DownRight_Attack.png | 960×320 | 3コマ（320×320） | 0/5 |
-| Free Pack | Units/＊ Units/Lancer/Lancer_DownRight_Defence.png | 1920×320 | 6コマ（320×320） | 0/5 |
-| Free Pack | Units/＊ Units/Lancer/Lancer_Down_Attack.png | 960×320 | 3コマ（320×320） | 0/5 |
-| Free Pack | Units/＊ Units/Lancer/Lancer_Down_Defence.png | 1920×320 | 6コマ（320×320） | 0/5 |
-| Free Pack | Units/＊ Units/Lancer/Lancer_Idle.png | 3840×320 | 12コマ（320×320） | 0/5 |
-| Free Pack | Units/＊ Units/Lancer/Lancer_Right_Attack.png | 960×320 | 3コマ（320×320） | 0/5 |
-| Free Pack | Units/＊ Units/Lancer/Lancer_Right_Defence.png | 1920×320 | 6コマ（320×320） | 0/5 |
-| Free Pack | Units/＊ Units/Lancer/Lancer_Run.png | 1920×320 | 6コマ（320×320） | 0/5 |
-| Free Pack | Units/＊ Units/Lancer/Lancer_UpRight_Attack.png | 960×320 | 3コマ（320×320） | 0/5 |
-| Free Pack | Units/＊ Units/Lancer/Lancer_UpRight_Defence.png | 1920×320 | 6コマ（320×320） | 0/5 |
-| Free Pack | Units/＊ Units/Lancer/Lancer_Up_Attack.png | 960×320 | 3コマ（320×320） | 0/5 |
-| Free Pack | Units/＊ Units/Lancer/Lancer_Up_Defence.png | 1920×320 | 6コマ（320×320） | 0/5 |
-| Free Pack | Units/＊ Units/Monk/Heal.png | 2112×192 | 11コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Monk/Heal_Effect.png | 2112×192 | 11コマ（192×192） | 0/5 |
+| Free Pack | Units/＊ Units/Archer/Archer_Shoot.png | 1536×192 | 8コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Archer/Arrow.png | 64×64 |  | 5/5 |
+| Free Pack | Units/＊ Units/Lancer/Lancer_DownRight_Attack.png | 960×320 | 3コマ（320×320） | 5/5 |
+| Free Pack | Units/＊ Units/Lancer/Lancer_DownRight_Defence.png | 1920×320 | 6コマ（320×320） | 5/5 |
+| Free Pack | Units/＊ Units/Lancer/Lancer_Down_Attack.png | 960×320 | 3コマ（320×320） | 5/5 |
+| Free Pack | Units/＊ Units/Lancer/Lancer_Down_Defence.png | 1920×320 | 6コマ（320×320） | 5/5 |
+| Free Pack | Units/＊ Units/Lancer/Lancer_Idle.png | 3840×320 | 12コマ（320×320） | 5/5 |
+| Free Pack | Units/＊ Units/Lancer/Lancer_Right_Attack.png | 960×320 | 3コマ（320×320） | 5/5 |
+| Free Pack | Units/＊ Units/Lancer/Lancer_Right_Defence.png | 1920×320 | 6コマ（320×320） | 5/5 |
+| Free Pack | Units/＊ Units/Lancer/Lancer_Run.png | 1920×320 | 6コマ（320×320） | 5/5 |
+| Free Pack | Units/＊ Units/Lancer/Lancer_UpRight_Attack.png | 960×320 | 3コマ（320×320） | 5/5 |
+| Free Pack | Units/＊ Units/Lancer/Lancer_UpRight_Defence.png | 1920×320 | 6コマ（320×320） | 5/5 |
+| Free Pack | Units/＊ Units/Lancer/Lancer_Up_Attack.png | 960×320 | 3コマ（320×320） | 5/5 |
+| Free Pack | Units/＊ Units/Lancer/Lancer_Up_Defence.png | 1920×320 | 6コマ（320×320） | 5/5 |
+| Free Pack | Units/＊ Units/Monk/Heal.png | 2112×192 | 11コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Monk/Heal_Effect.png | 2112×192 | 11コマ（192×192） | 5/5 |
 | Free Pack | Units/＊ Units/Monk/Idle.png | 1152×192 | 6コマ（192×192） | 5/5 |
 | Free Pack | Units/＊ Units/Monk/Run.png | 768×192 | 4コマ（192×192） | 5/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Idle Axe.png | 1536×192 | 8コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Idle Gold.png | 1536×192 | 8コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Idle Hammer.png | 1536×192 | 8コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Idle Knife.png | 1536×192 | 8コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Idle Meat.png | 1536×192 | 8コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Idle Pickaxe.png | 1536×192 | 8コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Idle Wood.png | 1536×192 | 8コマ（192×192） | 0/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Idle Axe.png | 1536×192 | 8コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Idle Gold.png | 1536×192 | 8コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Idle Hammer.png | 1536×192 | 8コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Idle Knife.png | 1536×192 | 8コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Idle Meat.png | 1536×192 | 8コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Idle Pickaxe.png | 1536×192 | 8コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Idle Wood.png | 1536×192 | 8コマ（192×192） | 5/5 |
 | Free Pack | Units/＊ Units/Pawn/Pawn_Idle.png | 1536×192 | 8コマ（192×192） | 5/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Interact Axe.png | 1152×192 | 6コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Interact Hammer.png | 576×192 | 3コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Interact Knife.png | 768×192 | 4コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Interact Pickaxe.png | 1152×192 | 6コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Run Axe.png | 1152×192 | 6コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Run Gold.png | 1152×192 | 6コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Run Hammer.png | 1152×192 | 6コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Run Knife.png | 1152×192 | 6コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Run Meat.png | 1152×192 | 6コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Run Pickaxe.png | 1152×192 | 6コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Pawn/Pawn_Run Wood.png | 1152×192 | 6コマ（192×192） | 0/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Interact Axe.png | 1152×192 | 6コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Interact Hammer.png | 576×192 | 3コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Interact Knife.png | 768×192 | 4コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Interact Pickaxe.png | 1152×192 | 6コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Run Axe.png | 1152×192 | 6コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Run Gold.png | 1152×192 | 6コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Run Hammer.png | 1152×192 | 6コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Run Knife.png | 1152×192 | 6コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Run Meat.png | 1152×192 | 6コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Run Pickaxe.png | 1152×192 | 6コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Pawn/Pawn_Run Wood.png | 1152×192 | 6コマ（192×192） | 5/5 |
 | Free Pack | Units/＊ Units/Pawn/Pawn_Run.png | 1152×192 | 6コマ（192×192） | 5/5 |
-| Free Pack | Units/＊ Units/Warrior/Warrior_Attack1.png | 768×192 | 4コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Warrior/Warrior_Attack2.png | 768×192 | 4コマ（192×192） | 0/5 |
-| Free Pack | Units/＊ Units/Warrior/Warrior_Guard.png | 1152×192 | 6コマ（192×192） | 0/5 |
+| Free Pack | Units/＊ Units/Warrior/Warrior_Attack1.png | 768×192 | 4コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Warrior/Warrior_Attack2.png | 768×192 | 4コマ（192×192） | 5/5 |
+| Free Pack | Units/＊ Units/Warrior/Warrior_Guard.png | 1152×192 | 6コマ（192×192） | 5/5 |
 | Free Pack | Units/＊ Units/Warrior/Warrior_Idle.png | 1536×192 | 8コマ（192×192） | 5/5 |
 | Free Pack | Units/＊ Units/Warrior/Warrior_Run.png | 1152×192 | 6コマ（192×192） | 5/5 |
 | 旧版 010 | Deco/01.png | 64×64 |  | 1/1 |
@@ -209,60 +209,60 @@
 | 旧版 010 | Deco/16.png | 64×128 | 縦2コマ | 1/1 |
 | 旧版 010 | Deco/17.png | 64×128 | 縦2コマ | 1/1 |
 | 旧版 010 | Deco/18.png | 192×192 | シート | 1/1 |
-| 旧版 010 | Effects/Explosion/Explosions.png | 1728×192 | 9コマ（192×192） | 0/1 |
-| 旧版 010 | Effects/Fire/Fire.png | 896×128 | 7コマ（128×128） | 0/1 |
-| 旧版 010 | Factions/Goblins/Buildings/Wood_House/Goblin_House.png | 128×192 | シート | 0/1 |
-| 旧版 010 | Factions/Goblins/Buildings/Wood_House/Goblin_House_Destroyed.png | 128×192 | シート | 0/1 |
-| 旧版 010 | Factions/Goblins/Buildings/Wood_Tower/Wood_Tower_＊.png | 1024×192 | シート | 0/4 |
-| 旧版 010 | Factions/Goblins/Buildings/Wood_Tower/Wood_Tower_Destroyed.png | 256×192 | シート | 0/1 |
-| 旧版 010 | Factions/Goblins/Buildings/Wood_Tower/Wood_Tower_InConstruction.png | 256×192 | シート | 0/1 |
-| 旧版 010 | Factions/Goblins/Troops/Barrel/＊/Barrel_＊.png | 768×768 | シート | 0/4 |
-| 旧版 010 | Factions/Goblins/Troops/TNT/＊/TNT_＊.png | 1344×576 | シート | 0/4 |
-| 旧版 010 | Factions/Goblins/Troops/TNT/Dynamite/Dynamite.png | 384×64 | 6コマ（64×64） | 0/1 |
-| 旧版 010 | Factions/Goblins/Troops/Torch/＊/Torch_＊.png | 1344×960 | シート | 0/4 |
-| 旧版 010 | Factions/Knights/Buildings/Castle/Castle_＊.png | 320×256 | シート | 0/4 |
-| 旧版 010 | Factions/Knights/Buildings/Castle/Castle_Construction.png | 320×256 | シート | 0/1 |
-| 旧版 010 | Factions/Knights/Buildings/Castle/Castle_Destroyed.png | 320×256 | シート | 0/1 |
-| 旧版 010 | Factions/Knights/Buildings/House/House_＊.png | 128×192 | シート | 0/4 |
-| 旧版 010 | Factions/Knights/Buildings/House/House_Construction.png | 128×192 | シート | 0/1 |
-| 旧版 010 | Factions/Knights/Buildings/House/House_Destroyed.png | 128×192 | シート | 0/1 |
-| 旧版 010 | Factions/Knights/Buildings/Tower/Tower_＊.png | 128×256 | 縦2コマ | 0/4 |
-| 旧版 010 | Factions/Knights/Buildings/Tower/Tower_Construction.png | 128×256 | 縦2コマ | 0/1 |
-| 旧版 010 | Factions/Knights/Buildings/Tower/Tower_Destroyed.png | 128×256 | 縦2コマ | 0/1 |
+| 旧版 010 | Effects/Explosion/Explosions.png | 1728×192 | 9コマ（192×192） | 1/1 |
+| 旧版 010 | Effects/Fire/Fire.png | 896×128 | 7コマ（128×128） | 1/1 |
+| 旧版 010 | Factions/Goblins/Buildings/Wood_House/Goblin_House.png | 128×192 | シート | 1/1 |
+| 旧版 010 | Factions/Goblins/Buildings/Wood_House/Goblin_House_Destroyed.png | 128×192 | シート | 1/1 |
+| 旧版 010 | Factions/Goblins/Buildings/Wood_Tower/Wood_Tower_＊.png | 1024×192 | シート | 4/4 |
+| 旧版 010 | Factions/Goblins/Buildings/Wood_Tower/Wood_Tower_Destroyed.png | 256×192 | シート | 1/1 |
+| 旧版 010 | Factions/Goblins/Buildings/Wood_Tower/Wood_Tower_InConstruction.png | 256×192 | シート | 1/1 |
+| 旧版 010 | Factions/Goblins/Troops/Barrel/＊/Barrel_＊.png | 768×768 | シート | 4/4 |
+| 旧版 010 | Factions/Goblins/Troops/TNT/＊/TNT_＊.png | 1344×576 | シート | 4/4 |
+| 旧版 010 | Factions/Goblins/Troops/TNT/Dynamite/Dynamite.png | 384×64 | 6コマ（64×64） | 1/1 |
+| 旧版 010 | Factions/Goblins/Troops/Torch/＊/Torch_＊.png | 1344×960 | シート | 4/4 |
+| 旧版 010 | Factions/Knights/Buildings/Castle/Castle_＊.png | 320×256 | シート | 4/4 |
+| 旧版 010 | Factions/Knights/Buildings/Castle/Castle_Construction.png | 320×256 | シート | 1/1 |
+| 旧版 010 | Factions/Knights/Buildings/Castle/Castle_Destroyed.png | 320×256 | シート | 1/1 |
+| 旧版 010 | Factions/Knights/Buildings/House/House_＊.png | 128×192 | シート | 4/4 |
+| 旧版 010 | Factions/Knights/Buildings/House/House_Construction.png | 128×192 | シート | 1/1 |
+| 旧版 010 | Factions/Knights/Buildings/House/House_Destroyed.png | 128×192 | シート | 1/1 |
+| 旧版 010 | Factions/Knights/Buildings/Tower/Tower_＊.png | 128×256 | 縦2コマ | 4/4 |
+| 旧版 010 | Factions/Knights/Buildings/Tower/Tower_Construction.png | 128×256 | 縦2コマ | 1/1 |
+| 旧版 010 | Factions/Knights/Buildings/Tower/Tower_Destroyed.png | 128×256 | 縦2コマ | 1/1 |
 | 旧版 010 | Factions/Knights/Troops/Archer/Archer + Bow/Archer_＊_(NoArms).png | 1152×384 | 3コマ（384×384） | 0/4 |
 | 旧版 010 | Factions/Knights/Troops/Archer/Archer + Bow/Archer_Bow_＊.png | 1536×384 | 4コマ（384×384） | 0/4 |
-| 旧版 010 | Factions/Knights/Troops/Archer/Arrow/Arrow.png | 64×128 | 縦2コマ | 0/1 |
-| 旧版 010 | Factions/Knights/Troops/Archer/＊/Archer_＊.png | 1536×1344 | シート | 0/3 |
-| 旧版 010 | Factions/Knights/Troops/Archer/＊/Archer_Purlple.png | 1536×1344 | シート | 0/1 |
-| 旧版 010 | Factions/Knights/Troops/Dead/Dead.png | 896×256 | シート | 0/1 |
-| 旧版 010 | Factions/Knights/Troops/Pawn/＊/Pawn_＊.png | 1152×1152 | シート | 0/4 |
-| 旧版 010 | Factions/Knights/Troops/Warrior/＊/Warrior_＊.png | 1152×1536 | シート | 0/4 |
-| 旧版 010 | Resources/Gold Mine/GoldMine_Active.png | 192×128 | シート | 0/1 |
-| 旧版 010 | Resources/Gold Mine/GoldMine_Destroyed.png | 192×128 | シート | 0/1 |
-| 旧版 010 | Resources/Gold Mine/GoldMine_Inactive.png | 192×128 | シート | 0/1 |
-| 旧版 010 | Resources/Resources/G_Idle.png | 128×128 | シート | 0/1 |
-| 旧版 010 | Resources/Resources/G_Idle_(NoShadow).png | 128×128 | シート | 0/1 |
-| 旧版 010 | Resources/Resources/G_Spawn.png | 896×128 | 7コマ（128×128） | 0/1 |
-| 旧版 010 | Resources/Resources/M_Idle.png | 128×128 | シート | 0/1 |
-| 旧版 010 | Resources/Resources/M_Idle_(NoShadow).png | 128×128 | シート | 0/1 |
-| 旧版 010 | Resources/Resources/M_Spawn.png | 896×128 | 7コマ（128×128） | 0/1 |
-| 旧版 010 | Resources/Resources/W_Idle.png | 128×128 | シート | 0/1 |
-| 旧版 010 | Resources/Resources/W_Idle_(NoShadow).png | 128×128 | シート | 0/1 |
-| 旧版 010 | Resources/Resources/W_Spawn.png | 896×128 | 7コマ（128×128） | 0/1 |
+| 旧版 010 | Factions/Knights/Troops/Archer/Arrow/Arrow.png | 64×128 | 縦2コマ | 1/1 |
+| 旧版 010 | Factions/Knights/Troops/Archer/＊/Archer_＊.png | 1536×1344 | シート | 3/3 |
+| 旧版 010 | Factions/Knights/Troops/Archer/＊/Archer_Purlple.png | 1536×1344 | シート | 1/1 |
+| 旧版 010 | Factions/Knights/Troops/Dead/Dead.png | 896×256 | シート | 1/1 |
+| 旧版 010 | Factions/Knights/Troops/Pawn/＊/Pawn_＊.png | 1152×1152 | シート | 4/4 |
+| 旧版 010 | Factions/Knights/Troops/Warrior/＊/Warrior_＊.png | 1152×1536 | シート | 4/4 |
+| 旧版 010 | Resources/Gold Mine/GoldMine_Active.png | 192×128 | シート | 1/1 |
+| 旧版 010 | Resources/Gold Mine/GoldMine_Destroyed.png | 192×128 | シート | 1/1 |
+| 旧版 010 | Resources/Gold Mine/GoldMine_Inactive.png | 192×128 | シート | 1/1 |
+| 旧版 010 | Resources/Resources/G_Idle.png | 128×128 | シート | 1/1 |
+| 旧版 010 | Resources/Resources/G_Idle_(NoShadow).png | 128×128 | シート | 1/1 |
+| 旧版 010 | Resources/Resources/G_Spawn.png | 896×128 | 7コマ（128×128） | 1/1 |
+| 旧版 010 | Resources/Resources/M_Idle.png | 128×128 | シート | 1/1 |
+| 旧版 010 | Resources/Resources/M_Idle_(NoShadow).png | 128×128 | シート | 1/1 |
+| 旧版 010 | Resources/Resources/M_Spawn.png | 896×128 | 7コマ（128×128） | 1/1 |
+| 旧版 010 | Resources/Resources/W_Idle.png | 128×128 | シート | 1/1 |
+| 旧版 010 | Resources/Resources/W_Idle_(NoShadow).png | 128×128 | シート | 1/1 |
+| 旧版 010 | Resources/Resources/W_Spawn.png | 896×128 | 7コマ（128×128） | 1/1 |
 | 旧版 010 | Resources/Sheep/HappySheep_All.png | 1024×256 | 4コマ（256×256） | 0/1 |
-| 旧版 010 | Resources/Sheep/HappySheep_Bouncing.png | 768×128 | 6コマ（128×128） | 0/1 |
-| 旧版 010 | Resources/Sheep/HappySheep_Idle.png | 1024×128 | 8コマ（128×128） | 0/1 |
-| 旧版 010 | Resources/Trees/Tree.png | 768×576 | シート | 0/1 |
-| 旧版 010 | Terrain/Bridge/Bridge_All.png | 192×256 | シート | 0/1 |
+| 旧版 010 | Resources/Sheep/HappySheep_Bouncing.png | 768×128 | 6コマ（128×128） | 1/1 |
+| 旧版 010 | Resources/Sheep/HappySheep_Idle.png | 1024×128 | 8コマ（128×128） | 1/1 |
+| 旧版 010 | Resources/Trees/Tree.png | 768×576 | シート | 1/1 |
+| 旧版 010 | Terrain/Bridge/Bridge_All.png | 192×256 | シート | 1/1 |
 | 旧版 010 | Terrain/Ground/Shadows.png | 192×192 | シート | 0/1 |
 | 旧版 010 | Terrain/Ground/Tilemap_Elevation.png | 256×512 | 縦2コマ | 0/1 |
 | 旧版 010 | Terrain/Ground/Tilemap_Flat.png | 640×256 | シート | 0/1 |
 | 旧版 010 | Terrain/Water/Water.png | 64×64 |  | 0/1 |
 | 旧版 010 | Terrain/Water/Foam/Foam.png | 1536×192 | 8コマ（192×192） | 0/1 |
-| 旧版 010 | Terrain/Water/Rocks/Rocks_01.png | 1024×128 | 8コマ（128×128） | 0/1 |
-| 旧版 010 | Terrain/Water/Rocks/Rocks_02.png | 1024×128 | 8コマ（128×128） | 0/1 |
-| 旧版 010 | Terrain/Water/Rocks/Rocks_03.png | 1024×128 | 8コマ（128×128） | 0/1 |
-| 旧版 010 | Terrain/Water/Rocks/Rocks_04.png | 1024×128 | 8コマ（128×128） | 0/1 |
+| 旧版 010 | Terrain/Water/Rocks/Rocks_01.png | 1024×128 | 8コマ（128×128） | 1/1 |
+| 旧版 010 | Terrain/Water/Rocks/Rocks_02.png | 1024×128 | 8コマ（128×128） | 1/1 |
+| 旧版 010 | Terrain/Water/Rocks/Rocks_03.png | 1024×128 | 8コマ（128×128） | 1/1 |
+| 旧版 010 | Terrain/Water/Rocks/Rocks_04.png | 1024×128 | 8コマ（128×128） | 1/1 |
 | 旧版 010 | UI/Banners/Banner_Connection_Down.png | 192×192 | シート | 0/1 |
 | 旧版 010 | UI/Banners/Banner_Connection_Left.png | 192×192 | シート | 0/1 |
 | 旧版 010 | UI/Banners/Banner_Connection_Right.png | 192×192 | シート | 0/1 |

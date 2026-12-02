@@ -7,20 +7,26 @@ const ls = { get(k, d) { try { const v = localStorage.getItem('ise.' + k); retur
 const TILE = 64, WATER = '#47aba9';
 const ROLES = [['', 'なし'], ['quest', '今日のクエスト'], ['rest', '休む場所'], ['hero', '相棒'], ['chest', '宝箱（ごほうび）'], ['map', '地図への道']];
 const ROLE_TXT = { quest: '今日のクエスト', rest: 'ひと休み', hero: '相棒', chest: 'ごほうび', map: '地図' };
+const COLORS = { blue: '青', red: '赤', yellow: '黄', purple: '紫', black: '黒' };
+// 動きの名前（日本語）
+const AN = { idle: '待機', run: '走る', eat: '草を食べる', bounce: 'はねる', shine: '光る', spawn: 'ぽんっと出る', noshadow: '影なし', chop: '切られる', stump: '切り株', attack1: '攻撃1', attack2: '攻撃2', guard: '守る', shoot: '矢を射る', heal: '回復', throw: '投げる', peek: 'のぞく', hide: 'かくれる', boom: '爆発', boom2: '爆発2', fade: '消える', stuck: '刺さる', idle_carry: '運ぶ（待機）', run_carry: '運ぶ（走る）' };
+const TOOLS = { axe: '斧', gold: '金', hammer: 'ハンマー', knife: 'ナイフ', meat: '肉', pickaxe: 'つるはし', wood: 'まき' };
+const DIRS = { right: '右', up: '上', down: '下', upright: '右上', downright: '右下' };
+const anName = (k) => AN[k] || k.replace(/^(idle|run|work|attack|guard|shoot)_(\w+?)(2?)$/, (m, a, b, two) => `${{ idle: '待機', run: '走る', work: '作業', attack: '攻撃', guard: '守る', shoot: '射る' }[a]}・${TOOLS[b] || DIRS[b] || b}${two ? '2' : ''}`);
 const cv = $('cv'), ctx = cv.getContext('2d');
 
 /* ---------- 状態 ---------- */
 let CAT = [], IMG = {};
-let S = null; // { name, w, h, color, tiles: [[...]], objs: [...] }
+let S = null;
 let mode = 'place', brush = 1, zoom = 1, grid = true, sel = null, placing = null, drag = null, painting = false, hover = null, tab = '建物';
 const undo = [];
-// 段階（アンロック）：o.unlock = 'start' | 'lv' | 'shop'、o.lv = レベル、o.price = コイン
 let stage = { on: false, lv: 1, bought: false };
 const unlockOf = (o) => (o.role === 'quest' || o.role === 'hero' ? 'start' : o.unlock || 'start');
 const isOpen = (o) => { const u = unlockOf(o); return !stage.on || u === 'start' || (u === 'lv' && stage.lv >= (o.lv || 1)) || (u === 'shop' && stage.bought && stage.lv >= (o.lv || 1)); };
-const unlockTxt = (o) => { const u = unlockOf(o); return u === 'lv' ? `Lv${o.lv || 1}` : u === 'shop' ? `${(o.lv || 1) > 1 ? 'Lv' + o.lv + 'から' : ''}ショップ ${o.price || 0}コイン` : '最初から'; };
 const snapshot = () => { undo.push(JSON.stringify(S)); if (undo.length > 60) undo.shift(); };
 const uid = () => Math.random().toString(36).slice(2, 9);
+const catOf = (id) => CAT.find((c) => c.id === id);
+const actOf = (o, c) => o.act || (c.kind === 'char' ? (o.wander > 0 ? 'wander' : 'stay') : 'stay');
 
 function blank(w, h) { return Array.from({ length: h }, () => Array(w).fill(0)); }
 function starter() {
@@ -30,9 +36,10 @@ function starter() {
   const o = (id, x, y, extra = {}) => ({ uid: uid(), id, x, y, flip: false, spd: 1, role: '', ...extra });
   return { name: 'わたしの島', w, h, color: 1, tiles: t, objs: [
     o('b-castle-blue', 288, 236, { role: 'quest' }), o('b-house1-blue', 130, 470, { role: 'rest', unlock: 'lv', lv: 2 }), o('fire1', 210, 470, { unlock: 'lv', lv: 2 }),
-    o('tree1', 70, 300), o('tree2', 510, 330, { unlock: 'lv', lv: 3 }), o('tree3', 500, 690, { unlock: 'lv', lv: 5 }), o('tree2', 70, 690, { unlock: 'lv', lv: 4 }), o('bush1', 420, 650, { unlock: 'shop', price: 30 }), o('bush2', 130, 650, { unlock: 'shop', price: 30 }),
-    o('rock1', 440, 470), o('gold2', 440, 400, { role: 'chest', unlock: 'lv', lv: 3 }), o('deco17', 330, 690, { role: 'map' }),
-    o('u-pawn-blue', 300, 520, { role: 'hero', wander: 70 }), o('sheep', 470, 590, { wander: 50, unlock: 'shop', price: 120, lv: 3 }), o('sheep', 170, 590, { wander: 50, unlock: 'lv', lv: 6 }),
+    o('tree1', 70, 300), o('tree2', 510, 330, { unlock: 'lv', lv: 3 }), o('tree3', 470, 700, { unlock: 'lv', lv: 5 }), o('tree2', 80, 700, { unlock: 'lv', lv: 4 }), o('bush1', 400, 650, { unlock: 'shop', price: 30 }), o('bush2', 150, 650, { unlock: 'shop', price: 30 }),
+    o('rock1', 440, 470), o('gold2', 450, 410, { role: 'chest', unlock: 'lv', lv: 3 }), o('deco17', 300, 700, { role: 'map' }),
+    o('u-pawn-blue', 300, 540, { role: 'hero', act: 'work', wander: 120 }), o('sheep', 450, 590, { act: 'wander', wander: 50, unlock: 'shop', price: 120, lv: 3 }), o('sheep-eat', 200, 590, { act: 'wander', wander: 50, unlock: 'lv', lv: 6 }),
+    o('duck', 40, 120, { unlock: 'shop', price: 20 }),
   ] };
 }
 
@@ -40,32 +47,24 @@ function starter() {
 const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
 async function boot() {
   CAT = await fetch('ts/catalog.json').then((r) => r.json());
-  const names = new Set(['foam', 'shadow', 'tilemap1', 'tilemap2', 'tilemap3', 'tilemap4', 'tilemap5', 'sheep-move']);
-  CAT.forEach((c) => { names.add(c.id); if (c.run) names.add(c.run); });
+  const names = new Set(['foam', 'shadow', 'tilemap1', 'tilemap2', 'tilemap3', 'tilemap4', 'tilemap5']);
+  CAT.forEach((c) => { Object.values(c.anims).forEach((a) => names.add(a.src)); if (c.fx) Object.values(c.fx).forEach((s) => names.add(s)); });
   await Promise.all([...names].map(async (n) => (IMG[n] = await loadImg(`ts/${n}.png`))));
   S = ls.get('current', null) || starter();
+  S.objs = S.objs.filter((o) => catOf(o.id));
   renderTabs(); renderLoad(); setMode('place'); afterChange(true); fitZoom(); requestAnimationFrame(loop);
 }
-const catOf = (id) => CAT.find((c) => c.id === id);
 
 /* ---------- 地面（ふち・角は自動） ---------- */
 let groundCv = null;
 const lv = (x, y) => (x < 0 || y < 0 || x >= S.w || y >= S.h ? 0 : S.tiles[y][x]);
-function pick(W, E, N, Sx, c0) { // 3×3＋はしの列・行から1枚を選ぶ
-  const col = W && E ? 1 : !W && E ? 0 : W && !E ? 2 : 3;
-  const row = N && Sx ? 1 : !N && Sx ? 0 : N && !Sx ? 2 : 3;
-  return [c0 + col, row];
-}
+function pick(W, E, N, Sx, c0) { const col = W && E ? 1 : !W && E ? 0 : W && !E ? 2 : 3; const row = N && Sx ? 1 : !N && Sx ? 0 : N && !Sx ? 2 : 3; return [c0 + col, row]; }
 function rebuildGround() {
   cv.width = S.w * TILE; cv.height = S.h * TILE;
   groundCv = document.createElement('canvas'); groundCv.width = cv.width; groundCv.height = cv.height;
   const g = groundCv.getContext('2d'), tm = IMG['tilemap' + S.color]; g.imageSmoothingEnabled = false;
   const T = (c, r, x, y) => g.drawImage(tm, c * TILE, r * TILE, TILE, TILE, x * TILE, y * TILE, TILE, TILE);
-  for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) {
-    if (lv(x, y) < 1) continue;
-    const [c, r] = pick(lv(x - 1, y) >= 1, lv(x + 1, y) >= 1, lv(x, y - 1) >= 1, lv(x, y + 1) >= 1, 0); T(c, r, x, y);
-  }
-  // 台地：上の面、その下に崖
+  for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { if (lv(x, y) < 1) continue; const [c, r] = pick(lv(x - 1, y) >= 1, lv(x + 1, y) >= 1, lv(x, y - 1) >= 1, lv(x, y + 1) >= 1, 0); T(c, r, x, y); }
   for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) {
     if (lv(x, y) !== 2) continue;
     const W = lv(x - 1, y) === 2, E = lv(x + 1, y) === 2, N = lv(x, y - 1) === 2, Sx = lv(x, y + 1) === 2;
@@ -74,38 +73,102 @@ function rebuildGround() {
   }
 }
 
-/* ---------- 物の動き ---------- */
-const RT = new Map(); // 実行中の状態（保存しない）
+/* ---------- 歩ける場所 ---------- */
+// 足もとの高さ：0 水、1 草地、2 台地。台地の下の崖の面は「歩けない」（-1）
+function ground(x, y) { const cx = Math.floor(x / TILE), cy = Math.floor(y / TILE), l = lv(cx, cy); if (l === 1 && lv(cx, cy - 1) === 2) return -1; return l; }
+function footRect(o) { const c = catOf(o.id), w = c.fw * 0.36, h = Math.max(14, (c.foot - c.top) * 0.3); return { x0: o.x - w, x1: o.x + w, y0: o.y - h, y1: o.y + 4 }; }
+function walkable(x, y, L, swim, self) {
+  const g = ground(x, y);
+  if (!(g === L || (swim && g === 0 && L >= 0))) return false;
+  if (x < 8 || y < 8 || x > cv.width - 8 || y > cv.height - 4) return false;
+  for (const b of S.objs) { if (b === self || !catOf(b.id).block || !isOpen(b)) continue; const r = footRect(b); if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return false; }
+  return true;
+}
+function clearLine(x0, y0, x1, y1, L, swim, self) { const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d / 6)); for (let i = 1; i <= n; i++) if (!walkable(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, L, swim, self)) return false; return true; }
+
+/* ---------- 動き ---------- */
+const RT = new Map(); const FX = []; window.__ise = { RT, FX, get S() { return S; } }; // FX：その場だけの効果（水しぶきなど）
 function rt(o) {
   let r = RT.get(o.uid);
-  if (!r) { r = { t: Math.random() * 3, wait: 0, dx: 0, dy: 0, tx: 0, ty: 0, rest: 2 + Math.random() * 4, moving: false, flip: false }; RT.set(o.uid, r); }
+  if (!r) { r = { t: Math.random() * 3, wait: 0, px: o.x, py: o.y, state: 'idle', rest: 2 + Math.random() * 4, flip: o.flip, anim: null, target: null, job: null, carry: '', inWater: false, hitT: 0 }; RT.set(o.uid, r); }
   return r;
 }
-function frameOf(o, c, r, dt) {
-  if (c.kind === 'still' || c.n <= 1) return 0;
-  const fps = c.fps * (o.spd || 1), pause = o.pause != null ? o.pause : c.pause;
-  if (r.wait > 0) { r.wait -= dt; return 0; }
-  r.t += dt; const f = Math.floor(r.t * fps);
-  const n = r.moving ? c.runN : c.n;
-  if (pause && !r.moving && f >= n) { r.t = 0; r.wait = pause * (0.6 + Math.random() * 0.8); return 0; }
-  return f % n;
+function resetRT() { RT.clear(); FX.length = 0; }
+const animOf = (c, k) => c.anims[k] || c.anims[c.def];
+function idleAnim(o, c, r) {
+  if (c.kind !== 'char') return o.anim && c.anims[o.anim] ? o.anim : c.def;
+  if (actOf(o, c) === 'stay' && o.anim && c.anims[o.anim]) return o.anim;
+  const tool = r.carry || o.tool; return tool && c.anims['idle_' + tool] ? 'idle_' + tool : c.def;
 }
-function walk(o, c, r, dt) {
-  if (c.kind !== 'walker' || mode !== 'play' || !(o.wander > 0)) { r.dx = r.dy = 0; r.moving = false; return; }
-  if (!r.moving) { if ((r.rest -= dt) <= 0) { const a = Math.random() * 6.28, d = Math.random() * o.wander; r.tx = Math.cos(a) * d; r.ty = Math.sin(a) * d * 0.7; r.moving = true; r.t = 0; } return; }
-  const dx = r.tx - r.dx, dy = r.ty - r.dy, d = Math.hypot(dx, dy), sp = (c.speed || 20) * dt;
-  if (d < sp) { r.dx = r.tx; r.dy = r.ty; r.moving = false; r.rest = 3 + Math.random() * 6; r.t = 0; return; }
-  r.dx += (dx / d) * sp; r.dy += (dy / d) * sp; r.flip = dx < 0;
+function runAnim(o, c, r) { const tool = r.carry || o.tool; return tool && c.anims['run_' + tool] ? 'run_' + tool : c.anims.run ? 'run' : c.def; }
+function setAnim(r, k) { if (r.anim !== k) { r.anim = k; r.t = 0; r.wait = 0; } }
+const WORK_TOOL = { gold: 'pickaxe', rock: 'pickaxe', tree: 'axe', wood: 'hammer', build: 'hammer' };
+const CARRY = { gold: 'gold', tree: 'wood' };
+function think(o, c, r, dt) {
+  const act = actOf(o, c), L = ground(o.x, o.y) < 0 ? 1 : ground(o.x, o.y);
+  if (mode !== 'play' || c.kind !== 'char' || act === 'stay') { r.px = o.x; r.py = o.y; r.state = 'idle'; r.carry = ''; setAnim(r, idleAnim(o, c, r)); r.flip = o.flip; return; }
+  const range = o.wander || 60;
+  if (r.state === 'idle') {
+    setAnim(r, idleAnim(o, c, r));
+    if ((r.rest -= dt) > 0) return;
+    // 働く：近くの石・木などへ
+    if (act === 'work' && c.worker && !r.carry && Math.random() < 0.7) {
+      const jobs = S.objs.filter((b) => b !== o && isOpen(b) && catOf(b.id).work && ground(b.x, b.y) === L && Math.hypot(b.x - o.x, b.y - o.y) < range * 2);
+      for (let k = 0; k < 6 && jobs.length; k++) {
+        const b = jobs[Math.floor(Math.random() * jobs.length)], bc = catOf(b.id), side = Math.random() < 0.5 ? -1 : 1;
+        const tx = b.x + side * (bc.fw * 0.22 + 22), ty = b.y + 6;
+        if (walkable(tx, ty, L, o.swim, o) && clearLine(r.px, r.py, tx, ty, L, o.swim, o)) { r.target = [tx, ty]; r.job = { obj: b.uid, kind: bc.work, face: -side }; r.state = 'walk'; return; }
+      }
+    }
+    for (let k = 0; k < 15; k++) {
+      const a = Math.random() * 6.28, d = 20 + Math.random() * range, tx = o.x + Math.cos(a) * d, ty = o.y + Math.sin(a) * d * 0.7;
+      if (walkable(tx, ty, L, o.swim, o) && clearLine(r.px, r.py, tx, ty, L, o.swim, o)) { r.target = [tx, ty]; r.job = null; r.state = 'walk'; return; }
+    }
+    r.rest = 2; return;
+  }
+  if (r.state === 'walk') {
+    setAnim(r, runAnim(o, c, r));
+    const [tx, ty] = r.target, dx = tx - r.px, dy = ty - r.py, d = Math.hypot(dx, dy), sp = (c.speed || 22) * (o.spd || 1) * dt;
+    if (d < sp) {
+      r.px = tx; r.py = ty;
+      if (r.job) { r.state = 'work'; r.workT = 3 + Math.random() * 4; r.flip = r.job.face < 0; const tool = WORK_TOOL[r.job.kind]; setAnim(r, c.anims['work_' + tool] ? 'work_' + tool : c.anims.work_hammer ? 'work_hammer' : c.def); }
+      else { r.state = 'idle'; r.rest = 3 + Math.random() * 6; if (r.carry && Math.random() < 0.5) r.carry = ''; }
+      return;
+    }
+    r.px += (dx / d) * sp; r.py += (dy / d) * sp; r.flip = dx < 0;
+    const wet = ground(r.px, r.py) === 0; if (wet !== r.inWater) { r.inWater = wet; FX.push({ id: 'fx-water-splash', x: r.px, y: r.py + 6, t: 0 }); }
+    return;
+  }
+  if (r.state === 'work') {
+    const b = S.objs.find((x) => x.uid === r.job.obj); if (b) rt(b).hitT = 0.4;
+    if ((r.workT -= dt) <= 0) { r.carry = CARRY[r.job.kind] && c.anims['run_' + CARRY[r.job.kind]] ? CARRY[r.job.kind] : ''; r.job = null; r.state = 'walk'; r.target = clearLine(r.px, r.py, o.x, o.y, L, o.swim, o) ? [o.x, o.y] : [r.px, r.py + 1]; }
+  }
+}
+function frame(o, c, r, dt) {
+  const a = animOf(c, r.anim || c.def); if (c.kind === 'still' || a.n <= 1) return [a, 0];
+  const looping = r.state === 'idle' && !(c.kind === 'char' && r.anim !== idleAnim(o, c, r));
+  const pause = o.pause != null ? o.pause : c.pause;
+  if (r.wait > 0) { r.wait -= dt; return [a, 0]; }
+  r.t += dt; const f = Math.floor(r.t * a.fps * (o.spd || 1));
+  if (pause && looping && f >= a.n) { r.t = 0; r.wait = pause * (0.6 + Math.random() * 0.8); return [a, 0]; }
+  return [a, f % a.n];
 }
 
 /* ---------- 描く ---------- */
 let last = performance.now(), foamT = 0;
-function box(o) { const c = catOf(o.id); return { c, x: o.x - c.fw / 2, y: o.y - c.foot, w: c.fw, h: c.fh }; }
+function box(o) { const c = catOf(o.id), r = RT.get(o.uid), x = r ? r.px : o.x, y = r ? r.py : o.y; return { c, x: x - c.fw / 2, y: y - c.foot, w: c.fw, h: c.fh, cx: x, fy: y }; }
+const layerOf = (o, c) => o.layer || c.layer || 'obj';
+function drawSprite(src, a, f, x, y, c, flip, alpha) {
+  const im = IMG[src]; if (!im) return;
+  ctx.save(); ctx.globalAlpha = alpha;
+  if (flip) { ctx.translate(x + c.fw, y); ctx.scale(-1, 1); ctx.drawImage(im, f * c.fw, a.row * c.fh, c.fw, c.fh, 0, 0, c.fw, c.fh); }
+  else ctx.drawImage(im, f * c.fw, a.row * c.fh, c.fw, c.fh, x, y, c.fw, c.fh);
+  ctx.restore();
+}
 function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; foamT += dt;
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = WATER; ctx.fillRect(0, 0, cv.width, cv.height);
-  // 波の泡（陸のふち）
   const ff = Math.floor(foamT * 8) % 16;
   for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) {
     if (lv(x, y) < 1) continue;
@@ -114,28 +177,36 @@ function loop(now) {
   }
   ctx.drawImage(groundCv, 0, 0);
   if (grid && mode !== 'play') { ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.beginPath(); for (let x = 0; x <= S.w; x++) { ctx.moveTo(x * TILE + 0.5, 0); ctx.lineTo(x * TILE + 0.5, cv.height); } for (let y = 0; y <= S.h; y++) { ctx.moveTo(0, y * TILE + 0.5); ctx.lineTo(cv.width, y * TILE + 0.5); } ctx.stroke(); }
-  // 物（足もとが下のものほど手前）
-  const list = [...S.objs]; if (placing && hover && mode === 'place') list.push({ uid: '_ghost', id: placing, x: hover.x, y: hover.y, ghost: true });
-  list.filter((o) => o.ghost || isOpen(o) || mode !== 'play').map((o) => { const r = o.ghost ? { dx: 0, dy: 0, t: 0, wait: 0 } : rt(o); return [o, r, o.y + r.dy]; }).sort((a, b) => a[2] - b[2]).forEach(([o, r]) => {
-    const c = catOf(o.id); if (!c) return;
-    if (!o.ghost) walk(o, c, r, dt);
-    const f = o.ghost ? 0 : frameOf(o, c, r, dt), im = r.moving && c.run ? IMG[c.run] : IMG[c.id];
-    const x = Math.round(o.x + r.dx - c.fw / 2), y = Math.round(o.y + r.dy - c.foot), flip = r.moving ? r.flip : o.flip;
-    ctx.save(); if (o.ghost) ctx.globalAlpha = 0.6; else if (!isOpen(o)) ctx.globalAlpha = 0.18;
-    if (flip) { ctx.translate(x + c.fw, y); ctx.scale(-1, 1); ctx.drawImage(im, f * c.fw, 0, c.fw, c.fh, 0, 0, c.fw, c.fh); } else ctx.drawImage(im, f * c.fw, 0, c.fw, c.fh, x, y, c.fw, c.fh);
-    ctx.restore();
-    if (o.role && (mode === 'play' || o === sel)) label(ROLE_TXT[o.role], o.x + r.dx, y + topOf(c) - 6);
-  });
-  if (sel && mode === 'place') { const b = box(sel); ctx.strokeStyle = '#ffcf3d'; ctx.lineWidth = 3; ctx.setLineDash([8, 5]); ctx.strokeRect(b.x + 1.5, b.y + 1.5, b.w - 3, b.h - 3); ctx.setLineDash([]); }
+  // 並べる：地面に貼る → ふつう（足もとの位置＋手動の調整） → 空
+  const items = [];
+  for (const o of S.objs) {
+    if (mode === 'play' && !isOpen(o)) continue;
+    const c = catOf(o.id), r = rt(o); think(o, c, r, dt);
+    items.push({ o, c, r, L: { ground: 0, obj: 1, sky: 2 }[layerOf(o, c)], key: r.py + (o.z || 0) });
+  }
+  if (placing && hover && mode === 'place') { const c = catOf(placing); items.push({ o: { id: placing, ghost: true }, c, r: { px: hover.x, py: hover.y, anim: c.def, t: 0, wait: 0, state: 'idle' }, L: { ground: 0, obj: 1, sky: 2 }[c.layer || 'obj'], key: hover.y }); }
+  for (let i = FX.length - 1; i >= 0; i--) { const e = FX[i], c = catOf(e.id); e.t += dt; const f = Math.floor(e.t * c.anims.idle.fps); if (f >= c.anims.idle.n) { FX.splice(i, 1); continue; } items.push({ fx: e, c, f, L: 1, key: e.y }); }
+  items.sort((a, b) => a.L - b.L || a.key - b.key);
+  for (const it of items) {
+    const c = it.c;
+    if (it.fx) { drawSprite(c.anims.idle.src, c.anims.idle, it.f, Math.round(it.fx.x - c.fw / 2), Math.round(it.fx.y - c.foot), c, false, 1); continue; }
+    const { o, r } = it;
+    let [a, f] = o.ghost ? [animOf(c, c.def), 0] : frame(o, c, r, dt);
+    let src = a.src;
+    if (!o.ghost && r.hitT > 0) { r.hitT -= dt; if (c.anims.chop) { const ch = c.anims.chop; a = ch; src = ch.src; f = Math.floor(foamT * ch.fps) % ch.n; } else if (c.anims.shine) { const s2 = c.anims.shine; a = s2; src = s2.src; f = Math.floor(foamT * s2.fps) % s2.n; } }
+    const x = Math.round(r.px - c.fw / 2), y = Math.round(r.py - c.foot);
+    const alpha = o.ghost ? 0.6 : !isOpen(o) ? 0.18 : layerOf(o, c) === 'sky' && mode !== 'play' ? 0.75 : 1;
+    if (r.inWater) { ctx.save(); ctx.beginPath(); ctx.rect(x - 2, y - 2, c.fw + 4, c.foot - 14 + 2); ctx.clip(); }
+    drawSprite(src, a, f, x, y, c, r.flip, alpha);
+    if (c.fx && c.fx[r.anim]) drawSprite(c.fx[r.anim], a, f, x, y, c, r.flip, alpha);
+    if (r.inWater) ctx.restore();
+    if (o.role && (mode === 'play' || o === sel)) label(ROLE_TXT[o.role], r.px, y + c.top - 6);
+  }
+  if (sel && mode === 'place') { const b = box(sel); ctx.strokeStyle = '#ffcf3d'; ctx.lineWidth = 3; ctx.setLineDash([8, 5]); ctx.strokeRect(b.x + 1.5, b.y + b.c.top + 1.5, b.w - 3, b.c.foot - b.c.top - 3); ctx.setLineDash([]);
+    if (catOf(sel.id).block) { const fr = footRect(sel); ctx.fillStyle = 'rgba(239,122,90,.25)'; ctx.fillRect(fr.x0, fr.y0, fr.x1 - fr.x0, fr.y1 - fr.y0); }
+    ctx.fillStyle = '#ffcf3d'; ctx.beginPath(); ctx.arc(sel.x, sel.y, 5, 0, 7); ctx.fill(); }
   if (mode === 'ground' && hover) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(hover.cx * TILE + 1.5, hover.cy * TILE + 1.5, TILE - 3, TILE - 3); }
   requestAnimationFrame(loop);
-}
-const TOP = new Map();
-function topOf(c) { // 絵の上はしの位置（札を出す高さ）
-  if (TOP.has(c.id)) return TOP.get(c.id);
-  const t = document.createElement('canvas'); t.width = c.fw; t.height = c.fh; const x = t.getContext('2d'); x.drawImage(IMG[c.id], 0, 0, c.fw, c.fh, 0, 0, c.fw, c.fh);
-  const d = x.getImageData(0, 0, c.fw, c.fh).data; let top = 0; outer: for (let y = 0; y < c.fh; y++) for (let i = 0; i < c.fw; i++) if (d[(y * c.fw + i) * 4 + 3] > 20) { top = y; break outer; }
-  TOP.set(c.id, top); return top;
 }
 function label(t, cx, y) {
   ctx.font = '800 22px "M PLUS Rounded 1c", sans-serif'; const w = ctx.measureText(t).width + 24;
@@ -143,55 +214,91 @@ function label(t, cx, y) {
   ctx.fillStyle = '#3b3346'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(t, cx, y - 18);
 }
 
-/* ---------- 画面の部品 ---------- */
+/* ---------- 一覧・図鑑 ---------- */
+function thumb(c, a, box = 70, animate = false) {
+  const s = Math.min(1, box / Math.max(c.fw, c.fh)), im = IMG[a.src], W = im ? im.width * s : 0, H = im ? im.height * s : 0;
+  const st = `width:${c.fw * s}px;height:${c.fh * s}px;background-image:url(ts/${a.src}.png);background-size:${W}px ${H}px;background-position:0 ${-a.row * c.fh * s}px;image-rendering:pixelated`;
+  return animate && a.n > 1 ? `<i class="spr" style="${st};--to:${-a.n * c.fw * s}px;--n:${a.n};--d:${a.n / a.fps}s;--y:${-a.row * c.fh * s}px"></i>` : `<i style="${st}"></i>`;
+}
 function renderTabs() {
   const groups = [...new Set(CAT.map((c) => c.g))];
   $('tabs').innerHTML = groups.map((g) => `<button data-tab="${esc(g)}" class="${g === tab ? 'on' : ''}">${esc(g)}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; renderTabs(); }));
-  const list = CAT.filter((c) => c.g === tab && !(c.color && c.color !== (ls.get('shelfColor', 'blue'))));
-  const colors = CAT.some((c) => c.g === tab && c.color) ? `<span style="font-size:12px;color:var(--mute);align-self:center">色</span>${['blue', 'red', 'yellow', 'purple', 'black'].map((k) => `<button data-col="${k}" class="${ls.get('shelfColor', 'blue') === k ? 'on' : ''}" style="min-height:26px;padding:0 8px;font-size:12px">${{ blue: '青', red: '赤', yellow: '黄', purple: '紫', black: '黒' }[k]}</button>`).join('')}` : '';
-  $('colors').innerHTML = colors; $('colors').hidden = !colors;
-  $('items').innerHTML = list.map((c) => { const s = Math.min(1, 70 / Math.max(c.fw, c.fh)); return `<div class="it${placing === c.id ? ' sel' : ''}" draggable="true" data-id="${c.id}" title="${esc(c.label)}"><i style="background-image:url(ts/${c.id}.png);background-size:${c.w * s}px ${c.h * s}px;background-position:${(70 - c.fw * s) / 2}px center;width:100%"></i><small>${esc(c.label)}</small></div>`; }).join('');
+  const col = ls.get('shelfColor', 'blue'), has = CAT.filter((c) => c.g === tab && c.color), cols = [...new Set(has.map((c) => c.color))];
+  const cur = cols.includes(col) ? col : cols[0];
+  const list = CAT.filter((c) => c.g === tab && !(c.color && c.color !== cur));
+  $('colors').innerHTML = cols.length ? `<span style="font-size:12px;color:var(--mute);align-self:center">色</span>${cols.map((k) => `<button data-col="${k}" class="${cur === k ? 'on' : ''}">${COLORS[k]}</button>`).join('')}` : ''; $('colors').hidden = !cols.length;
+  $('items').innerHTML = list.map((c) => `<div class="it${placing === c.id ? ' sel' : ''}" draggable="true" data-id="${c.id}" title="${esc(c.label)}（動き ${Object.keys(c.anims).length}）"><span class="th">${thumb(c, animOf(c, c.def))}</span><small>${esc(c.label)}${Object.keys(c.anims).length > 1 ? ` <b>${Object.keys(c.anims).length}</b>` : ''}</small></div>`).join('');
   $('colors').querySelectorAll('[data-col]').forEach((b) => (b.onclick = () => { ls.set('shelfColor', b.dataset.col); renderTabs(); }));
   $('items').querySelectorAll('.it').forEach((el) => {
     el.onclick = () => { placing = placing === el.dataset.id ? null : el.dataset.id; sel = null; setMode('place'); renderTabs(); renderProps(); hintText(); };
-    el.ondragstart = (e) => { e.dataTransfer.setData('text/ise', el.dataset.id); };
+    el.ondragstart = (e) => e.dataTransfer.setData('text/ise', el.dataset.id);
   });
 }
+function openBook() {
+  const groups = [...new Set(CAT.map((c) => c.g))]; let g = ls.get('bookTab', groups[0]); if (!groups.includes(g)) g = groups[0];
+  const draw = () => {
+    const list = CAT.filter((c) => c.g === g && (!c.color || c.color === 'blue' || !CAT.some((x) => x.base === c.base && x.color === 'blue')));
+    $('bookBody').innerHTML = `<div class="tabs" style="border:0;padding:0 0 10px">${groups.map((x) => `<button data-g="${esc(x)}" class="${x === g ? 'on' : ''}">${esc(x)}</button>`).join('')}</div>
+      ${list.map((c) => `<div class="bk"><h4>${esc(c.label.replace(/（[青赤黄紫黒]）|・[青赤黄紫黒]）/, (m) => (m.startsWith('・') ? '）' : '')))}<small>${c.color ? '色ちがい ' + CAT.filter((x) => x.base === c.base).length + '色・' : ''}動き ${Object.keys(c.anims).length}</small></h4>
+        <div class="bk-row">${Object.entries(c.anims).map(([k, a]) => `<figure>${thumb(c, a, 96, true)}<figcaption>${esc(anName(k))}<br><span>${a.n}コマ</span></figcaption></figure>`).join('')}</div></div>`).join('')}`;
+    $('bookBody').querySelectorAll('[data-g]').forEach((b) => (b.onclick = () => { g = b.dataset.g; ls.set('bookTab', g); draw(); }));
+  };
+  draw(); $('book').hidden = false;
+}
+
+/* ---------- 右の欄 ---------- */
 function renderProps() {
   const el = $('props');
-  if (mode === 'play') { el.innerHTML = `<h2>お試し</h2><p>アプリと同じように触れます。役割をつけた物を押すと、何が起きるかが出ます。人や羊は歩き回ります。</p><p>「物を置く・動かす」に戻ると、元の位置に戻ります。</p>`; return; }
+  if (mode === 'play') { el.innerHTML = `<h2>お試し</h2><p>アプリと同じように動きます。役割をつけた物を押すと、何が起きるかが出ます。</p><p>・人や動物は、同じ高さの地面だけを歩きます（崖は上り下りしません）。<br>・建物の土台は通り抜けません。<br>・「水に入る」をつけた物だけ水に入ります（水しぶきが出ます）。<br>・「働く」にした村人は、近くの金の石・岩・木・まき・建物で作業して、金やまきを運びます。</p><p>「物を置く・動かす」に戻ると、元の位置に戻ります。</p>`; return; }
   if (!sel) {
     el.innerHTML = `<h2>${esc(S.name)}</h2><p>${S.w}×${S.h}マス・置いた物 ${S.objs.length}個</p>
-      <h3>使い方</h3><p>① 「地面をぬる」で島の形を作る<br>② 左の一覧から物をえらんで、島をクリックで置く（ドラッグでもOK）<br>③ 置いた物を押すと、ここで向き・動き・役割を変えられる<br>④ 「お試し」で動きを確かめて、「Claudeへ送る」</p>
+      <h3>使い方</h3><p>① 「地面をぬる」で島の形を作る<br>② 左の一覧から物をえらんで、島をクリックで置く（ドラッグでもOK）<br>③ 置いた物を押すと、ここで動き・重なり・役割・出てくる時期を変えられる<br>④ 「お試し」で動きを確かめて、「Claudeへ送る」<br>「図鑑」で、全部の物と動きを見られます。</p>
       <h3>島がにぎやかになる順番</h3>${stageList()}
       <h3>役割がついた物</h3>${ROLES.slice(1).map(([k, t]) => { const n = S.objs.filter((o) => o.role === k).length; return `<p>${t}：${n ? n + '個' : '<b style="color:var(--acc)">まだありません</b>'}</p>`; }).join('')}
       <h3>キー</h3><p>矢印で1ドット（Shiftで8ドット）、Delete で削除、Ctrl+D で複製、Ctrl+Z で元に戻す、Esc で選択をやめる</p>
       <h3>最初から</h3><div class="row"><button id="resetBtn">見本の島に戻す</button><button id="clearBtn">まっさらにする</button></div>`;
-    $('resetBtn').onclick = () => { snapshot(); S = starter(); RT.clear(); afterChange(true); };
-    $('clearBtn').onclick = () => { snapshot(); S = { name: S.name, w: S.w, h: S.h, color: S.color, tiles: blank(S.w, S.h), objs: [] }; RT.clear(); afterChange(true); };
+    $('resetBtn').onclick = () => { snapshot(); S = starter(); resetRT(); afterChange(true); };
+    $('clearBtn').onclick = () => { snapshot(); S = { name: S.name, w: S.w, h: S.h, color: S.color, tiles: blank(S.w, S.h), objs: [] }; resetRT(); afterChange(true); };
     return;
   }
-  const c = catOf(sel.id), o = sel;
-  el.innerHTML = `<h2>${esc(c.label)}</h2><p>位置 ${Math.round(o.x)}, ${Math.round(o.y)}</p>
+  const c = catOf(sel.id), o = sel, act = actOf(o, c), anims = Object.keys(c.anims);
+  const loopAnims = anims.filter((k) => !(c.kind === 'char' && /^(run|run_)/.test(k)));
+  const g0 = ground(o.x, o.y);
+  el.innerHTML = `<h2>${esc(c.label)}</h2><p>位置 ${Math.round(o.x)}, ${Math.round(o.y)}・足もと：${{ '-1': '<b style="color:var(--acc)">崖の面</b>', 0: '水', 1: '草地', 2: '台地' }[g0]}</p>
     <h3>役割（アプリでの意味）</h3><div class="roles">${ROLES.map(([k, t]) => `<button data-role="${k}" class="${(o.role || '') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <h3>いつ島に出てくるか</h3>${o.role === 'quest' || o.role === 'hero' ? '<p>「今日のクエスト」と「相棒」は、いつも最初からいます。</p>' : `<div class="roles"><button data-unlock="start" class="${unlockOf(o) === 'start' ? 'on' : ''}">最初から</button><button data-unlock="lv" class="${unlockOf(o) === 'lv' ? 'on' : ''}">レベルで出る</button><button data-unlock="shop" class="${unlockOf(o) === 'shop' ? 'on' : ''}">ショップで買う</button></div>
-      ${unlockOf(o) === 'lv' ? `<div class="row"><span>Lv</span><input type="range" id="pLv" min="2" max="30" value="${o.lv || 2}"><b id="pLvV">${o.lv || 2}</b></div><p>このレベルになると、島に出てきます。</p>` : ''}
-      ${unlockOf(o) === 'shop' ? `<div class="row"><span>値段</span><input type="number" id="pPrice" min="0" max="9999" step="10" value="${o.price || 50}" style="width:6em"><span>コイン</span></div>
-        <div class="row"><span>買えるのは</span><input type="range" id="pLv" min="1" max="30" value="${o.lv || 1}"><b id="pLvV">${(o.lv || 1) > 1 ? 'Lv' + o.lv + 'から' : 'いつでも'}</b></div>
-        <p>このレベルになるとショップに並んで、買うと島に出てきます。「いつでも」は最初から並びます。</p>` : ''}`}
-    <h3>向き・並び</h3><div class="row"><button id="pFlip" class="${o.flip ? 'on' : ''}">左右反転</button><button id="pDup">複製</button><button id="pDel" style="color:var(--acc)">削除</button></div>
-    ${c.color ? `<div class="row"><span>色</span>${['blue', 'red', 'yellow', 'purple', 'black'].map((k) => `<button data-recolor="${k}" class="${c.color === k ? 'on' : ''}" style="min-height:28px;padding:0 8px">${{ blue: '青', red: '赤', yellow: '黄', purple: '紫', black: '黒' }[k]}</button>`).join('')}</div>` : ''}
-    ${c.kind !== 'still' ? `<h3>動き</h3>
-      <div class="row"><span>速さ</span><input type="range" id="pSpd" min="0" max="2" step="0.1" value="${o.spd ?? 1}"><b id="pSpdV">${o.spd ?? 1}</b></div>
-      ${c.kind === 'loop' ? `<div class="row"><span>止まる時間</span><input type="range" id="pPause" min="0" max="10" step="0.5" value="${o.pause ?? c.pause}"><b id="pPauseV">${o.pause ?? c.pause}秒</b></div><p>1回動いたあと、少し止まります。0 だとずっと動きます。</p>` : ''}
-      ${c.kind === 'walker' ? `<div class="row"><span>歩く範囲</span><input type="range" id="pWander" min="0" max="200" step="10" value="${o.wander ?? 0}"><b id="pWanderV">${o.wander ?? 0}</b></div><p>0 だとその場にいます。歩くのは「お試し」のときとアプリの中だけです。</p>` : ''}` : '<p>この物は動きません。</p>'}`;
+      ${unlockOf(o) === 'lv' ? `<div class="row"><span>Lv</span><input type="range" id="pLv" min="2" max="30" value="${o.lv || 2}"><b id="pLvV">${o.lv || 2}</b></div>` : ''}
+      ${unlockOf(o) === 'shop' ? `<div class="row"><span>値段</span><input type="number" id="pPrice" min="0" max="9999" step="10" value="${o.price || 50}" style="width:6em"><span>コイン</span></div><div class="row"><span>買えるのは</span><input type="range" id="pLv" min="1" max="30" value="${o.lv || 1}"><b id="pLvV">${(o.lv || 1) > 1 ? 'Lv' + o.lv + 'から' : 'いつでも'}</b></div>` : ''}`}
+    ${c.kind === 'char' ? `<h3>動き方</h3><div class="roles"><button data-act="stay" class="${act === 'stay' ? 'on' : ''}">その場で</button><button data-act="wander" class="${act === 'wander' ? 'on' : ''}">歩き回る</button>${c.worker ? `<button data-act="work" class="${act === 'work' ? 'on' : ''}">働く</button>` : ''}</div>
+      ${act === 'work' ? '<p>歩く範囲の2倍以内にある、金の石・岩・木・切り株・まき・建物で作業します（つるはし・斧・ハンマー）。金やまきは運んで戻ります。</p>' : ''}
+      ${act !== 'stay' ? `<div class="row"><span>歩く範囲</span><input type="range" id="pWander" min="20" max="300" step="10" value="${o.wander || 60}"><b id="pWanderV">${o.wander || 60}</b></div>
+        <div class="row"><label><input type="checkbox" id="pSwim" ${o.swim ? 'checked' : ''}> 水に入る（水しぶきが出る）</label></div>` : ''}
+      ${c.anims.idle_axe ? `<div class="row"><span>持ち物</span><select id="pTool"><option value="">なし</option>${Object.entries(TOOLS).map(([k, t]) => `<option value="${k}" ${o.tool === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` : ''}` : ''}
+    ${(c.kind !== 'char' || act === 'stay') && loopAnims.length > 1 ? `<h3>${c.kind === 'char' ? 'その場でする動き' : '動き'}</h3><div class="anims">${loopAnims.map((k) => `<button data-anim="${k}" class="${(o.anim || c.def) === k ? 'on' : ''}">${thumb(c, c.anims[k], 44)}<span>${esc(anName(k))}</span></button>`).join('')}</div>` : ''}
+    ${c.kind !== 'still' ? `<div class="row"><span>速さ</span><input type="range" id="pSpd" min="0" max="2" step="0.1" value="${o.spd ?? 1}"><b id="pSpdV">${o.spd ?? 1}</b></div>
+      <div class="row"><span>止まる時間</span><input type="range" id="pPause" min="0" max="10" step="0.5" value="${o.pause ?? c.pause}"><b id="pPauseV">${o.pause ?? c.pause}秒</b></div><p>動きを1回したあと、少し止まります。0 だとずっと動きます。</p>` : '<p>この物は動きません。</p>'}
+    <h3>重なり（レイヤー）</h3>
+    <div class="roles"><button data-layer="ground" class="${layerOf(o, c) === 'ground' ? 'on' : ''}">地面に貼る</button><button data-layer="obj" class="${layerOf(o, c) === 'obj' ? 'on' : ''}">ふつう</button><button data-layer="sky" class="${layerOf(o, c) === 'sky' ? 'on' : ''}">空（いちばん上）</button></div>
+    <div class="row"><button id="pBack">↑ 奥へ</button><b style="min-width:3em;text-align:center">${o.z ? (o.z > 0 ? '+' : '') + o.z : '自動'}</b><button id="pFront">↓ 手前へ</button><button id="pZ0">自動に戻す</button></div>
+    <p>ふつうは、足もと（黄色の点）が下にある物ほど手前に出ます。思いどおりにならないときだけ「奥へ・手前へ」で調整してください。${c.block ? '赤い四角は、人や動物が通れない土台です。' : ''}</p>
+    <h3>向き・ほか</h3><div class="row"><button id="pFlip" class="${o.flip ? 'on' : ''}">左右反転</button><button id="pDup">複製</button><button id="pDel" style="color:var(--acc)">削除</button></div>
+    ${c.color ? `<div class="row"><span>色</span>${CAT.filter((x) => x.base === c.base).map((x) => `<button data-recolor="${x.id}" class="${x.id === c.id ? 'on' : ''}" style="min-height:28px;padding:0 8px">${COLORS[x.color]}</button>`).join('')}</div>` : ''}`;
+  const upd = () => { RT.delete(o.uid); afterChange(); };
   el.querySelectorAll('[data-unlock]').forEach((b) => (b.onclick = () => { snapshot(); o.unlock = b.dataset.unlock; if (o.unlock === 'lv' && !o.lv) o.lv = 2; if (o.unlock === 'shop' && o.price == null) o.price = 50; if (o.unlock === 'shop' && o.lv == null) o.lv = 1; afterChange(); }));
   if ($('pLv')) { $('pLv').onpointerdown = snapshot; $('pLv').oninput = (e) => { o.lv = +e.target.value; $('pLvV').textContent = unlockOf(o) === 'shop' ? (o.lv > 1 ? 'Lv' + o.lv + 'から' : 'いつでも') : o.lv; save(); }; $('pLv').onchange = renderStageBar; }
   if ($('pPrice')) $('pPrice').onchange = (e) => { snapshot(); o.price = Math.max(0, +e.target.value | 0); save(); renderStageBar(); };
   el.querySelectorAll('[data-role]').forEach((b) => (b.onclick = () => { snapshot(); if (b.dataset.role === 'hero') S.objs.forEach((x) => x.role === 'hero' && (x.role = '')); o.role = b.dataset.role; afterChange(); }));
-  el.querySelectorAll('[data-recolor]').forEach((b) => (b.onclick = () => { const n = `${c.base}-${b.dataset.recolor}`; if (catOf(n)) { snapshot(); o.id = n; afterChange(); } }));
-  $('pFlip').onclick = () => { snapshot(); o.flip = !o.flip; afterChange(); };
+  el.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => { snapshot(); o.act = b.dataset.act; if (o.act !== 'stay' && !o.wander) o.wander = o.act === 'work' ? 120 : 60; upd(); }));
+  el.querySelectorAll('[data-anim]').forEach((b) => (b.onclick = () => { snapshot(); o.anim = b.dataset.anim === c.def ? undefined : b.dataset.anim; upd(); }));
+  el.querySelectorAll('[data-layer]').forEach((b) => (b.onclick = () => { snapshot(); o.layer = b.dataset.layer === (c.layer || 'obj') ? undefined : b.dataset.layer; afterChange(); }));
+  el.querySelectorAll('[data-recolor]').forEach((b) => (b.onclick = () => { snapshot(); o.id = b.dataset.recolor; upd(); }));
+  $('pBack').onclick = () => { snapshot(); o.z = (o.z || 0) - 16; afterChange(); };
+  $('pFront').onclick = () => { snapshot(); o.z = (o.z || 0) + 16; afterChange(); };
+  $('pZ0').onclick = () => { snapshot(); delete o.z; afterChange(); };
+  if ($('pSwim')) $('pSwim').onchange = (e) => { snapshot(); o.swim = e.target.checked || undefined; save(); };
+  if ($('pTool')) $('pTool').onchange = (e) => { snapshot(); o.tool = e.target.value || undefined; upd(); };
+  $('pFlip').onclick = () => { snapshot(); o.flip = !o.flip; upd(); };
   $('pDup').onclick = () => { snapshot(); const d = { ...o, uid: uid(), x: o.x + 24, y: o.y + 24 }; S.objs.push(d); sel = d; afterChange(); };
   $('pDel').onclick = () => del();
   const rng = (id, key, unit = '') => { const r = $(id); if (!r) return; r.oninput = () => { o[key] = +r.value; $(id + 'V').textContent = r.value + unit; save(); }; r.onpointerdown = snapshot; };
@@ -204,28 +311,22 @@ function stageList() {
   return `<p>最初から：${start}個</p>` + Object.keys(lvs).sort((a, b) => a - b).map((k) => `<p>Lv${k}：${lvs[k].map(name).join('、')}</p>`).join('') + (shop.length ? `<p>ショップ：${shop.sort((a, b) => (a.lv || 1) - (b.lv || 1)).map((o) => `${name(o)}（${(o.lv || 1) > 1 ? 'Lv' + o.lv + '〜・' : ''}${o.price || 0}コイン）`).join('、')}</p>` : '');
 }
 function del() { if (!sel) return; snapshot(); S.objs = S.objs.filter((x) => x !== sel); sel = null; afterChange(); }
-function renderLoad() {
-  const all = ls.get('saved', {});
-  $('loadSel').innerHTML = `<option value="">保存した島を開く…</option>` + Object.keys(all).map((n) => `<option>${esc(n)}</option>`).join('');
-}
+function renderLoad() { const all = ls.get('saved', {}); $('loadSel').innerHTML = `<option value="">保存した島を開く…</option>` + Object.keys(all).map((n) => `<option>${esc(n)}</option>`).join(''); }
 function renderStageBar() {
   const max = Math.max(2, ...S.objs.filter((o) => unlockOf(o) !== 'start').map((o) => o.lv || 1));
   if (stage.lv > max) stage.lv = max;
   $('stageOn').classList.toggle('on', stage.on); $('stageCtl').hidden = !stage.on;
   $('stageLv').max = max; $('stageLv').value = stage.lv; $('stageLvV').textContent = 'Lv' + stage.lv; $('stageBuy').classList.toggle('on', stage.bought);
-  const n = S.objs.filter(isOpen).length; $('stageCount').textContent = stage.on ? `${n}/${S.objs.length}個` : '';
+  $('stageCount').textContent = stage.on ? `${S.objs.filter(isOpen).length}/${S.objs.length}個` : '';
   if (!sel) renderProps();
 }
-function hintText() {
-  $('hint').textContent = mode === 'ground' ? 'クリック・ドラッグで地面をぬる' : mode === 'play' ? '役割をつけた物を押してみてください' : placing ? `「${catOf(placing).label}」をクリックで置く（Escでやめる）` : '物をドラッグで動かす・押して設定';
-}
+function hintText() { $('hint').textContent = mode === 'ground' ? 'クリック・ドラッグで地面をぬる' : mode === 'play' ? '役割をつけた物を押してみてください' : placing ? `「${catOf(placing).label}」をクリックで置く（Shiftで続けて・Escでやめる）` : '物をドラッグで動かす・押して設定'; }
 function setMode(m) {
   mode = m; $('modes').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
   $('items').hidden = m === 'ground'; $('tabs').hidden = m === 'ground'; $('colors').style.display = m === 'ground' ? 'none' : ''; $('brushes').hidden = m !== 'ground';
   $('brushes').querySelectorAll('.b').forEach((b) => b.classList.toggle('on', +b.dataset.brush === brush));
   if (m !== 'place') { placing = null; sel = null; }
-  if (m === 'place') RT.forEach((r) => { r.dx = r.dy = 0; r.moving = false; });
-  hintText(); renderProps();
+  resetRT(); hintText(); renderProps();
 }
 function afterChange(ground) { setTimeout(renderStageBar); if (ground) rebuildGround(); $('mapW').value = S.w; $('mapH').value = S.h; $('tileColor').value = S.color; $('name').value = S.name; renderProps(); save(); }
 function save() { ls.set('current', S); }
@@ -234,37 +335,43 @@ function applyZoom() { cv.style.width = S.w * TILE * zoom + 'px'; cv.style.heigh
 
 /* ---------- 操作 ---------- */
 const pos = (e) => { const r = cv.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * cv.width, y = ((e.clientY - r.top) / r.height) * cv.height; return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
-function hit(p) { const list = S.objs.filter((o) => mode !== 'play' || isOpen(o)).sort((a, b) => b.y - a.y); return list.find((o) => { const b = box(o); return p.x >= b.x + 8 && p.x <= b.x + b.w - 8 && p.y >= b.y + topOf(catOf(o.id)) && p.y <= o.y + 6; }) || null; }
+function hit(p) {
+  const list = S.objs.filter((o) => mode !== 'play' || isOpen(o)).map((o) => [o, box(o)]).sort((a, b) => (b[1].fy + (b[0].z || 0)) - (a[1].fy + (a[0].z || 0)));
+  const f = list.find(([o, b]) => p.x >= b.x + 8 && p.x <= b.x + b.w - 8 && p.y >= b.y + b.c.top && p.y <= b.fy + 6);
+  return f ? f[0] : null;
+}
 function paint(p) { if (p.cx < 0 || p.cy < 0 || p.cx >= S.w || p.cy >= S.h) return; if (S.tiles[p.cy][p.cx] === brush) return; S.tiles[p.cy][p.cx] = brush; rebuildGround(); }
+function newObj(id, x, y) { const c = catOf(id), o = { uid: uid(), id, x: Math.round(x), y: Math.round(y), flip: false, spd: 1, role: '' }; if (c.kind === 'char') { o.act = c.worker ? 'work' : 'wander'; o.wander = c.worker ? 120 : 60; } return o; }
 cv.addEventListener('pointerdown', (e) => {
   const p = pos(e); cv.setPointerCapture(e.pointerId);
   if (mode === 'ground') { snapshot(); painting = true; paint(p); return; }
   if (mode === 'play') { const o = hit(p); if (o && o.role) toast({ quest: '今日のクエストが開きます', rest: '休むクエストが開きます', hero: '相棒が話しかけてきます', chest: '1日1回のごほうび！', map: '地図が開きます' }[o.role]); return; }
-  if (placing) { snapshot(); const o = { uid: uid(), id: placing, x: Math.round(p.x), y: Math.round(p.y), flip: false, spd: 1, role: '' }; if (catOf(placing).kind === 'walker') o.wander = 50; S.objs.push(o); if (!e.shiftKey) { sel = o; placing = null; renderTabs(); } afterChange(); hintText(); return; }
+  if (placing) { snapshot(); const o = newObj(placing, p.x, p.y); S.objs.push(o); if (!e.shiftKey) { sel = o; placing = null; renderTabs(); } afterChange(); hintText(); return; }
   const o = hit(p); sel = o; renderProps();
   if (o) { snapshot(); drag = { dx: p.x - o.x, dy: p.y - o.y, moved: false }; }
 });
 cv.addEventListener('pointermove', (e) => {
   const p = pos(e); hover = p;
   if (mode === 'ground' && painting) paint(p);
-  if (drag && sel) { sel.x = Math.round(p.x - drag.dx); sel.y = Math.round(p.y - drag.dy); drag.moved = true; }
+  if (drag && sel) { sel.x = Math.round(p.x - drag.dx); sel.y = Math.round(p.y - drag.dy); RT.delete(sel.uid); drag.moved = true; }
   cv.style.cursor = mode === 'ground' ? 'crosshair' : placing ? 'copy' : hit(p) ? 'move' : 'default';
 });
 cv.addEventListener('pointerup', () => { if (painting) save(); if (drag) { if (!drag.moved) undo.pop(); save(); renderProps(); } painting = false; drag = null; });
 cv.addEventListener('pointerleave', () => { hover = null; });
 $('stage').addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('text/ise')) e.preventDefault(); });
-$('stage').addEventListener('drop', (e) => { const id = e.dataTransfer.getData('text/ise'); if (!id) return; e.preventDefault(); setMode('place'); const p = pos(e); snapshot(); const o = { uid: uid(), id, x: Math.round(p.x), y: Math.round(p.y), flip: false, spd: 1, role: '' }; if (catOf(id).kind === 'walker') o.wander = 50; S.objs.push(o); sel = o; afterChange(); });
+$('stage').addEventListener('drop', (e) => { const id = e.dataTransfer.getData('text/ise'); if (!id) return; e.preventDefault(); setMode('place'); const p = pos(e); snapshot(); const o = newObj(id, p.x, p.y); S.objs.push(o); sel = o; afterChange(); });
 addEventListener('keydown', (e) => {
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.key === 'Escape' && !$('book').hidden) { $('book').hidden = true; return; }
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); return doUndo(); }
   if (e.key === 'Escape') { placing = null; sel = null; renderTabs(); renderProps(); hintText(); return; }
   if (!sel) return;
   if ((e.ctrlKey || e.metaKey) && e.key === 'd') { e.preventDefault(); $('pDup').click(); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); del(); return; }
   const d = e.shiftKey ? 8 : 1, m = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
-  if (m) { e.preventDefault(); sel.x += m[0]; sel.y += m[1]; save(); renderProps(); }
+  if (m) { e.preventDefault(); sel.x += m[0]; sel.y += m[1]; RT.delete(sel.uid); save(); renderProps(); }
 });
-function doUndo() { const s = undo.pop(); if (!s) return toast('これ以上は戻れません'); const keep = sel && sel.uid; S = JSON.parse(s); sel = S.objs.find((o) => o.uid === keep) || null; afterChange(true); }
+function doUndo() { const s = undo.pop(); if (!s) return toast('これ以上は戻れません'); const keep = sel && sel.uid; S = JSON.parse(s); sel = S.objs.find((o) => o.uid === keep) || null; resetRT(); afterChange(true); }
 $('modes').querySelectorAll('button').forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
 $('brushes').querySelectorAll('.b').forEach((b) => (b.onclick = () => { brush = +b.dataset.brush; setMode('ground'); }));
 $('tileColor').onchange = (e) => { snapshot(); S.color = +e.target.value; afterChange(true); };
@@ -276,12 +383,13 @@ $('stageLv').oninput = (e) => { stage.lv = +e.target.value; renderStageBar(); };
 $('stageBuy').onclick = () => { stage.bought = !stage.bought; renderStageBar(); };
 $('gridBtn').onclick = () => { grid = !grid; $('gridBtn').classList.toggle('on', grid); };
 $('undoBtn').onclick = doUndo;
+$('bookBtn').onclick = openBook; $('bookClose').onclick = () => ($('book').hidden = true);
 $('name').onchange = (e) => { S.name = e.target.value.trim() || 'わたしの島'; save(); renderProps(); };
 $('saveBtn').onclick = () => { const all = ls.get('saved', {}); all[S.name] = S; ls.set('saved', all); renderLoad(); toast(`「${S.name}」を保存しました`); };
-$('loadSel').onchange = (e) => { const n = e.target.value; e.target.value = ''; const s = ls.get('saved', {})[n]; if (!s) return; snapshot(); S = JSON.parse(JSON.stringify(s)); RT.clear(); sel = null; afterChange(true); applyZoom(); toast(`「${n}」を開きました`); };
+$('loadSel').onchange = (e) => { const n = e.target.value; e.target.value = ''; const s = ls.get('saved', {})[n]; if (!s) return; snapshot(); S = JSON.parse(JSON.stringify(s)); S.objs = S.objs.filter((o) => catOf(o.id)); resetRT(); sel = null; afterChange(true); applyZoom(); toast(`「${n}」を開きました`); };
 $('pngBtn').onclick = async () => {
-  const keep = [mode, grid, sel]; grid = false; sel = null; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
-  const blob = await new Promise((r) => cv.toBlob(r, 'image/png')); [mode, grid, sel] = keep;
+  const keep = [grid, sel]; grid = false; sel = null; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
+  const blob = await new Promise((r) => cv.toBlob(r, 'image/png')); [grid, sel] = keep;
   try { const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; if (dl) { await dl.save({ filename: S.name + '.png', data: blob }); return; } } catch (e) { if (e && e.code === 'cancelled') return; }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = S.name + '.png'; a.click();
 };
@@ -289,7 +397,10 @@ $('pngBtn').onclick = async () => {
 /* ---------- Claude へ送る ---------- */
 let CM = null; if (window.claude && window.claude.use) window.claude.use('comments').then((c) => (CM = c)).catch(() => {});
 function encode() {
-  return JSON.stringify({ name: S.name, w: S.w, h: S.h, color: S.color, tiles: S.tiles.map((r) => r.join('')), objs: S.objs.map((o) => { const x = { id: o.id, x: Math.round(o.x), y: Math.round(o.y) }; if (o.flip) x.flip = 1; if (o.role) x.role = o.role; if (o.spd != null && o.spd !== 1) x.spd = o.spd; if (o.pause != null) x.pause = o.pause; if (o.wander) x.wander = o.wander; const u = unlockOf(o); if (u === 'lv') x.lv = o.lv || 2; if (u === 'shop') { x.price = o.price || 0; if ((o.lv || 1) > 1) x.shopLv = o.lv; } return x; }) });
+  const keep = ['flip', 'role', 'act', 'anim', 'tool', 'wander', 'swim', 'layer', 'z', 'pause'];
+  return JSON.stringify({ name: S.name, w: S.w, h: S.h, color: S.color, tiles: S.tiles.map((r) => r.join('')), objs: S.objs.map((o) => {
+    const x = { id: o.id, x: Math.round(o.x), y: Math.round(o.y) }; keep.forEach((k) => { if (o[k] != null && o[k] !== false && o[k] !== '') x[k] = o[k] === true ? 1 : o[k]; });
+    if (o.spd != null && o.spd !== 1) x.spd = o.spd; const u = unlockOf(o); if (u === 'lv') x.lv = o.lv || 2; if (u === 'shop') { x.price = o.price || 0; if ((o.lv || 1) > 1) x.shopLv = o.lv; } return x; }) });
 }
 $('sendBtn').onclick = () => { $('sendNote').value = ''; $('sendStatus').textContent = ''; $('sendBox').hidden = false; };
 $('sendNo').onclick = () => ($('sendBox').hidden = true);
@@ -304,8 +415,6 @@ $('sendGo').onclick = async () => {
   } catch (e) { $('sendStatus').textContent = '送れませんでした（' + ((e && e.code) || 'error') + '）'; }
   b.disabled = false;
 };
-
-/* ---------- ブラシの見本 ---------- */
 function brushIcons() { ['bGrass', 'bHigh'].forEach((id, i) => { const t = $(id); t.style.backgroundImage = `url(ts/tilemap${S ? S.color : 1}.png)`; t.style.backgroundSize = `${576 / 2}px ${384 / 2}px`; t.style.backgroundPosition = i ? `-${6 * 32}px -${1 * 32}px` : '-32px -32px'; }); }
 boot().then(brushIcons);
 $('tileColor').addEventListener('change', brushIcons);
