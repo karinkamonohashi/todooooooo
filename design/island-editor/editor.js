@@ -49,18 +49,32 @@ const isScreen = () => !!(S && S.screen);
 const pxW = () => (isScreen() ? devOf(S).w : S.w * TILE), pxH = () => (isScreen() ? devOf(S).h : S.h * TILE);
 function fixPage(P) {
   P.objs = (P.objs || []).filter((o) => catOf(o.id));
-  if (P.screen) { const d = devOf(P), W = Math.ceil(d.w / TILE), H = Math.ceil(d.h / TILE); if (P.w !== W || P.h !== H) { P.tiles = Array.from({ length: H }, (_, y) => Array.from({ length: W }, (_, x) => (P.tiles && P.tiles[y] && P.tiles[y][x]) || 0)); P.w = W; P.h = H; } }
+  if (P.screen && !P.isl) toIslandLayer(P);
   if (!P.notes) P.notes = { memo: '', rules: [] };
   return P;
 }
+// ---- 島レイヤー：画面のページの島は、画面とは別の広い島（40×27マス）。スマホとパソコンで同じ島を、見える場所（カメラ）だけ変えて見せる ----
+const ISL_W = 40, ISL_H = 27;
+function toIslandLayer(P) {
+  const cur = P.device || 'phone', d = DEVICES[cur], cw = Math.ceil(d.w / TILE), ch = Math.ceil(d.h / TILE);
+  const ox = Math.max(0, Math.floor((ISL_W - cw) / 2)), oy = Math.max(0, Math.floor((ISL_H - ch) / 2));
+  const old = P.tiles || [[0]];
+  P.tiles = Array.from({ length: ISL_H }, (_, y) => Array.from({ length: ISL_W }, (_, x) => (old[y - oy] && old[y - oy][x - ox]) || 0)); P.w = ISL_W; P.h = ISL_H;
+  // 片方の画面だけにあった島の物（パソコンのお手本の島など）は、島がひとつになるので外す
+  P.objs = P.objs.filter((o) => catOf(o.id).kind === 'ui' || !o.hide);
+  P.objs.forEach((o) => { if (catOf(o.id).kind === 'ui') return; o.x += ox * TILE; o.y += oy * TILE; if (o.at) Object.values(o.at).forEach((a) => { delete a.x; delete a.y; delete a.s; delete a.hide; }); });
+  P.cam = { [cur]: { x: ox * TILE, y: oy * TILE } };
+  delete P.alt; P.isl = 1;
+}
+const camOf = (P) => (P && P.screen && P.cam ? P.cam[P.device || 'phone'] || { x: 0, y: 0 } : { x: 0, y: 0 });
+const islW = () => S.w * TILE, islH = () => S.h * TILE;
+let layerEdit = 'all';
+const canEdit = (o) => mode === 'play' || layerEdit === 'all' || (layerEdit === 'ui') === (catOf(o.id).kind === 'ui');
 // ---- スマホ⇔パソコン：同じページ・同じ物で、位置と大きさだけ画面ごとに持つ ----
 let viewDev = ls.get('viewDev', 'phone'), showHidden = false;
 const LAY = ['x', 'y', 'w', 'h', 's', 'ts', 'pad', 'hide'];
 function autoLayout(P, from, to) {
   const A = DEVICES[from], B = DEVICES[to], W1 = A.w, H1 = A.h, W2 = B.w, H2 = B.h;
-  const c1 = Math.ceil(W1 / TILE), r1 = Math.ceil(H1 / TILE), c2 = Math.ceil(W2 / TILE), r2 = Math.ceil(H2 / TILE);
-  const dxT = Math.round((c2 - c1) / 2), dyT = Math.round((r2 - r1) / 2 / 1), dX = dxT * TILE, dY = dyT * TILE;
-  const tiles = Array.from({ length: r2 }, (_, y) => Array.from({ length: c2 }, (_, x) => (P.tiles[y - dyT] && P.tiles[y - dyT][x - dxT]) || 0));
   // UI：いちばん上と下の帯だけ横いっぱいにのばし、中の物は帯の左・まんなか・右に付いていく。
   // それ以外は、画面のまんなかに1列のまま寄せる（カレンダーなどがくずれないように）
   const ui = P.objs.filter((o) => catOf(o.id).kind === 'ui'), bx = new Map(ui.map((o) => { const d = dims(o, catOf(o.id)); return [o, { x: o.x, y: o.y, w: d.w, h: d.h }]; }));
@@ -77,20 +91,20 @@ function autoLayout(P, from, to) {
     newBox.set(o, { x: nx, w: nw });
     o.x = Math.round(nx); o.y = Math.round(b.y + vShift(z)); if (nw !== b.w) o.w = Math.round(nw);
   });
-  P.objs.forEach((o) => { if (catOf(o.id).kind !== 'ui') { o.x += dX; o.y += dY; } });
-  return tiles;
 }
 function switchDevice(P, to) {
   if (!P.screen) return; const from = P.device || 'phone'; if (from === to) return;
-  P.alt = P.alt || {}; P.alt[from] = { tiles: P.tiles, w: P.w, h: P.h };
-  P.objs.forEach((o) => { o.at = o.at || {}; const cur = {}; LAY.forEach((k) => { if (o[k] != null) cur[k] = o[k]; }); o.at[from] = cur; });
-  const known = P.objs.some((o) => o.at && o.at[to]) || (P.alt && P.alt[to]);
-  if (known) {
-    P.objs.forEach((o) => { const t = o.at[to]; if (t) { LAY.forEach((k) => delete o[k]); Object.assign(o, t); } else { /* あとから足した物：今の位置をそのまま */ } });
-    if (P.alt[to]) { P.tiles = P.alt[to].tiles; P.w = P.alt[to].w; P.h = P.alt[to].h; }
-  } else P.tiles = autoLayout(P, from, to);
+  // UI は位置・大きさを画面ごとに、島の物は「出す・出さない」だけ画面ごとに（位置は島で共通）
+  const keys = (o) => (catOf(o.id).kind === 'ui' ? LAY : ['hide']);
+  P.objs.forEach((o) => { o.at = o.at || {}; const cur = {}; keys(o).forEach((k) => { if (o[k] != null) cur[k] = o[k]; }); o.at[from] = cur; });
+  const known = P.objs.some((o) => catOf(o.id).kind === 'ui' && o.at && o.at[to] && o.at[to].x != null);
+  if (known) P.objs.forEach((o) => { const t = o.at[to]; if (t) { keys(o).forEach((k) => delete o[k]); Object.assign(o, t); } });
+  else autoLayout(P, from, to);
+  P.cam = P.cam || {}; const cf = P.cam[from] || { x: 0, y: 0 };
+  if (!P.cam[to]) P.cam[to] = { x: Math.round(cf.x + (A_w(from) - A_w(to)) / 2), y: Math.round(cf.y + (A_h(from) - A_h(to)) / 2) };
   P.device = to; fixPage(P);
 }
+const A_w = (d) => DEVICES[d].w, A_h = (d) => DEVICES[d].h;
 function setView(dev) {
   viewDev = dev; ls.set('viewDev', dev);
   $('viewSeg').querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === dev));
@@ -161,7 +175,7 @@ function pick(W, E, N, Sx, c0) { const col = W && E ? 1 : !W && E ? 0 : W && !E 
 function slopeDir(x, y) { return lv(x + 1, y) === 2 && lv(x + 1, y + 1) !== 2 ? 'L' : lv(x - 1, y) === 2 && lv(x - 1, y + 1) !== 2 ? 'R' : null; }
 function rebuildGround() {
   cv.width = pxW(); cv.height = pxH();
-  groundCv = document.createElement('canvas'); groundCv.width = cv.width; groundCv.height = cv.height;
+  groundCv = document.createElement('canvas'); groundCv.width = islW(); groundCv.height = islH();
   const g = groundCv.getContext('2d'), tm = IMG['tilemap' + S.color]; g.imageSmoothingEnabled = false;
   const T = (c, r, x, y) => g.drawImage(tm, c * TILE, r * TILE, TILE, TILE, x * TILE, y * TILE, TILE, TILE);
   const hi = (x, y) => lv(x, y) === 2, slopeAt = (x, y) => lv(x, y) === 3;
@@ -196,7 +210,7 @@ function footRect(o) { const c = catOf(o.id), k = o.s || 1, w = c.fw * 0.36 * k,
 function walkable(x, y, L, swim, self) {
   const g = ground(x, y);
   if (g < 0 || (g === 0 && !swim)) return false;
-  if (x < 8 || y < 8 || x > cv.width - 8 || y > cv.height - 4) return false;
+  if (x < 8 || y < 8 || x > islW() - 8 || y > islH() - 4) return false;
   for (const b of S.objs) { if (b === self || !catOf(b.id).block || !isOpen(b)) continue; const r = footRect(b); if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return false; }
   return true;
 }
@@ -354,14 +368,17 @@ function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; foamT += dt;
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = isScreen() ? S.bg || WATER : WATER; ctx.fillRect(0, 0, cv.width, cv.height);
-  const ff = Math.floor(foamT * 8) % 16;
+  const C = camOf(S), ff = Math.floor(foamT * 8) % 16;
+  ctx.save(); ctx.translate(-C.x, -C.y);
   for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) {
     if (lv(x, y) < 1) continue;
     let edge = false; for (let j = -1; j <= 1 && !edge; j++) for (let i = -1; i <= 1; i++) if (lv(x + i, y + j) < 1) { edge = true; break; }
     if (edge) ctx.drawImage(IMG.foam, ((ff + x * 3 + y * 5) % 16) * 192, 0, 192, 192, x * TILE - 64, y * TILE - 64, 192, 192);
   }
   ctx.drawImage(groundCv, 0, 0);
-  if (grid && mode !== 'play' && (!isScreen() || mode === 'ground')) { ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.beginPath(); for (let x = 0; x <= S.w; x++) { ctx.moveTo(x * TILE + 0.5, 0); ctx.lineTo(x * TILE + 0.5, cv.height); } for (let y = 0; y <= S.h; y++) { ctx.moveTo(0, y * TILE + 0.5); ctx.lineTo(cv.width, y * TILE + 0.5); } ctx.stroke(); }
+  if (grid && mode !== 'play' && (!isScreen() || mode === 'ground' || layerEdit === 'island')) { ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.beginPath(); for (let x = 0; x <= S.w; x++) { ctx.moveTo(x * TILE + 0.5, 0); ctx.lineTo(x * TILE + 0.5, cv.height); } for (let y = 0; y <= S.h; y++) { ctx.moveTo(0, y * TILE + 0.5); ctx.lineTo(cv.width, y * TILE + 0.5); } ctx.stroke(); }
+  if (isScreen() && mode !== 'play' && S.objs.some((o) => catOf(o.id).kind === 'ui')) { /* 島の広さのふち */ ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.setLineDash([10, 8]); ctx.lineWidth = 2; ctx.strokeRect(1, 1, islW() - 2, islH() - 2); ctx.setLineDash([]); }
+  ctx.restore();
   // 並べる：地面に貼る → ふつう（足もとの位置＋手動の調整） → 空
   const items = [], ST = stacks();
   for (const o of S.objs) {
@@ -370,7 +387,7 @@ function loop(now) {
     const c = catOf(o.id), r = rt(o); think(o, c, r, dt);
     items.push({ o, c, r, st: ST.get(o), L: Lof(o, c), key: c.kind === 'ui' ? 0 : r.py + (o.z || 0) });
   }
-  if (placing && hover && mode === 'place') { const c = catOf(placing); const gd = dims({}, c); items.push({ o: { id: placing, ghost: true, x: Math.round(hover.x - gd.w / 2), y: Math.round(hover.y - gd.h / 2) }, c, r: { px: hover.x, py: hover.y, anim: c.def, t: 0, wait: 0, state: 'idle' }, st: 1e9, L: 3, key: 0 }); }
+  if (placing && hover && mode === 'place') { const c = catOf(placing); const gd = dims({}, c); items.push({ o: { id: placing, ghost: true, x: Math.round(hover.x - gd.w / 2), y: Math.round(hover.y - gd.h / 2) }, c, r: { px: hover.x + C.x, py: hover.y + C.y, anim: c.def, t: 0, wait: 0, state: 'idle' }, st: 1e9, L: 3, key: 0 }); }
   for (let i = FX.length - 1; i >= 0; i--) { const e = FX[i], c = catOf(e.id); e.t += dt; const f = Math.floor(e.t * c.anims.idle.fps); if (f >= c.anims.idle.n) { FX.splice(i, 1); continue; } items.push({ fx: e, c, f, st: 0, L: 1, key: e.y }); }
   items.sort((a, b) => a.st - b.st || a.L - b.L || a.key - b.key);
   const tm = S.time === 'auto' ? timeNow() : S.time || 'day', lights = [];
@@ -379,9 +396,10 @@ function loop(now) {
     const c = it.c;
     if (!tinted && (c.kind === 'ui' || (isScreen() && it.st > 0))) { applyTime(tm, lights); tinted = true; }
     if (!tinted && it.o && !it.o.ghost && /^(fire|gob-torch|goldmine-active)/.test(it.o.id)) lights.push(it);
-    if (it.fx) { drawSprite(c.anims.idle.src, c.anims.idle, it.f, Math.round(it.fx.x - c.fw / 2), Math.round(it.fx.y - c.foot), c, false, 1); continue; }
+    if (it.fx) { ctx.save(); ctx.translate(-C.x, -C.y); drawSprite(c.anims.idle.src, c.anims.idle, it.f, Math.round(it.fx.x - c.fw / 2), Math.round(it.fx.y - c.foot), c, false, 1); ctx.restore(); continue; }
     const { o, r } = it;
-    if (c.kind === 'ui') { drawUI(o, c, o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : 1); continue; }
+    if (c.kind === 'ui') { drawUI(o, c, o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : layerEdit === 'island' && mode !== 'play' ? 0.3 : 1); continue; }
+    ctx.save(); ctx.translate(-C.x, -C.y);
     let [a, f] = o.ghost ? [animOf(c, c.def), 0] : frame(o, c, r, dt);
     let src = a.src;
     if (!o.ghost && r.hitT > 0) { r.hitT -= dt; if (c.anims.chop) { const ch = c.anims.chop; a = ch; src = ch.src; f = Math.floor(foamT * ch.fps) % ch.n; } else if (c.anims.shine) { const s2 = c.anims.shine; a = s2; src = s2.src; f = Math.floor(foamT * s2.fps) % s2.n; } }
@@ -392,13 +410,14 @@ function loop(now) {
     if (c.fx && c.fx[r.anim]) drawSprite(c.fx[r.anim], a, f, x, y, c, r.flip, alpha, K);
     if (r.inWater) ctx.restore();
     if (o.role && (mode === 'play' || o === sel) && !isScreen()) label(ROLE_TXT[o.role], r.px, y + c.top * K - 6);
+    ctx.restore();
   }
   if (!tinted) applyTime(tm, lights);
-  if (sel && mode === 'place') { const b = box(sel); ctx.strokeStyle = '#ffcf3d'; ctx.lineWidth = 3; ctx.setLineDash([8, 5]); ctx.strokeRect(b.x + 1.5, b.y + b.top + 1.5, b.w - 3, b.foot - b.top - 3); ctx.setLineDash([]);
+  if (sel && mode === 'place') { const b = box(sel), wsel = b.c.kind !== 'ui'; ctx.save(); if (wsel) ctx.translate(-C.x, -C.y); ctx.strokeStyle = '#ffcf3d'; ctx.lineWidth = 3; ctx.setLineDash([8, 5]); ctx.strokeRect(b.x + 1.5, b.y + b.top + 1.5, b.w - 3, b.foot - b.top - 3); ctx.setLineDash([]);
     if (b.c.kind === 'ui') { ctx.fillStyle = '#ffcf3d'; ctx.strokeStyle = '#3b3346'; ctx.lineWidth = 2; ctx.fillRect(b.x + b.w - 10, b.y + b.h - 10, 20, 20); ctx.strokeRect(b.x + b.w - 10, b.y + b.h - 10, 20, 20); }
     if (catOf(sel.id).block) { const fr = footRect(sel); ctx.fillStyle = 'rgba(239,122,90,.25)'; ctx.fillRect(fr.x0, fr.y0, fr.x1 - fr.x0, fr.y1 - fr.y0); }
-    if (b.c.kind !== 'ui') { ctx.fillStyle = '#ffcf3d'; ctx.beginPath(); ctx.arc(sel.x, sel.y, 5, 0, 7); ctx.fill(); } }
-  if (mode === 'ground' && hover) { ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(hover.cx * TILE + 1.5, hover.cy * TILE + 1.5, TILE - 3, TILE - 3); }
+    if (b.c.kind !== 'ui') { ctx.fillStyle = '#ffcf3d'; ctx.beginPath(); ctx.arc(sel.x, sel.y, 5, 0, 7); ctx.fill(); } ctx.restore(); }
+  if (mode === 'ground' && hover) { const w = wp(hover); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(w.cx * TILE - C.x + 1.5, w.cy * TILE - C.y + 1.5, TILE - 3, TILE - 3); }
   requestAnimationFrame(loop);
 }
 // 時間帯：島（地面・水・島の物）だけに色をかける。UI はそのまま
@@ -409,7 +428,7 @@ function applyTime(tm, lights) {
   for (const [op, col, a] of T) { ctx.globalCompositeOperation = op; ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillRect(0, 0, W, H); }
   if (tm === 'evening' || tm === 'night') { // 火のまわりだけ明るく（ゆっくりゆらぐ）
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1;
-    for (const it of lights) { const K = it.o.s || 1, x = it.r.px, y = it.r.py - 20 * K, rr = (tm === 'night' ? 150 : 100) * K * (1 + Math.sin(foamT * 2 + x) * 0.04);
+    const C = camOf(S); for (const it of lights) { const K = it.o.s || 1, x = it.r.px - C.x, y = it.r.py - C.y - 20 * K, rr = (tm === 'night' ? 150 : 100) * K * (1 + Math.sin(foamT * 2 + x) * 0.04);
       const g = ctx.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, tm === 'night' ? 'rgba(255,170,80,0.45)' : 'rgba(255,170,90,0.25)'); g.addColorStop(1, 'rgba(255,150,60,0)'); ctx.fillStyle = g; ctx.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
   }
   ctx.restore();
@@ -646,8 +665,9 @@ function renderStageBar() {
   $('stageCount').textContent = stage.on ? `${S.objs.filter(isOpen).length}/${S.objs.length}個` : '';
   if (!sel) renderProps();
 }
-function hintText() { $('hint').textContent = mode === 'ground' ? 'クリック・ドラッグで地面をぬる' : mode === 'play' ? 'ボタンを押すとページを行き来できます・役割をつけた物も押せます' : placing ? `「${catOf(placing).label}」をクリックで置く（Shiftで続けて・Escでやめる）` : '物をドラッグで動かす・押して設定'; }
+function hintText() { $('hint').textContent = isScreen() && layerEdit === 'island' && mode === 'place' && !placing ? '島レイヤー：島の物を動かす・何もない所をドラッグで見える場所を動かす' : mode === 'ground' ? 'クリック・ドラッグで地面をぬる' : mode === 'play' ? 'ボタンを押すとページを行き来できます・役割をつけた物も押せます' : placing ? `「${catOf(placing).label}」をクリックで置く（Shiftで続けて・Escでやめる）` : '物をドラッグで動かす・押して設定'; }
 function setMode(m) {
+  if (m === 'ground' && isScreen() && layerEdit === 'ui') setLayer('island');
   mode = m; $('modes').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
   $('items').hidden = m === 'ground'; $('tabs').hidden = m === 'ground'; $('colors').style.display = m === 'ground' ? 'none' : ''; $('brushes').hidden = m !== 'ground';
   $('brushes').querySelectorAll('.b').forEach((b) => b.classList.toggle('on', +b.dataset.brush === brush));
@@ -661,25 +681,28 @@ function applyZoom() { cv.style.width = pxW() * zoom + 'px'; cv.style.height = p
 
 /* ---------- 操作 ---------- */
 const pos = (e) => { const r = cv.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * cv.width, y = ((e.clientY - r.top) / r.height) * cv.height; return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
+const wp = (p) => { const C = camOf(S), x = p.x + C.x, y = p.y + C.y; return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
+const inBox = (o, p) => { const b = box(o); if (catOf(o.id).kind === 'ui') return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.fy; const w = wp(p); return w.x >= b.x + 8 && w.x <= b.x + b.w - 8 && w.y >= b.y + b.top && w.y <= b.fy + 6; };
 function hit(p) {
   const ST = stacks(), LV = (o) => Lof(o, catOf(o.id));
-  const list = S.objs.filter((o) => (mode !== 'play' || isOpen(o)) && (!o.hide || (showHidden && mode !== 'play'))).map((o) => [o, box(o)]).sort((a, b) => ST.get(b[0]) - ST.get(a[0]) || LV(b[0]) - LV(a[0]) || (b[1].fy + (b[0].z || 0)) - (a[1].fy + (a[0].z || 0)));
-  const f = list.find(([o, b]) => b.c.kind === 'ui' ? p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.fy : p.x >= b.x + 8 && p.x <= b.x + b.w - 8 && p.y >= b.y + b.top && p.y <= b.fy + 6);
+  const list = S.objs.filter((o) => canEdit(o) && (mode !== 'play' || isOpen(o)) && (!o.hide || (showHidden && mode !== 'play'))).map((o) => [o, box(o)]).sort((a, b) => ST.get(b[0]) - ST.get(a[0]) || LV(b[0]) - LV(a[0]) || (b[1].fy + (b[0].z || 0)) - (a[1].fy + (a[0].z || 0)));
+  const f = list.find(([o]) => inBox(o, p));
   return f ? f[0] : null;
 }
 function paint(p) {
+  p = wp(p);
   if (p.cx < 0 || p.cy < 0 || p.cx >= S.w || p.cy >= S.h) return; if (S.tiles[p.cy][p.cx] === brush) return;
   S.tiles[p.cy][p.cx] = brush;
   if (brush === 3 && !slopeDir(p.cx, p.cy)) { if (!paint.warned) toast('坂は、台地のいちばん下の段の、左か右どなりにぬってください'); paint.warned = true; setTimeout(() => (paint.warned = false), 2500); }
   if (brush === 3 && p.cy + 1 < S.h && S.tiles[p.cy + 1][p.cx] < 1) S.tiles[p.cy + 1][p.cx] = 1; // ふもとは草地に
   rebuildGround();
 }
-function newObj(id, x, y) { const c = catOf(id), o = { uid: uid(), id, x: Math.round(x), y: Math.round(y), flip: false, spd: 1, role: '' }; if (c.kind === 'ui') { const d = dims({}, c); o.x = Math.round(x - d.w / 2); o.y = Math.round(y - d.h / 2); if (c.slice || c.virtual) { o.w = d.w; o.h = d.h; } if (c.text) o.text = c.bar ? '' : '文字'; } if (c.kind === 'char') { o.act = c.worker ? 'work' : 'wander'; o.wander = c.worker ? 120 : 60; } return o; }
+function newObj(id, x, y) { const c = catOf(id); if (c.kind !== 'ui') { const w = wp({ x, y }); x = w.x; y = w.y; } const o = { uid: uid(), id, x: Math.round(x), y: Math.round(y), flip: false, spd: 1, role: '' }; if (c.kind === 'ui') { const d = dims({}, c); o.x = Math.round(x - d.w / 2); o.y = Math.round(y - d.h / 2); if (c.slice || c.virtual) { o.w = d.w; o.h = d.h; } if (c.text) o.text = c.bar ? '' : '文字'; } if (c.kind === 'char') { o.act = c.worker ? 'work' : 'wander'; o.wander = c.worker ? 120 : 60; } return o; }
 cv.addEventListener('pointerdown', (e) => {
   const p = pos(e); cv.setPointerCapture(e.pointerId);
   if (mode === 'ground') { snapshot(); painting = true; paint(p); return; }
   if (mode === 'play') {
-    const under = S.objs.filter((o) => isOpen(o) && !o.hide && (() => { const b = box(o); return catOf(o.id).kind === 'ui' ? p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.fy : p.x >= b.x + 8 && p.x <= b.x + b.w - 8 && p.y >= b.y + b.top && p.y <= b.fy + 6; })());
+    const under = S.objs.filter((o) => isOpen(o) && !o.hide && inBox(o, p));
     const ln = [...under].reverse().find((o) => o.link);
     if (ln) { const btn = [...under].reverse().find((o) => o.link === ln.link && pressedId(o.id)) || under.reverse().find((o) => o.link === ln.link && catOf(o.id).slice) || ln; PRESS = { uid: btn.uid };
       setTimeout(() => { PRESS = null; const j = PAGES.findIndex((P) => P.name === ln.link); if (j >= 0) goPage(j, true); else toast(`「${ln.link}」のページがまだありません`); }, 160); return; }
@@ -688,7 +711,9 @@ cv.addEventListener('pointerdown', (e) => {
   if (placing) { snapshot(); const o = newObj(placing, p.x, p.y); S.objs.push(o); if (!e.shiftKey) { sel = o; placing = null; renderTabs(); } afterChange(); hintText(); return; }
   if (sel && catOf(sel.id).kind === 'ui') { const b = box(sel); if (Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18) { snapshot(); drag = { resize: true, moved: false, w0: b.w, h0: b.h, px: p.x, py: p.y, s0: sel.s || 1 }; return; } }
   const o = hit(p); sel = o; renderProps();
-  if (o) { snapshot(); drag = { dx: p.x - o.x, dy: p.y - o.y, moved: false }; }
+  if (o) { snapshot(); const q = catOf(o.id).kind === 'ui' ? p : wp(p); drag = { dx: q.x - o.x, dy: q.y - o.y, moved: false }; return; }
+  // 島レイヤーで何もない所をドラッグ（または Alt＋ドラッグ）：島の見える場所を動かす
+  if (isScreen() && (layerEdit === 'island' || e.altKey)) { snapshot(); const C = camOf(S); drag = { pan: true, sx: p.x, sy: p.y, cx: C.x, cy: C.y, moved: false }; }
 });
 cv.addEventListener('pointermove', (e) => {
   const p = pos(e); hover = p;
@@ -697,9 +722,10 @@ cv.addEventListener('pointermove', (e) => {
     if (c.slice || c.virtual) { sel.w = Math.max(32, Math.round((drag.w0 + p.x - drag.px) / snap) * snap); sel.h = Math.max(c.virtual || c.slice.cy.length === 1 ? 16 : 32, Math.round((drag.h0 + p.y - drag.py) / snap) * snap); }
     else { const k = Math.max(0.25, Math.round(((drag.w0 + p.x - drag.px) / c.fw) * 4) / 4); sel.s = k; }
     drag.moved = true; }
-  else if (drag && sel) { sel.x = Math.round(p.x - drag.dx); sel.y = Math.round(p.y - drag.dy); RT.delete(sel.uid); drag.moved = true; }
+  else if (drag && drag.pan) { S.cam = S.cam || {}; S.cam[S.device || 'phone'] = { x: Math.round(drag.cx - (p.x - drag.sx)), y: Math.round(drag.cy - (p.y - drag.sy)) }; drag.moved = true; }
+  else if (drag && sel) { const q = catOf(sel.id).kind === 'ui' ? p : wp(p); sel.x = Math.round(q.x - drag.dx); sel.y = Math.round(q.y - drag.dy); RT.delete(sel.uid); drag.moved = true; }
   const onHandle = sel && mode === 'place' && catOf(sel.id).kind === 'ui' && (() => { const b = box(sel); return Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18; })();
-  cv.style.cursor = mode === 'ground' ? 'crosshair' : placing ? 'copy' : onHandle ? 'nwse-resize' : hit(p) ? 'move' : 'default';
+  cv.style.cursor = mode === 'ground' ? 'crosshair' : placing ? 'copy' : onHandle ? 'nwse-resize' : hit(p) ? 'move' : isScreen() && layerEdit === 'island' && mode === 'place' ? 'grab' : 'default';
 });
 cv.addEventListener('pointerup', () => { if (painting) save(); if (drag) { if (!drag.moved) undo.pop(); save(); renderProps(); } painting = false; drag = null; });
 cv.addEventListener('pointerleave', () => { hover = null; });
@@ -721,7 +747,7 @@ $('modes').querySelectorAll('button').forEach((b) => (b.onclick = () => setMode(
 $('brushes').querySelectorAll('.b').forEach((b) => (b.onclick = () => { brush = +b.dataset.brush; setMode('ground'); }));
 $('tileColor').onchange = (e) => { snapshot(); S.color = +e.target.value; afterChange(true); };
 $('timeSel').onchange = (e) => { snapshot(); S.time = e.target.value === 'day' ? undefined : e.target.value; save(); };
-const resize = () => { const w = Math.max(4, Math.min(30, +$('mapW').value | 0)), h = Math.max(4, Math.min(30, +$('mapH').value | 0)); snapshot(); S.tiles = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (S.tiles[y] && S.tiles[y][x]) || 0)); S.w = w; S.h = h; afterChange(true); applyZoom(); };
+const resize = () => { const w = Math.max(4, Math.min(60, +$('mapW').value | 0)), h = Math.max(4, Math.min(60, +$('mapH').value | 0)); snapshot(); S.tiles = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (S.tiles[y] && S.tiles[y][x]) || 0)); S.w = w; S.h = h; afterChange(true); applyZoom(); };
 $('mapW').onchange = resize; $('mapH').onchange = resize;
 $('zIn').onclick = () => { zoom = Math.min(2, Math.round((zoom + 0.25) * 4) / 4); applyZoom(); }; $('zOut').onclick = () => { zoom = Math.max(0.2, Math.round((zoom - 0.25) * 4) / 4 || 0.2); applyZoom(); };
 $('stageOn').onclick = () => { stage.on = !stage.on; renderStageBar(); };
@@ -735,6 +761,8 @@ $('name').onchange = (e) => { const old = S.name, n = e.target.value.trim() || o
 $('pageBox').querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => { $('pageBox').hidden = true; addPage(b.dataset.add); }));
 $('pageNo').onclick = () => ($('pageBox').hidden = true);
 $('viewSeg').querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => setView(b.dataset.view)));
+function setLayer(l) { layerEdit = l; $('layerSeg').querySelectorAll('[data-layer2]').forEach((b) => b.classList.toggle('on', b.dataset.layer2 === l)); if (sel && !canEdit(sel)) sel = null; renderProps(); hintText(); }
+$('layerSeg').querySelectorAll('[data-layer2]').forEach((b) => (b.onclick = () => setLayer(b.dataset.layer2)));
 $('pngBtn').onclick = async () => {
   const keep = [grid, sel]; grid = false; sel = null; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const blob = await new Promise((r) => cv.toBlob(r, 'image/png')); [grid, sel] = keep;
@@ -747,7 +775,7 @@ let CM = null; if (window.claude && window.claude.use) window.claude.use('commen
 function encodeAll() { const keepS = S; const out = PAGES.map((P) => { S = P; return encode(); }); S = keepS; return '[' + out.join(',\n') + ']'; }
 function encode() {
   const keep = ['flip', 'role', 'act', 'anim', 'tool', 'wander', 'swim', 'layer', 'z', 'pause', 'w', 'h', 's', 'text', 'ts', 'tc', 'ta', 'val', 'pad', 'fx', 'link', 'font', 'uid', 'hide'];
-  return JSON.stringify({ name: S.name, ...(isScreen() ? { screen: 1, device: S.device || 'phone', bg: S.bg, size: devOf(S).size, font: S.font } : {}), time: S.time, notes: S.notes && (S.notes.memo || S.notes.rules.length) ? S.notes : undefined, w: S.w, h: S.h, color: S.color, tiles: S.tiles.map((r) => r.join('')), objs: S.objs.map((o) => {
+  return JSON.stringify({ name: S.name, ...(isScreen() ? { screen: 1, device: S.device || 'phone', bg: S.bg, size: devOf(S).size, font: S.font, cam: S.cam, island: [S.w, S.h] } : {}), time: S.time, notes: S.notes && (S.notes.memo || S.notes.rules.length) ? S.notes : undefined, w: S.w, h: S.h, color: S.color, tiles: S.tiles.map((r) => r.join('')), objs: S.objs.map((o) => {
     const x = { id: o.id, x: Math.round(o.x), y: Math.round(o.y) }; keep.forEach((k) => { if (o[k] != null && o[k] !== false && o[k] !== '') x[k] = o[k] === true ? 1 : o[k]; });
     if (o.at) { const other = Object.fromEntries(Object.entries(o.at).filter(([k]) => k !== (S.device || 'phone'))); if (Object.keys(other).length) x.at = other; }
     if (o.spd != null && o.spd !== 1) x.spd = o.spd; const u = unlockOf(o); if (u === 'lv') x.lv = o.lv || 2; if (u === 'shop') { x.price = o.price || 0; if ((o.lv || 1) > 1) x.shopLv = o.lv; } return x; }) });

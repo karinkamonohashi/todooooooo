@@ -159,8 +159,8 @@ window.ISE_PAGES_PC = (uid) => {
     T('今日も、すこしずつ。', 960, 56, 640, 64, 34, { tc: DARK, font: 'umeboshi' }),
     o('ui-icon03', 2180, 54, { s: 1 }), T('98,893', 2254, 54, 220, 64, 32, { ta: 'left', tc: DARK, pad: 0 }),
     // 今日のクエスト（城の上）
-    o('ui-sribbon1-red', 900, 196, { w: 312, h: 64, text: '今日のクエスト', ts: 26, fx: 'bob', link: L('クエストの紙') }),
-    o('ui-tbtn-round-red', 1186, 176, { s: 0.75, text: '3', ts: 26, tc: '#fff', fx: 'pulse', link: L('クエストの紙') }),
+    o('ui-sribbon1-red', 1150, 190, { w: 312, h: 64, text: '今日のクエスト', ts: 26, fx: 'bob', link: L('クエストの紙') }),
+    o('ui-tbtn-round-red', 1436, 170, { s: 0.75, text: '3', ts: 26, tc: '#fff', fx: 'pulse', link: L('クエストの紙') }),
     // 右：今日のクエストの一覧
     o('ui-scroll', 1960, 236, { w: 560, h: 760 }),
     o('ui-sribbon2-red', 2010, 214, { w: 460, h: 72, text: '今日のクエスト', ts: 30, tc: '#fff' }),
