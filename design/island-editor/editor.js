@@ -142,7 +142,7 @@ const islW = () => S.w * TILE, islH = () => S.h * TILE;
 let layerEdit = 'all';
 const canEdit = (o) => mode === 'play' || layerEdit === 'all' || (layerEdit === 'ui') === (catOf(o.id).kind === 'ui');
 // ---- スマホ⇔パソコン：同じページ・同じ物で、位置と大きさだけ画面ごとに持つ ----
-let viewDev = ls.get('viewDev', 'phone'), showHidden = false;
+let showHidden = false;
 const LAY = ['x', 'y', 'w', 'h', 's', 'ts', 'pad', 'hide'];
 function autoLayout(P, from, to) {
   const A = DEVICES[from], B = DEVICES[to], W1 = A.w, H1 = A.h, W2 = B.w, H2 = B.h;
@@ -177,27 +177,32 @@ function switchDevice(P, to) {
   P.device = to; fixPage(P);
 }
 const A_w = (d) => DEVICES[d].w, A_h = (d) => DEVICES[d].h;
-function setView(dev) {
-  viewDev = dev; ls.set('viewDev', dev);
-  $('viewSeg').querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === dev));
-  if (S.screen && (S.device || 'phone') !== dev) { switchDevice(S, dev); syncPresets(); save(); resetRT(); sel = null; afterChange(true); fitZoom(); renderPages(); toast(dev === 'pc' ? 'パソコンの画面にしました（はじめてのときは自動で並べています）' : 'スマホの画面にしました'); }
+// 画面の大きさはページごと。切りかえるのは今のページだけ（「全部のページを」で一括も）
+function viewMark() { $('viewSeg').querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', S.screen && b.dataset.view === (S.device || 'phone'))); }
+function setAllView(dev) {
+  if (!confirm(`全部のページを${DEVICES[dev].label}の画面にしますか？（ページごとの並びは覚えているので、あとで戻せます）`)) return;
+  const cur = pageI; PAGES.forEach((P) => { if (P.screen && (P.device || 'phone') !== dev) switchDevice(P, dev); }); syncPresets(); S = PAGES[cur]; save(); resetRT(); sel = null; afterChange(true); fitZoom(); viewMark(); toast('全部のページを切りかえました');
 }
+function setView(dev) {
+  viewMark();
+  if (S.screen && (S.device || 'phone') !== dev) { switchDevice(S, dev); syncPresets(); save(); resetRT(); sel = null; afterChange(true); fitZoom(); renderPages(); viewMark(); toast(dev === 'pc' ? 'このページをパソコンの画面にしました（はじめてのときは自動で並べています）' : 'このページをスマホの画面にしました'); }
+}
+window.__ise_allview = (d) => setAllView(d);
 function setS(x) { S = fixPage(x); PAGES[pageI] = S; }
 function goPage(i, keepMode) {
   if (i < 0 || i >= PAGES.length) return; pageI = i; S = PAGES[i]; undo.length = 0; redo.length = 0; sel = null; placing = null; resetRT();
-  if (S.screen && (S.device || 'phone') !== viewDev) { switchDevice(S, viewDev); save(); }
-  syncPresets();
+  syncPresets(); viewMark();
   if (!keepMode && mode === 'ground' && isScreen() && false) setMode('place');
   renderPages(); renderTabs(); afterChange(true); fitZoom(); hintText();
 }
 function renderPages() {
-  $('pages').innerHTML = PAGES.map((P, i) => `<button data-page="${i}" class="${i === pageI ? 'on' : ''}" title="${P.screen ? devOf(P).label + 'の画面' : '島'}">${P.screen ? '' : '🏝 '}${esc(P.name)}${P.notes && (P.notes.memo || P.notes.rules.length) ? ' ✎' : ''}</button>`).join('') + `<button id="addPage" title="ページを足す">＋</button>`;
+  $('pages').innerHTML = PAGES.map((P, i) => `<button data-page="${i}" class="${i === pageI ? 'on' : ''}" title="${P.screen ? devOf(P).label + 'の画面' : '島'}">${P.screen ? (P.device === 'pc' ? '🖥 ' : '📱 ') : '🏝 '}${esc(P.name)}${P.notes && (P.notes.memo || P.notes.rules.length) ? ' ✎' : ''}</button>`).join('') + `<button id="addPage" title="ページを足す">＋</button>`;
   $('pages').querySelectorAll('[data-page]').forEach((b) => (b.onclick = () => goPage(+b.dataset.page, true)));
   $('addPage').onclick = () => { $('pageBox').hidden = false; };
 }
 function addPage(kind) {
   const dev = 'phone', tpl = window.ISE_PAGES(uid, dev), names = new Set(PAGES.map((x) => x.name));
-  let P = kind === 'blank' ? { name: '新しいページ', screen: 1, device: dev, bg: '#4a3527', w: 1, h: 1, color: 1, tiles: [[0]], objs: [] } : kind === 'island' ? starter() : JSON.parse(JSON.stringify(tpl.find((x) => x.name === kind || x.name === kind + '（PC）')));
+  let P = kind === 'blank' ? { name: '新しいページ', screen: 1, device: dev, bg: '#4a3527', w: 1, h: 1, color: 1, tiles: [[0]], objs: [] } : kind === 'island' ? starter() : JSON.parse(JSON.stringify(tpl.find((x) => x.name === kind || x.name === kind + '（PC）') || window.ISE_SAMPLES(uid).find((x) => x.name === kind)));
   let n = P.name, k = 2; while (names.has(n)) n = P.name + ' ' + k++; P.name = n;
   PAGES.push(fixPage(P)); save(); goPage(PAGES.length - 1);
 }
@@ -231,12 +236,12 @@ async function boot() {
     Object.entries(ls.get('saved', {})).forEach(([n, v]) => { if (v && v.objs && !PAGES.some((x) => x.name === n)) PAGES.push({ ...v, name: n }); });
   }
   ls.set('pcAdded', true);
+  if (!ls.get('samples2', false)) { window.ISE_SAMPLES(uid).forEach((P) => { if (!PAGES.some((x) => x.name === P.name)) PAGES.push(P); }); ls.set('samples2', true); }
   // 前の版で「パソコン」にしただけのスマホのページは、スマホに戻す
   PAGES.forEach((P) => { if (P.screen && P.device === 'pc' && !P.alt && !P.objs.some((o) => o.at) && !/（PC）$/.test(P.name) && P.objs.every((o) => o.x < 800)) P.device = 'phone'; });
   PAGES.forEach(fixPage);
   pageI = Math.min(PAGES.length - 1, Math.max(0, ls.get('pageI', 0))); S = PAGES[pageI];
-  if (S.screen && (S.device || 'phone') !== viewDev) switchDevice(S, viewDev);
-  $('viewSeg').querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === viewDev));
+  setTimeout(viewMark);
   renderTabs(); renderPages(); setMode('place'); afterChange(true); fitZoom(); requestAnimationFrame(loop);
 }
 
@@ -612,7 +617,7 @@ function renderPropsMain() {
   if (!sel && isScreen()) {
     el.innerHTML = `<h2>${esc(S.name)}</h2><p>${devOf(S).label}の画面（${devOf(S).size}）・置いた物 ${S.objs.length}個</p>
       <h3>画面の大きさ</h3><div class="row">${Object.entries(DEVICES).map(([k, d]) => `<button data-dev2="${k}" class="${(S.device || 'phone') === k ? 'on' : ''}">${d.label}（${d.size}）</button>`).join('')}</div>
-      <p>上の 📱／🖥 でも切りかえられます。物も文字も同じで、位置と大きさだけ画面ごとに覚えます。はじめて切りかえたときは自動で並べるので、あとは好きに直してください。</p>
+      <p>このページだけ切りかわります（上の 📱／🖥 も同じ）。物も文字も同じで、位置と大きさだけ画面ごとに覚えます。はじめて切りかえたときは自動で並べるので、あとは好きに直してください。</p><div class="row"><button onclick="window.__ise_allview('phone')" class="mini">全部のページをスマホに</button><button onclick="window.__ise_allview('pc')" class="mini">全部のページをパソコンに</button></div>
       ${S.objs.some((o) => o.hide) ? `<div class="row"><label><input type="checkbox" id="showHid" ${showHidden ? 'checked' : ''}> ${devOf(S).label}で出さない物も、うすく見せる（${S.objs.filter((o) => o.hide).length}個）</label></div>` : ''}
       <h3>島の大きさ（拡大・全部のページ共通）</h3>${zoomRow()}
       <h3>文字の種類（このページの基本）</h3><div class="row"><select id="pgFont"><option value="">アプリ共通（${esc((FONTS.find((f) => f[0] === APP.font) || FONTS[0])[1])}）</option>${FONTS.map(([f, t]) => `<option value="${f}" ${S.font === f ? 'selected' : ''}>${t}</option>`).join('')}</select><button id="pgFontAll">全部の文字をこれに</button></div>
