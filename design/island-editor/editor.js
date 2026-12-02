@@ -732,6 +732,7 @@ cv.addEventListener('pointerleave', () => { hover = null; });
 $('stage').addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('text/ise')) e.preventDefault(); });
 $('stage').addEventListener('drop', (e) => { const id = e.dataTransfer.getData('text/ise'); if (!id) return; e.preventDefault(); setMode('place'); const p = pos(e); snapshot(); const o = newObj(id, p.x, p.y); S.objs.push(o); sel = o; afterChange(); });
 addEventListener('keydown', (e) => {
+  if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); return savePageVersion(''); }
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if (e.key === 'Escape' && !$('book').hidden) { $('book').hidden = true; return; }
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); return doUndo(); }
@@ -763,6 +764,53 @@ $('pageNo').onclick = () => ($('pageBox').hidden = true);
 $('viewSeg').querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => setView(b.dataset.view)));
 function setLayer(l) { layerEdit = l; $('layerSeg').querySelectorAll('[data-layer2]').forEach((b) => b.classList.toggle('on', b.dataset.layer2 === l)); if (sel && !canEdit(sel)) sel = null; renderProps(); hintText(); }
 $('layerSeg').querySelectorAll('[data-layer2]').forEach((b) => (b.onclick = () => setLayer(b.dataset.layer2)));
+/* ---------- 保存：ページごとの「この時点」・全部まとめて・ファイル ---------- */
+// ise.versions = [{ id, t, label, all: bool, pages: [ページ…] }]（新しい順・最大40件）
+const clone = (x) => JSON.parse(JSON.stringify(x));
+const stamp = (t) => { const d = new Date(t); return `${d.getMonth() + 1}/${d.getDate()} ${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+function versions() { return ls.get('versions', []); }
+function putVersion(v) { const all = [v, ...versions()].slice(0, 40); ls.set('versions', all); if (ls.get('versions', []).length !== all.length) { toast('保存する場所がいっぱいです。古いものを消すか、ファイルに書き出してください'); return false; } return true; }
+function savePageVersion(label) { save(); if (putVersion({ id: uid(), t: Date.now(), label: label || '', all: false, pages: [clone(S)] })) toast(`「${S.name}」を保存しました`); renderSaves(); }
+function saveAllVersion(label) { save(); if (putVersion({ id: uid(), t: Date.now(), label: label || '', all: true, pages: clone(PAGES) })) toast(`全部のページ（${PAGES.length}）を保存しました`); renderSaves(); }
+function restoreVersion(v, onlyName) {
+  const list = v.pages.filter((P) => !onlyName || P.name === onlyName);
+  if (!confirm(v.all && !onlyName ? `${stamp(v.t)} の全部のページに戻しますか？\n（今のページは、戻す前に自動で保存しておきます）` : `「${list[0].name}」を ${stamp(v.t)} の状態に戻しますか？\n（今の状態は、戻す前に自動で保存しておきます）`)) return;
+  if (v.all && !onlyName) { putVersion({ id: uid(), t: Date.now(), label: '戻す前の自動保存', all: true, pages: clone(PAGES) }); PAGES = clone(v.pages).map(fixPage); pageI = 0; }
+  else list.forEach((P) => { const i = PAGES.findIndex((x) => x.name === P.name); if (i >= 0) putVersion({ id: uid(), t: Date.now(), label: '戻す前の自動保存', all: false, pages: [clone(PAGES[i])] }); const n = fixPage(clone(P)); if (i >= 0) PAGES[i] = n; else PAGES.push(n); });
+  const j = Math.max(0, PAGES.findIndex((x) => x.name === (onlyName || (list[0] && list[0].name)))); S = PAGES[v.all && !onlyName ? 0 : j]; goPage(v.all && !onlyName ? 0 : j); save(); renderSaves(); toast('戻しました');
+}
+function renderSaves() {
+  if ($('saveBox').hidden) return;
+  const vs = versions(), mine = vs.filter((v) => v.pages.some((P) => P.name === S.name)), allv = vs.filter((v) => v.all);
+  const row = (v, only) => `<div class="sv"><div><b>${esc(v.label || (v.all ? '全部のページ' : v.pages[0].name))}</b><small>${stamp(v.t)}${v.all ? `・${v.pages.length}ページ（${esc(v.pages.map((P) => P.name).join('・').slice(0, 40))}）` : ''}</small></div>
+    <div class="row2">${only ? `<button data-res="${v.id}" data-only="${esc(only)}">このページだけ戻す</button>` : `<button data-res="${v.id}">戻す</button>`}<button data-del="${v.id}" style="color:var(--acc)">消す</button></div></div>`;
+  $('svList').innerHTML = `<h4>「${esc(S.name)}」の保存</h4>${mine.map((v) => row(v, v.all ? S.name : '')).join('') || '<p style="font-size:12px;color:var(--mute);margin:4px 0">まだありません</p>'}
+    <h4>全部のページの保存</h4>${allv.map((v) => row(v, '')).join('') || '<p style="font-size:12px;color:var(--mute);margin:4px 0">まだありません</p>'}`;
+  $('svList').querySelectorAll('[data-res]').forEach((b) => (b.onclick = () => restoreVersion(versions().find((v) => v.id === b.dataset.res), b.dataset.only)));
+  $('svList').querySelectorAll('[data-del]').forEach((b) => (b.onclick = () => { if (!confirm('この保存を消しますか？')) return; ls.set('versions', versions().filter((v) => v.id !== b.dataset.del)); renderSaves(); }));
+}
+$('saveOpen').onclick = () => { $('svName').value = ''; $('saveBox').hidden = false; renderSaves(); };
+$('svClose').onclick = () => ($('saveBox').hidden = true);
+$('svPage').onclick = () => { savePageVersion($('svName').value.trim()); $('svName').value = ''; };
+$('svAll').onclick = () => { saveAllVersion($('svName').value.trim()); $('svName').value = ''; };
+$('svExport').onclick = async () => {
+  save(); const name = `島づくり_${new Date().toISOString().slice(0, 10)}.json`, blob = new Blob([JSON.stringify({ app: 'island-editor', v: 1, t: Date.now(), pages: PAGES, versions: versions() })], { type: 'application/json' });
+  try { const dl = window.claude && window.claude.use ? await window.claude.use('downloads') : null; if (dl) { await dl.save({ filename: name, data: blob }); toast('書き出しました'); return; } } catch (e) { if (e && e.code === 'cancelled') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+};
+$('svImport').onclick = () => $('svFile').click();
+$('svFile').onchange = async (e) => {
+  const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+  try {
+    const d = JSON.parse(await f.text()); if (!d || !Array.isArray(d.pages)) throw 0;
+    const how = confirm(`「${f.name}」には ${d.pages.length} ページあります。\nOK：今のページを全部置きかえる（今の状態は自動で保存します）\nキャンセル：今のページに足す`);
+    putVersion({ id: uid(), t: Date.now(), label: '読み込む前の自動保存', all: true, pages: clone(PAGES) });
+    if (how) PAGES = d.pages.map(fixPage);
+    else d.pages.forEach((P) => { let n = P.name, k = 2; while (PAGES.some((x) => x.name === n)) n = P.name + ' ' + k++; PAGES.push(fixPage({ ...P, name: n })); });
+    if (Array.isArray(d.versions) && d.versions.length) ls.set('versions', [...versions(), ...d.versions.filter((v) => !versions().some((w) => w.id === v.id))].slice(0, 40));
+    const to = how ? 0 : PAGES.length - d.pages.length; S = PAGES[to]; goPage(to); save(); renderSaves(); toast('読み込みました');
+  } catch (err) { toast('このファイルは読めませんでした'); }
+};
 $('pngBtn').onclick = async () => {
   const keep = [grid, sel]; grid = false; sel = null; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const blob = await new Promise((r) => cv.toBlob(r, 'image/png')); [grid, sel] = keep;
