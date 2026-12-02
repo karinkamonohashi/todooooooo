@@ -53,21 +53,64 @@ function fixPage(P) {
   if (!P.notes) P.notes = { memo: '', rules: [] };
   return P;
 }
+// ---- スマホ⇔パソコン：同じページ・同じ物で、位置と大きさだけ画面ごとに持つ ----
+let viewDev = ls.get('viewDev', 'phone'), showHidden = false;
+const LAY = ['x', 'y', 'w', 'h', 's', 'ts', 'pad', 'hide'];
+function autoLayout(P, from, to) {
+  const A = DEVICES[from], B = DEVICES[to], W1 = A.w, H1 = A.h, W2 = B.w, H2 = B.h;
+  const c1 = Math.ceil(W1 / TILE), r1 = Math.ceil(H1 / TILE), c2 = Math.ceil(W2 / TILE), r2 = Math.ceil(H2 / TILE);
+  const dxT = Math.round((c2 - c1) / 2), dyT = Math.round((r2 - r1) / 2 / 1), dX = dxT * TILE, dY = dyT * TILE;
+  const tiles = Array.from({ length: r2 }, (_, y) => Array.from({ length: c2 }, (_, x) => (P.tiles[y - dyT] && P.tiles[y - dyT][x - dxT]) || 0));
+  // UI：いちばん上と下の帯だけ横いっぱいにのばし、中の物は帯の左・まんなか・右に付いていく。
+  // それ以外は、画面のまんなかに1列のまま寄せる（カレンダーなどがくずれないように）
+  const ui = P.objs.filter((o) => catOf(o.id).kind === 'ui'), bx = new Map(ui.map((o) => { const d = dims(o, catOf(o.id)); return [o, { x: o.x, y: o.y, w: d.w, h: d.h }]; }));
+  const zone = (b) => { const cy = b.y + b.h / 2; return cy < H1 * 0.22 ? 'top' : cy > H1 * 0.82 ? 'bottom' : 'mid'; };
+  const vShift = (z) => (z === 'top' ? 0 : z === 'bottom' ? H2 - H1 : (H2 - H1) / 2);
+  const bar = (b) => b.w >= W1 * 0.8 && zone(b) !== 'mid', newBox = new Map();
+  ui.forEach((o, i) => {
+    const b = bx.get(o), c = catOf(o.id), stretch = c.slice || c.virtual;
+    const parent = ui.slice(0, i).reverse().find((p) => { const q = bx.get(p); return bar(q) && b.x + b.w / 2 > q.x && b.x + b.w / 2 < q.x + q.w && b.y + b.h / 2 > q.y && b.y + b.h / 2 < q.y + q.h; });
+    const z = zone(parent ? bx.get(parent) : b); let nx, nw = b.w;
+    if (bar(b) && stretch) { nx = b.x; nw = W2 - (W1 - b.w); }
+    else if (parent) { const q = bx.get(parent), nq = newBox.get(parent), rel = (b.x + b.w / 2 - q.x) / q.w; nx = rel < 0.45 ? nq.x + (b.x - q.x) : rel > 0.55 ? nq.x + nq.w - (q.x + q.w - b.x) : nq.x + nq.w / 2 - (q.x + q.w / 2 - b.x); }
+    else { const cx = b.x + b.w / 2; nx = z === 'top' && cx < W1 * 0.3 ? b.x : z === 'top' && cx > W1 * 0.7 ? b.x + (W2 - W1) : b.x + (W2 - W1) / 2; }
+    newBox.set(o, { x: nx, w: nw });
+    o.x = Math.round(nx); o.y = Math.round(b.y + vShift(z)); if (nw !== b.w) o.w = Math.round(nw);
+  });
+  P.objs.forEach((o) => { if (catOf(o.id).kind !== 'ui') { o.x += dX; o.y += dY; } });
+  return tiles;
+}
+function switchDevice(P, to) {
+  if (!P.screen) return; const from = P.device || 'phone'; if (from === to) return;
+  P.alt = P.alt || {}; P.alt[from] = { tiles: P.tiles, w: P.w, h: P.h };
+  P.objs.forEach((o) => { o.at = o.at || {}; const cur = {}; LAY.forEach((k) => { if (o[k] != null) cur[k] = o[k]; }); o.at[from] = cur; });
+  const known = P.objs.some((o) => o.at && o.at[to]) || (P.alt && P.alt[to]);
+  if (known) {
+    P.objs.forEach((o) => { const t = o.at[to]; if (t) { LAY.forEach((k) => delete o[k]); Object.assign(o, t); } else { /* あとから足した物：今の位置をそのまま */ } });
+    if (P.alt[to]) { P.tiles = P.alt[to].tiles; P.w = P.alt[to].w; P.h = P.alt[to].h; }
+  } else P.tiles = autoLayout(P, from, to);
+  P.device = to; fixPage(P);
+}
+function setView(dev) {
+  viewDev = dev; ls.set('viewDev', dev);
+  $('viewSeg').querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === dev));
+  if (S.screen && (S.device || 'phone') !== dev) { switchDevice(S, dev); save(); resetRT(); sel = null; afterChange(true); fitZoom(); renderPages(); toast(dev === 'pc' ? 'パソコンの画面にしました（はじめてのときは自動で並べています）' : 'スマホの画面にしました'); }
+}
 function setS(x) { S = fixPage(x); PAGES[pageI] = S; }
 function goPage(i, keepMode) {
   if (i < 0 || i >= PAGES.length) return; pageI = i; S = PAGES[i]; undo.length = 0; sel = null; placing = null; resetRT();
+  if (S.screen && (S.device || 'phone') !== viewDev) { switchDevice(S, viewDev); save(); }
   if (!keepMode && mode === 'ground' && isScreen() && false) setMode('place');
   renderPages(); renderTabs(); afterChange(true); fitZoom(); hintText();
 }
 function renderPages() {
-  $('pages').innerHTML = PAGES.map((P, i) => `<button data-page="${i}" class="${i === pageI ? 'on' : ''}" title="${P.screen ? devOf(P).label + 'の画面' : '島'}">${P.screen ? (P.device === 'pc' ? '🖥 ' : '📱 ') : '🏝 '}${esc(P.name)}${P.notes && (P.notes.memo || P.notes.rules.length) ? ' ✎' : ''}</button>`).join('') + `<button id="addPage" title="ページを足す">＋</button>`;
+  $('pages').innerHTML = PAGES.map((P, i) => `<button data-page="${i}" class="${i === pageI ? 'on' : ''}" title="${P.screen ? devOf(P).label + 'の画面' : '島'}">${P.screen ? '' : '🏝 '}${esc(P.name)}${P.notes && (P.notes.memo || P.notes.rules.length) ? ' ✎' : ''}</button>`).join('') + `<button id="addPage" title="ページを足す">＋</button>`;
   $('pages').querySelectorAll('[data-page]').forEach((b) => (b.onclick = () => goPage(+b.dataset.page, true)));
   $('addPage').onclick = () => { $('pageBox').hidden = false; };
 }
-let addDevice = 'phone';
 function addPage(kind) {
-  const dev = addDevice, tpl = window.ISE_PAGES(uid, dev), names = new Set(PAGES.map((x) => x.name));
-  let P = kind === 'blank' ? { name: dev === 'pc' ? '新しいページ（PC）' : '新しいページ', screen: 1, device: dev, bg: '#4a3527', w: 1, h: 1, color: 1, tiles: [[0]], objs: [] } : kind === 'island' ? starter() : JSON.parse(JSON.stringify(tpl.find((x) => x.name === kind || x.name === kind + '（PC）')));
+  const dev = 'phone', tpl = window.ISE_PAGES(uid, dev), names = new Set(PAGES.map((x) => x.name));
+  let P = kind === 'blank' ? { name: '新しいページ', screen: 1, device: dev, bg: '#4a3527', w: 1, h: 1, color: 1, tiles: [[0]], objs: [] } : kind === 'island' ? starter() : JSON.parse(JSON.stringify(tpl.find((x) => x.name === kind || x.name === kind + '（PC）')));
   let n = P.name, k = 2; while (names.has(n)) n = P.name + ' ' + k++; P.name = n;
   PAGES.push(fixPage(P)); save(); goPage(PAGES.length - 1);
 }
@@ -100,9 +143,13 @@ async function boot() {
     const old = ls.get('current', null); if (old && !old.screen && old.objs && old.objs.length) PAGES.push({ ...old, name: old.name || 'わたしの島' });
     Object.entries(ls.get('saved', {})).forEach(([n, v]) => { if (v && v.objs && !PAGES.some((x) => x.name === n)) PAGES.push({ ...v, name: n }); });
   }
-  if (!ls.get('pcAdded', false)) { if (!PAGES.some((P) => P.device === 'pc')) PAGES.push(...window.ISE_PAGES(uid, 'pc')); ls.set('pcAdded', true); }
+  ls.set('pcAdded', true);
+  // 前の版で「パソコン」にしただけのスマホのページは、スマホに戻す
+  PAGES.forEach((P) => { if (P.screen && P.device === 'pc' && !P.alt && !P.objs.some((o) => o.at) && !/（PC）$/.test(P.name) && P.objs.every((o) => o.x < 800)) P.device = 'phone'; });
   PAGES.forEach(fixPage);
   pageI = Math.min(PAGES.length - 1, Math.max(0, ls.get('pageI', 0))); S = PAGES[pageI];
+  if (S.screen && (S.device || 'phone') !== viewDev) switchDevice(S, viewDev);
+  $('viewSeg').querySelectorAll('[data-view]').forEach((b) => b.classList.toggle('on', b.dataset.view === viewDev));
   renderTabs(); renderPages(); setMode('place'); afterChange(true); fitZoom(); requestAnimationFrame(loop);
 }
 
@@ -318,6 +365,7 @@ function loop(now) {
   // 並べる：地面に貼る → ふつう（足もとの位置＋手動の調整） → 空
   const items = [], ST = stacks();
   for (const o of S.objs) {
+    if (o.hide && (mode === 'play' || (!showHidden && o !== sel))) continue;
     if (mode === 'play' && !isOpen(o)) continue;
     const c = catOf(o.id), r = rt(o); think(o, c, r, dt);
     items.push({ o, c, r, st: ST.get(o), L: Lof(o, c), key: c.kind === 'ui' ? 0 : r.py + (o.z || 0) });
@@ -333,12 +381,12 @@ function loop(now) {
     if (!tinted && it.o && !it.o.ghost && /^(fire|gob-torch|goldmine-active)/.test(it.o.id)) lights.push(it);
     if (it.fx) { drawSprite(c.anims.idle.src, c.anims.idle, it.f, Math.round(it.fx.x - c.fw / 2), Math.round(it.fx.y - c.foot), c, false, 1); continue; }
     const { o, r } = it;
-    if (c.kind === 'ui') { drawUI(o, c, o.ghost ? 0.6 : !isOpen(o) ? 0.18 : 1); continue; }
+    if (c.kind === 'ui') { drawUI(o, c, o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : 1); continue; }
     let [a, f] = o.ghost ? [animOf(c, c.def), 0] : frame(o, c, r, dt);
     let src = a.src;
     if (!o.ghost && r.hitT > 0) { r.hitT -= dt; if (c.anims.chop) { const ch = c.anims.chop; a = ch; src = ch.src; f = Math.floor(foamT * ch.fps) % ch.n; } else if (c.anims.shine) { const s2 = c.anims.shine; a = s2; src = s2.src; f = Math.floor(foamT * s2.fps) % s2.n; } }
     const K = o.s || 1, x = Math.round(r.px - (c.fw * K) / 2), y = Math.round(r.py - c.foot * K);
-    const alpha = o.ghost ? 0.6 : !isOpen(o) ? 0.18 : layerOf(o, c) === 'sky' && mode !== 'play' ? 0.75 : 1;
+    const alpha = o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : layerOf(o, c) === 'sky' && mode !== 'play' ? 0.75 : 1;
     if (r.inWater) { ctx.save(); ctx.beginPath(); ctx.rect(x - 2, y - 2, c.fw * K + 4, c.foot * K - 14 + 2); ctx.clip(); }
     drawSprite(src, a, f, x, y, c, r.flip, alpha, K);
     if (c.fx && c.fx[r.anim]) drawSprite(c.fx[r.anim], a, f, x, y, c, r.flip, alpha, K);
@@ -381,7 +429,6 @@ function thumb(c, a, box = 70, animate = false) {
 }
 function renderTabs() {
   const groups = [...new Set(CAT.map((c) => c.g))];
-  if (isScreen() && !/^UI/.test(tab)) tab = 'UI・紙と板';
   $('tabs').innerHTML = groups.map((g) => `<button data-tab="${esc(g)}" class="${g === tab ? 'on' : ''}">${esc(g)}</button>`).join('');
   $('tabs').querySelectorAll('button').forEach((b) => (b.onclick = () => { tab = b.dataset.tab; renderTabs(); }));
   const col = ls.get('shelfColor', 'blue'), has = CAT.filter((c) => c.g === tab && c.color), cols = [...new Set(has.map((c) => c.color))];
@@ -450,6 +497,8 @@ function renderMemo(el) {
   $('mCopy').onclick = async () => { try { await navigator.clipboard.writeText($('mOut').value); toast('コピーしました'); } catch (e) { $('mOut').select(); toast('選んだので、Ctrl+C でコピーしてください'); } };
   $('mSend').onclick = () => { $('sendNote').value = ''; $('sendStatus').textContent = ''; $('sendAll').checked = false; $('sendBox').hidden = false; };
 }
+function hideRow(o) { return S.screen ? `<div class="row"><label><input type="checkbox" onchange="window.__ise_hide(this.checked)" ${o.hide ? 'checked' : ''}> ${devOf(S).label}の画面では出さない</label></div>` : ''; }
+window.__ise_hide = (v) => { snapshot(); sel.hide = v || undefined; save(); };
 function noteLink(o) { const n = S.notes.rules.filter((r) => r.obj === o.uid).length; return `<h3>この物への指示</h3><div class="row"><button onclick="window.__ise_memo()">${n ? n + '件の指示を見る' : '指示を足す（こうしたら、こうする）'}</button></div>`; }
 window.__ise_memo = () => { propTab = 'memo'; renderProps(); };
 function setModeKeep() { if (mode !== 'place') setMode('place'); renderProps(); }
@@ -459,7 +508,8 @@ function renderPropsMain() {
   if (!sel && isScreen()) {
     el.innerHTML = `<h2>${esc(S.name)}</h2><p>${devOf(S).label}の画面（${devOf(S).size}）・置いた物 ${S.objs.length}個</p>
       <h3>画面の大きさ</h3><div class="row">${Object.entries(DEVICES).map(([k, d]) => `<button data-dev2="${k}" class="${(S.device || 'phone') === k ? 'on' : ''}">${d.label}（${d.size}）</button>`).join('')}</div>
-      <p>切りかえても、置いた物はそのままです（はみ出した物は、位置を直してください）。</p>
+      <p>上の 📱／🖥 でも切りかえられます。物も文字も同じで、位置と大きさだけ画面ごとに覚えます。はじめて切りかえたときは自動で並べるので、あとは好きに直してください。</p>
+      ${S.objs.some((o) => o.hide) ? `<div class="row"><label><input type="checkbox" id="showHid" ${showHidden ? 'checked' : ''}> ${devOf(S).label}で出さない物も、うすく見せる（${S.objs.filter((o) => o.hide).length}個）</label></div>` : ''}
       <h3>文字の種類（このページの基本）</h3><div class="row"><select id="pgFont">${FONTS.map(([f, t]) => `<option value="${f}" ${(S.font || FONTS[0][0]) === f ? 'selected' : ''}>${t}</option>`).join('')}</select><button id="pgFontAll">全部の文字をこれに</button></div>
       <h3>使い方</h3><p>左の「UI・…」の一覧から紙・リボン・ボタン・アイコンなどを置きます。<br>押すと、文字・大きさ・色を変えられます。右下の黄色い四角をドラッグで大きさを変えられます（Shift でこまかく）。<br>紙や板は、ふちをくずさずに、好きな大きさにのびます。</p>
       <h3>背景の色</h3><div class="row">${Object.entries(BGS).map(([k, t]) => `<button data-bg="${k}" class="${S.bg === k ? 'on' : ''}"><i style="display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;background:${k}"></i> ${t}</button>`).join('')}</div>
@@ -467,7 +517,8 @@ function renderPropsMain() {
       <h3>ページを押したとき</h3><p>ボタンなどに「押したら行くページ」をつけると、「お試し」でページを行き来できます。</p>
       <h3>このページ</h3><div class="row"><button id="pgDup">複製</button><button id="pgUp">← 前へ</button><button id="pgDown">後ろへ →</button><button id="scrClear">まっさらにする</button><button id="pgDel" style="color:var(--acc)">ページを消す</button></div>`;
     el.querySelectorAll('[data-bg]').forEach((b) => (b.onclick = () => { snapshot(); S.bg = b.dataset.bg; afterChange(); }));
-    el.querySelectorAll('[data-dev2]').forEach((b) => (b.onclick = () => { snapshot(); S.device = b.dataset.dev2; fixPage(S); afterChange(true); fitZoom(); renderPages(); }));
+    el.querySelectorAll('[data-dev2]').forEach((b) => (b.onclick = () => setView(b.dataset.dev2)));
+    if ($('showHid')) $('showHid').onchange = (e) => { showHidden = e.target.checked; };
     $('pgFont').onchange = (e) => { snapshot(); S.font = e.target.value; afterChange(); };
     $('pgFontAll').onclick = () => { snapshot(); S.font = $('pgFont').value; S.objs.forEach((o) => delete o.font); afterChange(); toast('このページの文字を全部そろえました'); };
     $('scrClear').onclick = () => { snapshot(); S.objs = []; afterChange(); };
@@ -504,7 +555,7 @@ function renderPropsMain() {
     ${(c.kind !== 'char' || act === 'stay') && loopAnims.length > 1 ? `<h3>${c.kind === 'char' ? 'その場でする動き' : '動き'}</h3><div class="anims">${loopAnims.map((k) => `<button data-anim="${k}" class="${(o.anim || c.def) === k ? 'on' : ''}">${thumb(c, c.anims[k], 44)}<span>${esc(anName(k))}</span></button>`).join('')}</div>` : ''}
     ${c.kind !== 'still' ? `<div class="row"><span>速さ</span><input type="range" id="pSpd" min="0" max="2" step="0.1" value="${o.spd ?? 1}"><b id="pSpdV">${o.spd ?? 1}</b></div>
       <div class="row"><span>止まる時間</span><input type="range" id="pPause" min="0" max="10" step="0.5" value="${o.pause ?? c.pause}"><b id="pPauseV">${o.pause ?? c.pause}秒</b></div><p>動きを1回したあと、少し止まります。0 だとずっと動きます。</p>` : '<p>この物は動きません。</p>'}
-    ${noteLink(o)}
+    ${noteLink(o)}${hideRow(o)}
     <h3>大きさ</h3><div class="row">${[0.75, 1, 1.25, 1.5, 2, 3].map((k) => `<button data-ws="${k}" class="${(o.s || 1) === k ? 'on' : ''}" style="min-height:28px;padding:0 9px">${k}倍</button>`).join('')}</div>
     <h3>重なり（レイヤー）</h3>
     <div class="roles"><button data-layer="ground" class="${layerOf(o, c) === 'ground' ? 'on' : ''}">地面に貼る</button><button data-layer="obj" class="${layerOf(o, c) === 'obj' ? 'on' : ''}">ふつう</button><button data-layer="sky" class="${layerOf(o, c) === 'sky' ? 'on' : ''}">空（いちばん上）</button></div>
@@ -549,7 +600,7 @@ function renderUIProps(el) {
     <p>落ち着いた、小さな動きです。お知らせのバッジは「どきどき」、つり下げた値札は「ゆらゆら」がおすすめ。</p>
     <h3>押したら行くページ</h3><div class="row"><select id="uLink"><option value="">なし</option>${PAGES.map((P) => `<option ${o.link === P.name ? 'selected' : ''}>${esc(P.name)}</option>`).join('')}</select></div>
     <p>「お試し」で押すと、そのページに移ります。ボタンは押したとき少し沈みます。</p>
-    ${noteLink(o)}
+    ${noteLink(o)}${hideRow(o)}
     <h3>重なり</h3><div class="row"><button id="uBottom">いちばん奥</button><button id="pBack">奥へ</button><button id="pFront">手前へ</button><button id="uTop">いちばん手前</button></div>
     <p>UI部品は、あとから置いた物ほど手前に出ます（島の物より上）。</p>
     <h3>向き・ほか</h3><div class="row"><button id="pFlip" class="${o.flip ? 'on' : ''}">左右反転</button><button id="pDup">複製</button><button id="pDel" style="color:var(--acc)">削除</button></div>
@@ -612,7 +663,7 @@ function applyZoom() { cv.style.width = pxW() * zoom + 'px'; cv.style.height = p
 const pos = (e) => { const r = cv.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * cv.width, y = ((e.clientY - r.top) / r.height) * cv.height; return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
 function hit(p) {
   const ST = stacks(), LV = (o) => Lof(o, catOf(o.id));
-  const list = S.objs.filter((o) => mode !== 'play' || isOpen(o)).map((o) => [o, box(o)]).sort((a, b) => ST.get(b[0]) - ST.get(a[0]) || LV(b[0]) - LV(a[0]) || (b[1].fy + (b[0].z || 0)) - (a[1].fy + (a[0].z || 0)));
+  const list = S.objs.filter((o) => (mode !== 'play' || isOpen(o)) && (!o.hide || (showHidden && mode !== 'play'))).map((o) => [o, box(o)]).sort((a, b) => ST.get(b[0]) - ST.get(a[0]) || LV(b[0]) - LV(a[0]) || (b[1].fy + (b[0].z || 0)) - (a[1].fy + (a[0].z || 0)));
   const f = list.find(([o, b]) => b.c.kind === 'ui' ? p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.fy : p.x >= b.x + 8 && p.x <= b.x + b.w - 8 && p.y >= b.y + b.top && p.y <= b.fy + 6);
   return f ? f[0] : null;
 }
@@ -628,7 +679,7 @@ cv.addEventListener('pointerdown', (e) => {
   const p = pos(e); cv.setPointerCapture(e.pointerId);
   if (mode === 'ground') { snapshot(); painting = true; paint(p); return; }
   if (mode === 'play') {
-    const under = S.objs.filter((o) => isOpen(o) && (() => { const b = box(o); return catOf(o.id).kind === 'ui' ? p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.fy : p.x >= b.x + 8 && p.x <= b.x + b.w - 8 && p.y >= b.y + b.top && p.y <= b.fy + 6; })());
+    const under = S.objs.filter((o) => isOpen(o) && !o.hide && (() => { const b = box(o); return catOf(o.id).kind === 'ui' ? p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.fy : p.x >= b.x + 8 && p.x <= b.x + b.w - 8 && p.y >= b.y + b.top && p.y <= b.fy + 6; })());
     const ln = [...under].reverse().find((o) => o.link);
     if (ln) { const btn = [...under].reverse().find((o) => o.link === ln.link && pressedId(o.id)) || under.reverse().find((o) => o.link === ln.link && catOf(o.id).slice) || ln; PRESS = { uid: btn.uid };
       setTimeout(() => { PRESS = null; const j = PAGES.findIndex((P) => P.name === ln.link); if (j >= 0) goPage(j, true); else toast(`「${ln.link}」のページがまだありません`); }, 160); return; }
@@ -683,7 +734,7 @@ $('name').onchange = (e) => { const old = S.name, n = e.target.value.trim() || o
   S.name = n; PAGES.forEach((P) => P.objs.forEach((o) => { if (o.link === old) o.link = n; })); save(); renderPages(); renderProps(); };
 $('pageBox').querySelectorAll('[data-add]').forEach((b) => (b.onclick = () => { $('pageBox').hidden = true; addPage(b.dataset.add); }));
 $('pageNo').onclick = () => ($('pageBox').hidden = true);
-$('pageBox').querySelectorAll('[data-dev]').forEach((b) => (b.onclick = () => { addDevice = b.dataset.dev; $('pageBox').querySelectorAll('[data-dev]').forEach((x) => x.classList.toggle('on', x === b)); }));
+$('viewSeg').querySelectorAll('[data-view]').forEach((b) => (b.onclick = () => setView(b.dataset.view)));
 $('pngBtn').onclick = async () => {
   const keep = [grid, sel]; grid = false; sel = null; await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
   const blob = await new Promise((r) => cv.toBlob(r, 'image/png')); [grid, sel] = keep;
@@ -695,9 +746,10 @@ $('pngBtn').onclick = async () => {
 let CM = null; if (window.claude && window.claude.use) window.claude.use('comments').then((c) => (CM = c)).catch(() => {});
 function encodeAll() { const keepS = S; const out = PAGES.map((P) => { S = P; return encode(); }); S = keepS; return '[' + out.join(',\n') + ']'; }
 function encode() {
-  const keep = ['flip', 'role', 'act', 'anim', 'tool', 'wander', 'swim', 'layer', 'z', 'pause', 'w', 'h', 's', 'text', 'ts', 'tc', 'ta', 'val', 'pad', 'fx', 'link', 'font', 'uid'];
+  const keep = ['flip', 'role', 'act', 'anim', 'tool', 'wander', 'swim', 'layer', 'z', 'pause', 'w', 'h', 's', 'text', 'ts', 'tc', 'ta', 'val', 'pad', 'fx', 'link', 'font', 'uid', 'hide'];
   return JSON.stringify({ name: S.name, ...(isScreen() ? { screen: 1, device: S.device || 'phone', bg: S.bg, size: devOf(S).size, font: S.font } : {}), time: S.time, notes: S.notes && (S.notes.memo || S.notes.rules.length) ? S.notes : undefined, w: S.w, h: S.h, color: S.color, tiles: S.tiles.map((r) => r.join('')), objs: S.objs.map((o) => {
     const x = { id: o.id, x: Math.round(o.x), y: Math.round(o.y) }; keep.forEach((k) => { if (o[k] != null && o[k] !== false && o[k] !== '') x[k] = o[k] === true ? 1 : o[k]; });
+    if (o.at) { const other = Object.fromEntries(Object.entries(o.at).filter(([k]) => k !== (S.device || 'phone'))); if (Object.keys(other).length) x.at = other; }
     if (o.spd != null && o.spd !== 1) x.spd = o.spd; const u = unlockOf(o); if (u === 'lv') x.lv = o.lv || 2; if (u === 'shop') { x.price = o.price || 0; if ((o.lv || 1) > 1) x.shopLv = o.lv; } return x; }) });
 }
 $('sendBtn').onclick = () => { $('sendNote').value = ''; $('sendStatus').textContent = ''; $('sendBox').hidden = false; };
