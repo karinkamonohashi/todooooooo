@@ -417,6 +417,10 @@ function loop(now) {
     if (b.c.kind === 'ui') { ctx.fillStyle = '#ffcf3d'; ctx.strokeStyle = '#3b3346'; ctx.lineWidth = 2; ctx.fillRect(b.x + b.w - 10, b.y + b.h - 10, 20, 20); ctx.strokeRect(b.x + b.w - 10, b.y + b.h - 10, 20, 20); }
     if (catOf(sel.id).block) { const fr = footRect(sel); ctx.fillStyle = 'rgba(239,122,90,.25)'; ctx.fillRect(fr.x0, fr.y0, fr.x1 - fr.x0, fr.y1 - fr.y0); }
     if (b.c.kind !== 'ui') { ctx.fillStyle = '#ffcf3d'; ctx.beginPath(); ctx.arc(sel.x, sel.y, 5, 0, 7); ctx.fill(); } ctx.restore(); }
+  if (GUIDES && drag) { ctx.save(); ctx.strokeStyle = '#ff4fa3'; ctx.lineWidth = Math.max(2, 2 / zoom); ctx.setLineDash([12, 6]); ctx.font = `800 ${Math.round(22 / Math.max(zoom, 0.5))}px "M PLUS Rounded 1c"`; ctx.fillStyle = '#ff4fa3';
+    for (const [x, t] of GUIDES.v) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, cv.height); ctx.stroke(); if (t) ctx.fillText(t, x + 8, 30); }
+    for (const [y, t] of GUIDES.h) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(cv.width, y + 0.5); ctx.stroke(); if (t) ctx.fillText(t, 8, y - 8); }
+    ctx.restore(); }
   if (mode === 'ground' && hover) { const w = wp(hover); ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(w.cx * TILE - C.x + 1.5, w.cy * TILE - C.y + 1.5, TILE - 3, TILE - 3); }
   requestAnimationFrame(loop);
 }
@@ -574,6 +578,7 @@ function renderPropsMain() {
     ${(c.kind !== 'char' || act === 'stay') && loopAnims.length > 1 ? `<h3>${c.kind === 'char' ? 'その場でする動き' : '動き'}</h3><div class="anims">${loopAnims.map((k) => `<button data-anim="${k}" class="${(o.anim || c.def) === k ? 'on' : ''}">${thumb(c, c.anims[k], 44)}<span>${esc(anName(k))}</span></button>`).join('')}</div>` : ''}
     ${c.kind !== 'still' ? `<div class="row"><span>速さ</span><input type="range" id="pSpd" min="0" max="2" step="0.1" value="${o.spd ?? 1}"><b id="pSpdV">${o.spd ?? 1}</b></div>
       <div class="row"><span>止まる時間</span><input type="range" id="pPause" min="0" max="10" step="0.5" value="${o.pause ?? c.pause}"><b id="pPauseV">${o.pause ?? c.pause}秒</b></div><p>動きを1回したあと、少し止まります。0 だとずっと動きます。</p>` : '<p>この物は動きません。</p>'}
+    ${isScreen() ? alignRow(o) : ''}
     ${noteLink(o)}${hideRow(o)}
     <h3>大きさ</h3><div class="row">${[0.75, 1, 1.25, 1.5, 2, 3].map((k) => `<button data-ws="${k}" class="${(o.s || 1) === k ? 'on' : ''}" style="min-height:28px;padding:0 9px">${k}倍</button>`).join('')}</div>
     <h3>重なり（レイヤー）</h3>
@@ -591,6 +596,7 @@ function renderPropsMain() {
   el.querySelectorAll('[data-anim]').forEach((b) => (b.onclick = () => { snapshot(); o.anim = b.dataset.anim === c.def ? undefined : b.dataset.anim; upd(); }));
   el.querySelectorAll('[data-layer]').forEach((b) => (b.onclick = () => { snapshot(); o.layer = b.dataset.layer === (c.layer || 'obj') ? undefined : b.dataset.layer; afterChange(); }));
   el.querySelectorAll('[data-recolor]').forEach((b) => (b.onclick = () => { snapshot(); o.id = b.dataset.recolor; upd(); }));
+  if (isScreen()) alignWire(el, o);
   el.querySelectorAll('[data-ws]').forEach((b) => (b.onclick = () => { snapshot(); o.s = +b.dataset.ws === 1 ? undefined : +b.dataset.ws; upd(); }));
   $('pBack').onclick = () => { snapshot(); o.z = (o.z || 0) - 16; afterChange(); };
   $('pFront').onclick = () => { snapshot(); o.z = (o.z || 0) + 16; afterChange(); };
@@ -609,6 +615,7 @@ function renderUIProps(el) {
     ${c.slice || c.virtual ? `<h3>大きさ</h3><div class="row"><span>横</span><input type="number" id="uW" min="32" max="2000" step="8" value="${d.w}" style="width:5.5em"><span>縦</span><input type="number" id="uH" min="16" max="2000" step="8" value="${d.h}" style="width:5.5em"></div><div class="row"><button id="uReset">元の大きさ</button></div>`
       : `<h3>大きさ</h3><div class="row">${[0.5, 1, 1.5, 2, 3, 4].map((k) => `<button data-s="${k}" class="${(o.s || 1) === k ? 'on' : ''}" style="min-height:28px;padding:0 9px">${k}倍</button>`).join('')}</div>`}
     <p>右下の黄色い四角をドラッグしても変えられます。</p>
+    ${alignRow(o)}
     ${c.bar ? `<h3>ゲージの量</h3><div class="row"><input type="range" id="uVal" min="0" max="100" value="${o.val ?? 60}"><b id="uValV">${o.val ?? 60}%</b></div>` : ''}
     <h3>文字</h3><textarea id="uText" rows="3" style="width:100%;border:1.5px solid var(--line);border-radius:8px;padding:6px;font:inherit;background:var(--bg)" placeholder="文字（改行もできます）">${esc(o.text || '')}</textarea>
     <div class="row"><span>文字の大きさ</span><input type="range" id="uTs" min="12" max="96" step="2" value="${o.ts || 32}"><b id="uTsV">${o.ts || 32}</b></div>
@@ -634,6 +641,7 @@ function renderUIProps(el) {
   el.querySelectorAll('[data-tc]').forEach((b) => (b.onclick = () => { snapshot(); o.tc = b.dataset.tc; afterChange(); }));
   el.querySelectorAll('[data-ufx]').forEach((b) => (b.onclick = () => { snapshot(); o.fx = b.dataset.ufx || undefined; afterChange(); }));
   $('uLink').onchange = (e) => { snapshot(); o.link = e.target.value || undefined; save(); };
+  alignWire(el, o);
   $('uFont').onchange = (e) => { snapshot(); o.font = e.target.value || undefined; afterChange(); };
   $('uPad').onchange = (e) => { snapshot(); o.pad = e.target.value === '' ? undefined : Math.max(0, +e.target.value | 0); save(); };
   el.querySelectorAll('[data-ta]').forEach((b) => (b.onclick = () => { snapshot(); o.ta = b.dataset.ta === 'left' ? 'left' : undefined; afterChange(); }));
@@ -683,6 +691,41 @@ function applyZoom() { cv.style.width = pxW() * zoom + 'px'; cv.style.height = p
 const pos = (e) => { const r = cv.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * cv.width, y = ((e.clientY - r.top) / r.height) * cv.height; return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
 const wp = (p) => { const C = camOf(S), x = p.x + C.x, y = p.y + C.y; return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
 const inBox = (o, p) => { const b = box(o); if (catOf(o.id).kind === 'ui') return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.fy; const w = wp(p); return w.x >= b.x + 8 && w.x <= b.x + b.w - 8 && w.y >= b.y + b.top && w.y <= b.fy + 6; };
+// ---- そろえる補助：ドラッグ中に、画面のまんなか・はし・ほかの物のはしやまんなかに吸いつく（Ctrl を押している間は吸いつかない）----
+let GUIDES = null;
+function sbox(o) { const b = box(o); if (catOf(o.id).kind === 'ui') return { x: b.x, y: b.y, w: b.w, h: b.h }; const C = camOf(S); return { x: b.x - C.x, y: b.y + b.top - C.y, w: b.w, h: b.foot - b.top, fx: o.x - C.x, fy: o.y - C.y }; }
+function snapMove(o, off) {
+  GUIDES = null; if (off) return;
+  const W = cv.width, H = cv.height, th = Math.max(6, 10 / zoom), ui = catOf(o.id).kind === 'ui', b = sbox(o);
+  const vs = [[W / 2, 'まんなか'], [0, ''], [W, '']], hs = [[H / 2, 'まんなか'], [0, ''], [H, '']];
+  S.objs.forEach((x) => { if (x === o || x.hide || catOf(x.id).kind !== catOf(o.id).kind) return; const q = sbox(x); vs.push([q.x, ''], [q.x + q.w / 2, ''], [q.x + q.w, '']); hs.push([q.y, ''], [q.y + q.h / 2, ''], [q.y + q.h, '']); });
+  const best = (edges, lines) => { let r = null; for (const [e, k] of edges) for (const [l, t] of lines) { const d = l - e; if (Math.abs(d) <= th && (!r || Math.abs(d) < Math.abs(r.d) || (Math.abs(d) === Math.abs(r.d) && t))) r = { d, l, t, k }; } return r; };
+  const ex = ui ? [[b.x, 'l'], [b.x + b.w / 2, 'c'], [b.x + b.w, 'r']] : [[b.fx, 'c']];
+  const ey = ui ? [[b.y, 't'], [b.y + b.h / 2, 'm'], [b.y + b.h, 'b']] : [[b.fy, 'm']];
+  const sx = best(ex, vs), sy = best(ey, hs);
+  GUIDES = { v: [], h: [] };
+  if (sx) { o.x = Math.round(o.x + sx.d); GUIDES.v.push([sx.l, sx.t]); }
+  if (sy) { o.y = Math.round(o.y + sy.d); GUIDES.h.push([sy.l, sy.t]); }
+  RT.delete(o.uid);
+}
+function alignTo(o, how) {
+  snapshot(); const W = cv.width, H = cv.height, b = sbox(o), ui = catOf(o.id).kind === 'ui', C = camOf(S);
+  if (ui) { if (how === 'l') o.x = 0; if (how === 'c') o.x = Math.round((W - b.w) / 2); if (how === 'r') o.x = W - b.w; if (how === 't') o.y = 0; if (how === 'm') o.y = Math.round((H - b.h) / 2); if (how === 'b') o.y = H - b.h; }
+  else { if (how === 'c') o.x = Math.round(C.x + W / 2); if (how === 'm') o.y = Math.round(C.y + H / 2); }
+  RT.delete(o.uid); afterChange();
+}
+function alignRow(o) {
+  const ui = catOf(o.id).kind === 'ui';
+  return `<h3>位置をそろえる</h3><div class="row">${ui ? '<button data-al="l" title="左はし">⇤ 左</button>' : ''}<button data-al="c" title="画面の横のまんなか">↔ 横のまんなか</button>${ui ? '<button data-al="r" title="右はし">右 ⇥</button>' : ''}</div>
+    <div class="row">${ui ? '<button data-al="t">⤒ 上</button>' : ''}<button data-al="m" title="画面の縦のまんなか">↕ 縦のまんなか</button>${ui ? '<button data-al="b">下 ⤓</button>' : ''}</div>
+    <div class="row"><span>X</span><input type="number" id="posX" value="${Math.round(o.x)}" style="width:5.5em"><span>Y</span><input type="number" id="posY" value="${Math.round(o.y)}" style="width:5.5em"></div>
+    <p>ドラッグすると、画面のまんなかや、ほかの物のはし・まんなかにピタッと吸いつきます（ピンクの線）。Ctrl を押しながらだと吸いつきません。</p>`;
+}
+function alignWire(el, o) {
+  el.querySelectorAll('[data-al]').forEach((b) => (b.onclick = () => alignTo(o, b.dataset.al)));
+  const n = (id, k) => { const r = $(id); if (r) { r.onfocus = snapshot; r.onchange = () => { o[k] = Math.round(+r.value || 0); RT.delete(o.uid); afterChange(); }; } };
+  n('posX', 'x'); n('posY', 'y');
+}
 function hit(p) {
   const ST = stacks(), LV = (o) => Lof(o, catOf(o.id));
   const list = S.objs.filter((o) => canEdit(o) && (mode !== 'play' || isOpen(o)) && (!o.hide || (showHidden && mode !== 'play'))).map((o) => [o, box(o)]).sort((a, b) => ST.get(b[0]) - ST.get(a[0]) || LV(b[0]) - LV(a[0]) || (b[1].fy + (b[0].z || 0)) - (a[1].fy + (a[0].z || 0)));
@@ -723,11 +766,11 @@ cv.addEventListener('pointermove', (e) => {
     else { const k = Math.max(0.25, Math.round(((drag.w0 + p.x - drag.px) / c.fw) * 4) / 4); sel.s = k; }
     drag.moved = true; }
   else if (drag && drag.pan) { S.cam = S.cam || {}; S.cam[S.device || 'phone'] = { x: Math.round(drag.cx - (p.x - drag.sx)), y: Math.round(drag.cy - (p.y - drag.sy)) }; drag.moved = true; }
-  else if (drag && sel) { const q = catOf(sel.id).kind === 'ui' ? p : wp(p); sel.x = Math.round(q.x - drag.dx); sel.y = Math.round(q.y - drag.dy); RT.delete(sel.uid); drag.moved = true; }
+  else if (drag && sel) { const q = catOf(sel.id).kind === 'ui' ? p : wp(p); sel.x = Math.round(q.x - drag.dx); sel.y = Math.round(q.y - drag.dy); snapMove(sel, e.ctrlKey || e.metaKey); RT.delete(sel.uid); drag.moved = true; }
   const onHandle = sel && mode === 'place' && catOf(sel.id).kind === 'ui' && (() => { const b = box(sel); return Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18; })();
   cv.style.cursor = mode === 'ground' ? 'crosshair' : placing ? 'copy' : onHandle ? 'nwse-resize' : hit(p) ? 'move' : isScreen() && layerEdit === 'island' && mode === 'place' ? 'grab' : 'default';
 });
-cv.addEventListener('pointerup', () => { if (painting) save(); if (drag) { if (!drag.moved) undo.pop(); save(); renderProps(); } painting = false; drag = null; });
+cv.addEventListener('pointerup', () => { GUIDES = null; if (painting) save(); if (drag) { if (!drag.moved) undo.pop(); save(); renderProps(); } painting = false; drag = null; });
 cv.addEventListener('pointerleave', () => { hover = null; });
 $('stage').addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('text/ise')) e.preventDefault(); });
 $('stage').addEventListener('drop', (e) => { const id = e.dataTransfer.getData('text/ise'); if (!id) return; e.preventDefault(); setMode('place'); const p = pos(e); snapshot(); const o = newObj(id, p.x, p.y); S.objs.push(o); sel = o; afterChange(); });
