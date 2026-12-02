@@ -17,8 +17,8 @@ const undo = [];
 // 段階（アンロック）：o.unlock = 'start' | 'lv' | 'shop'、o.lv = レベル、o.price = コイン
 let stage = { on: false, lv: 1, bought: false };
 const unlockOf = (o) => (o.role === 'quest' || o.role === 'hero' ? 'start' : o.unlock || 'start');
-const isOpen = (o) => { const u = unlockOf(o); return !stage.on || u === 'start' || (u === 'lv' && stage.lv >= (o.lv || 1)) || (u === 'shop' && stage.bought); };
-const unlockTxt = (o) => { const u = unlockOf(o); return u === 'lv' ? `Lv${o.lv || 1}` : u === 'shop' ? `ショップ ${o.price || 0}コイン` : '最初から'; };
+const isOpen = (o) => { const u = unlockOf(o); return !stage.on || u === 'start' || (u === 'lv' && stage.lv >= (o.lv || 1)) || (u === 'shop' && stage.bought && stage.lv >= (o.lv || 1)); };
+const unlockTxt = (o) => { const u = unlockOf(o); return u === 'lv' ? `Lv${o.lv || 1}` : u === 'shop' ? `${(o.lv || 1) > 1 ? 'Lv' + o.lv + 'から' : ''}ショップ ${o.price || 0}コイン` : '最初から'; };
 const snapshot = () => { undo.push(JSON.stringify(S)); if (undo.length > 60) undo.shift(); };
 const uid = () => Math.random().toString(36).slice(2, 9);
 
@@ -32,7 +32,7 @@ function starter() {
     o('b-castle-blue', 288, 236, { role: 'quest' }), o('b-house1-blue', 130, 470, { role: 'rest', unlock: 'lv', lv: 2 }), o('fire1', 210, 470, { unlock: 'lv', lv: 2 }),
     o('tree1', 70, 300), o('tree2', 510, 330, { unlock: 'lv', lv: 3 }), o('tree3', 500, 690, { unlock: 'lv', lv: 5 }), o('tree2', 70, 690, { unlock: 'lv', lv: 4 }), o('bush1', 420, 650, { unlock: 'shop', price: 30 }), o('bush2', 130, 650, { unlock: 'shop', price: 30 }),
     o('rock1', 440, 470), o('gold2', 440, 400, { role: 'chest', unlock: 'lv', lv: 3 }), o('deco17', 330, 690, { role: 'map' }),
-    o('u-pawn-blue', 300, 520, { role: 'hero', wander: 70 }), o('sheep', 470, 590, { wander: 50, unlock: 'shop', price: 120 }), o('sheep', 170, 590, { wander: 50, unlock: 'lv', lv: 6 }),
+    o('u-pawn-blue', 300, 520, { role: 'hero', wander: 70 }), o('sheep', 470, 590, { wander: 50, unlock: 'shop', price: 120, lv: 3 }), o('sheep', 170, 590, { wander: 50, unlock: 'lv', lv: 6 }),
   ] };
 }
 
@@ -177,15 +177,17 @@ function renderProps() {
     <h3>役割（アプリでの意味）</h3><div class="roles">${ROLES.map(([k, t]) => `<button data-role="${k}" class="${(o.role || '') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <h3>いつ島に出てくるか</h3>${o.role === 'quest' || o.role === 'hero' ? '<p>「今日のクエスト」と「相棒」は、いつも最初からいます。</p>' : `<div class="roles"><button data-unlock="start" class="${unlockOf(o) === 'start' ? 'on' : ''}">最初から</button><button data-unlock="lv" class="${unlockOf(o) === 'lv' ? 'on' : ''}">レベルで出る</button><button data-unlock="shop" class="${unlockOf(o) === 'shop' ? 'on' : ''}">ショップで買う</button></div>
       ${unlockOf(o) === 'lv' ? `<div class="row"><span>Lv</span><input type="range" id="pLv" min="2" max="30" value="${o.lv || 2}"><b id="pLvV">${o.lv || 2}</b></div><p>このレベルになると、島に出てきます。</p>` : ''}
-      ${unlockOf(o) === 'shop' ? `<div class="row"><span>値段</span><input type="number" id="pPrice" min="0" max="9999" step="10" value="${o.price || 50}" style="width:6em"><span>コイン</span></div><p>ショップに並んで、買うと島に出てきます。</p>` : ''}`}
+      ${unlockOf(o) === 'shop' ? `<div class="row"><span>値段</span><input type="number" id="pPrice" min="0" max="9999" step="10" value="${o.price || 50}" style="width:6em"><span>コイン</span></div>
+        <div class="row"><span>買えるのは</span><input type="range" id="pLv" min="1" max="30" value="${o.lv || 1}"><b id="pLvV">${(o.lv || 1) > 1 ? 'Lv' + o.lv + 'から' : 'いつでも'}</b></div>
+        <p>このレベルになるとショップに並んで、買うと島に出てきます。「いつでも」は最初から並びます。</p>` : ''}`}
     <h3>向き・並び</h3><div class="row"><button id="pFlip" class="${o.flip ? 'on' : ''}">左右反転</button><button id="pDup">複製</button><button id="pDel" style="color:var(--acc)">削除</button></div>
     ${c.color ? `<div class="row"><span>色</span>${['blue', 'red', 'yellow', 'purple', 'black'].map((k) => `<button data-recolor="${k}" class="${c.color === k ? 'on' : ''}" style="min-height:28px;padding:0 8px">${{ blue: '青', red: '赤', yellow: '黄', purple: '紫', black: '黒' }[k]}</button>`).join('')}</div>` : ''}
     ${c.kind !== 'still' ? `<h3>動き</h3>
       <div class="row"><span>速さ</span><input type="range" id="pSpd" min="0" max="2" step="0.1" value="${o.spd ?? 1}"><b id="pSpdV">${o.spd ?? 1}</b></div>
       ${c.kind === 'loop' ? `<div class="row"><span>止まる時間</span><input type="range" id="pPause" min="0" max="10" step="0.5" value="${o.pause ?? c.pause}"><b id="pPauseV">${o.pause ?? c.pause}秒</b></div><p>1回動いたあと、少し止まります。0 だとずっと動きます。</p>` : ''}
       ${c.kind === 'walker' ? `<div class="row"><span>歩く範囲</span><input type="range" id="pWander" min="0" max="200" step="10" value="${o.wander ?? 0}"><b id="pWanderV">${o.wander ?? 0}</b></div><p>0 だとその場にいます。歩くのは「お試し」のときとアプリの中だけです。</p>` : ''}` : '<p>この物は動きません。</p>'}`;
-  el.querySelectorAll('[data-unlock]').forEach((b) => (b.onclick = () => { snapshot(); o.unlock = b.dataset.unlock; if (o.unlock === 'lv' && !o.lv) o.lv = 2; if (o.unlock === 'shop' && o.price == null) o.price = 50; afterChange(); }));
-  if ($('pLv')) { $('pLv').onpointerdown = snapshot; $('pLv').oninput = (e) => { o.lv = +e.target.value; $('pLvV').textContent = o.lv; save(); }; $('pLv').onchange = renderStageBar; }
+  el.querySelectorAll('[data-unlock]').forEach((b) => (b.onclick = () => { snapshot(); o.unlock = b.dataset.unlock; if (o.unlock === 'lv' && !o.lv) o.lv = 2; if (o.unlock === 'shop' && o.price == null) o.price = 50; if (o.unlock === 'shop' && o.lv == null) o.lv = 1; afterChange(); }));
+  if ($('pLv')) { $('pLv').onpointerdown = snapshot; $('pLv').oninput = (e) => { o.lv = +e.target.value; $('pLvV').textContent = unlockOf(o) === 'shop' ? (o.lv > 1 ? 'Lv' + o.lv + 'から' : 'いつでも') : o.lv; save(); }; $('pLv').onchange = renderStageBar; }
   if ($('pPrice')) $('pPrice').onchange = (e) => { snapshot(); o.price = Math.max(0, +e.target.value | 0); save(); renderStageBar(); };
   el.querySelectorAll('[data-role]').forEach((b) => (b.onclick = () => { snapshot(); if (b.dataset.role === 'hero') S.objs.forEach((x) => x.role === 'hero' && (x.role = '')); o.role = b.dataset.role; afterChange(); }));
   el.querySelectorAll('[data-recolor]').forEach((b) => (b.onclick = () => { const n = `${c.base}-${b.dataset.recolor}`; if (catOf(n)) { snapshot(); o.id = n; afterChange(); } }));
@@ -199,7 +201,7 @@ function stageList() {
   const lvs = {}; let start = 0; const shop = [];
   S.objs.forEach((o) => { const u = unlockOf(o); if (u === 'start') start++; else if (u === 'lv') (lvs[o.lv || 2] = lvs[o.lv || 2] || []).push(o); else shop.push(o); });
   const name = (o) => esc(catOf(o.id).label.replace(/（.*/, ''));
-  return `<p>最初から：${start}個</p>` + Object.keys(lvs).sort((a, b) => a - b).map((k) => `<p>Lv${k}：${lvs[k].map(name).join('、')}</p>`).join('') + (shop.length ? `<p>ショップ：${shop.map((o) => `${name(o)}（${o.price || 0}）`).join('、')}</p>` : '');
+  return `<p>最初から：${start}個</p>` + Object.keys(lvs).sort((a, b) => a - b).map((k) => `<p>Lv${k}：${lvs[k].map(name).join('、')}</p>`).join('') + (shop.length ? `<p>ショップ：${shop.sort((a, b) => (a.lv || 1) - (b.lv || 1)).map((o) => `${name(o)}（${(o.lv || 1) > 1 ? 'Lv' + o.lv + '〜・' : ''}${o.price || 0}コイン）`).join('、')}</p>` : '');
 }
 function del() { if (!sel) return; snapshot(); S.objs = S.objs.filter((x) => x !== sel); sel = null; afterChange(); }
 function renderLoad() {
@@ -207,7 +209,7 @@ function renderLoad() {
   $('loadSel').innerHTML = `<option value="">保存した島を開く…</option>` + Object.keys(all).map((n) => `<option>${esc(n)}</option>`).join('');
 }
 function renderStageBar() {
-  const max = Math.max(2, ...S.objs.filter((o) => unlockOf(o) === 'lv').map((o) => o.lv || 2));
+  const max = Math.max(2, ...S.objs.filter((o) => unlockOf(o) !== 'start').map((o) => o.lv || 1));
   if (stage.lv > max) stage.lv = max;
   $('stageOn').classList.toggle('on', stage.on); $('stageCtl').hidden = !stage.on;
   $('stageLv').max = max; $('stageLv').value = stage.lv; $('stageLvV').textContent = 'Lv' + stage.lv; $('stageBuy').classList.toggle('on', stage.bought);
@@ -287,7 +289,7 @@ $('pngBtn').onclick = async () => {
 /* ---------- Claude へ送る ---------- */
 let CM = null; if (window.claude && window.claude.use) window.claude.use('comments').then((c) => (CM = c)).catch(() => {});
 function encode() {
-  return JSON.stringify({ name: S.name, w: S.w, h: S.h, color: S.color, tiles: S.tiles.map((r) => r.join('')), objs: S.objs.map((o) => { const x = { id: o.id, x: Math.round(o.x), y: Math.round(o.y) }; if (o.flip) x.flip = 1; if (o.role) x.role = o.role; if (o.spd != null && o.spd !== 1) x.spd = o.spd; if (o.pause != null) x.pause = o.pause; if (o.wander) x.wander = o.wander; const u = unlockOf(o); if (u === 'lv') x.lv = o.lv || 2; if (u === 'shop') x.price = o.price || 0; return x; }) });
+  return JSON.stringify({ name: S.name, w: S.w, h: S.h, color: S.color, tiles: S.tiles.map((r) => r.join('')), objs: S.objs.map((o) => { const x = { id: o.id, x: Math.round(o.x), y: Math.round(o.y) }; if (o.flip) x.flip = 1; if (o.role) x.role = o.role; if (o.spd != null && o.spd !== 1) x.spd = o.spd; if (o.pause != null) x.pause = o.pause; if (o.wander) x.wander = o.wander; const u = unlockOf(o); if (u === 'lv') x.lv = o.lv || 2; if (u === 'shop') { x.price = o.price || 0; if ((o.lv || 1) > 1) x.shopLv = o.lv; } return x; }) });
 }
 $('sendBtn').onclick = () => { $('sendNote').value = ''; $('sendStatus').textContent = ''; $('sendBox').hidden = false; };
 $('sendNo').onclick = () => ($('sendBox').hidden = true);
