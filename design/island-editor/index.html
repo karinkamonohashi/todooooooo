@@ -76,7 +76,12 @@ header h1 { margin: 0 6px 0 0; font-size: 18px; font-weight: 800; white-space: n
 .bk figure { margin: 0; width: 112px; display: grid; justify-items: center; gap: 4px; padding: 8px 4px; border-radius: 10px; background: var(--panel2); }
 .bk figure > i { display: block; background-repeat: no-repeat; }
 .bk figcaption { font-size: 11px; text-align: center; line-height: 1.3; } .bk figcaption span { color: var(--mute); }
-body.is-screen [data-mode=ground], body.is-screen #stageOn, body.is-screen .mapsize, body.is-screen .tilecol { display: none !important; }
+body.is-screen .mapsize { display: none !important; }
+.pages { flex-basis: 100%; display: flex; gap: 6px; align-items: center; overflow-x: auto; padding-top: 2px; }
+.pages::before { content: 'ページ'; font-size: 12px; color: var(--mute); margin-right: 2px; flex: none; }
+.pages button { min-height: 30px; padding: 2px 14px; border-radius: 99px; font-size: 13px; flex: none; }
+.addlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.addlist button { text-align: left; min-height: 56px; display: grid; gap: 2px; } .addlist button small { font-weight: 500; color: var(--mute); font-size: 11px; }
 .tabs button[data-tab^="UI"] { border-style: dashed; }
 @media (max-width: 1000px) { .app { grid-template-columns: 200px minmax(0, 1fr) 240px; } }
 </style>
@@ -96,11 +101,10 @@ body.is-screen [data-mode=ground], body.is-screen #stageOn, body.is-screen .maps
     <button id="bookBtn">図鑑</button>
     <button id="undoBtn" title="元に戻す（Ctrl+Z）">↶ 元に戻す</button>
     <span class="grow"></span>
-    <input type="text" id="name" value="わたしの島" aria-label="島の名前" style="width:9em">
-    <button id="saveBtn">保存</button>
-    <select id="loadSel" aria-label="保存した島を開く"></select>
-    <button id="pngBtn">画像で保存</button>
+    <input type="text" id="name" value="" aria-label="ページの名前" title="ページの名前（変えると、このページへのリンクも一緒に変わります）" style="width:9em">
+    <button id="pngBtn" title="このページを画像で保存">画像</button>
     <button id="sendBtn" class="pri">Claudeへ送る</button>
+    <nav class="pages" id="pages" aria-label="ページ"></nav>
   </header>
 
   <aside class="shelf" id="shelf">
@@ -124,6 +128,7 @@ body.is-screen [data-mode=ground], body.is-screen #stageOn, body.is-screen .maps
   <h3>Claudeに送る</h3>
   <p style="margin:0;font-size:13px;color:var(--mute)">この島の地面と、置いた物・役割・動きの設定がそのまま届きます。</p>
   <textarea id="sendNote" placeholder="ひとこと（なくてもOK）　例：これをホームにしたい"></textarea>
+  <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="sendAll"> 全部のページをまとめて送る</label>
   <div class="foot"><span id="sendStatus" role="status"></span><button id="sendNo">やめる</button><button id="sendGo" class="pri">送る</button></div>
 </div></div>
 
@@ -132,4 +137,18 @@ body.is-screen [data-mode=ground], body.is-screen #stageOn, body.is-screen .maps
   <div class="body" id="bookBody"></div>
 </div></div>
 
+<div class="modal" id="pageBox" hidden><div class="card">
+  <h3>ページを足す</h3>
+  <div class="addlist">
+    <button data-add="blank"><b>まっさらな画面</b><small>スマホの大きさ。UI部品や島を自由に置く</small></button>
+    <button data-add="ホーム"><b>ホームのお手本</b><small>島＋上のバー（レベル・コイン）＋下のボタン</small></button>
+    <button data-add="冒険日誌"><b>冒険日誌のお手本</b><small>カレンダー・この月の記録・おたより</small></button>
+    <button data-add="ショップ"><b>ショップのお手本</b><small>棚の品物が動く・値札・買うボタン</small></button>
+    <button data-add="クエストの紙"><b>クエストの紙のお手本</b><small>今日のクエスト・クリアボタン</small></button>
+    <button data-add="island"><b>島だけ</b><small>前と同じ、マス目の島づくり</small></button>
+  </div>
+  <div class="foot"><span></span><button id="pageNo">やめる</button></div>
+</div></div>
+
+<script src="pages.js"></script>
 <script src="editor.js"></script>
