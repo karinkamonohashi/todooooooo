@@ -110,36 +110,64 @@ async function boot() {
 let groundCv = null;
 const lv = (x, y) => (x < 0 || y < 0 || x >= S.w || y >= S.h ? 0 : S.tiles[y][x]);
 function pick(W, E, N, Sx, c0) { const col = W && E ? 1 : !W && E ? 0 : W && !E ? 2 : 3; const row = N && Sx ? 1 : !N && Sx ? 0 : N && !Sx ? 2 : 3; return [c0 + col, row]; }
+// 坂の向き：右どなりが台地なら「左へ下りる坂」、左どなりが台地なら「右へ下りる坂」
+function slopeDir(x, y) { return lv(x + 1, y) === 2 && lv(x + 1, y + 1) !== 2 ? 'L' : lv(x - 1, y) === 2 && lv(x - 1, y + 1) !== 2 ? 'R' : null; }
 function rebuildGround() {
   cv.width = pxW(); cv.height = pxH();
   groundCv = document.createElement('canvas'); groundCv.width = cv.width; groundCv.height = cv.height;
   const g = groundCv.getContext('2d'), tm = IMG['tilemap' + S.color]; g.imageSmoothingEnabled = false;
   const T = (c, r, x, y) => g.drawImage(tm, c * TILE, r * TILE, TILE, TILE, x * TILE, y * TILE, TILE, TILE);
+  const hi = (x, y) => lv(x, y) === 2, slopeAt = (x, y) => lv(x, y) === 3;
   for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { if (lv(x, y) < 1) continue; const [c, r] = pick(lv(x - 1, y) >= 1, lv(x + 1, y) >= 1, lv(x, y - 1) >= 1, lv(x, y + 1) >= 1, 0); T(c, r, x, y); }
   for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) {
     if (lv(x, y) !== 2) continue;
-    const W = lv(x - 1, y) === 2, E = lv(x + 1, y) === 2, N = lv(x, y - 1) === 2, Sx = lv(x, y + 1) === 2;
+    // 坂がとなりにあれば、そちら側はふちを作らない（台地の下の段だけ）
+    const W = hi(x - 1, y) || (slopeAt(x - 1, y) && !hi(x, y + 1)), E = hi(x + 1, y) || (slopeAt(x + 1, y) && !hi(x, y + 1)), N = hi(x, y - 1), Sx = hi(x, y + 1);
     const [c, r] = pick(W, E, N, Sx, 5); T(c, r, x, y);
-    if (!Sx && y + 1 < S.h) { g.globalAlpha = 0.5; g.drawImage(IMG.shadow, (x - 1) * TILE, (y + 1) * TILE - 40); g.globalAlpha = 1; const cc = W && E ? 6 : !W && E ? 5 : W && !E ? 7 : 8; T(cc, 4, x, y + 1); }
+    if (!Sx && y + 1 < S.h) { g.globalAlpha = 0.5; g.drawImage(IMG.shadow, (x - 1) * TILE, (y + 1) * TILE - 40); g.globalAlpha = 1; const cc = W && E ? 6 : !W && E ? 5 : W && !E ? 7 : 8; T(cc, lv(x, y + 1) < 1 ? 5 : 4, x, y + 1); }
+  }
+  // 坂：台地の左右のはしの外側にぬる。上のマスが坂の上、下のマスが坂のふもと
+  for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) {
+    if (!slopeAt(x, y)) continue;
+    const d = slopeDir(x, y); if (!d) continue;
+    const col = d === 'L' ? 0 : 3; T(col, 4, x, y); if (y + 1 < S.h) T(col, 5, x, y + 1);
   }
 }
 
 /* ---------- 歩ける場所 ---------- */
 // 足もとの高さ：0 水、1 草地、2 台地。台地の下の崖の面は「歩けない」（-1）
-function ground(x, y) { const cx = Math.floor(x / TILE), cy = Math.floor(y / TILE), l = lv(cx, cy); if (l === 1 && lv(cx, cy - 1) === 2) return -1; return l; }
+const SLOPE = 1.5;
+function ground(x, y) {
+  const cx = Math.floor(x / TILE), cy = Math.floor(y / TILE), l = lv(cx, cy);
+  if (l === 3) return slopeDir(cx, cy) ? SLOPE : 1;
+  if (l === 1 && lv(cx, cy - 1) === 3 && slopeDir(cx, cy - 1)) return SLOPE; // 坂のふもと
+  if (l === 1 && lv(cx, cy - 1) === 2) return -1; // 崖の面
+  return l;
+}
 function dims(o, c) { if (c.kind !== 'ui') return { w: c.fw * (o.s || 1), h: c.fh * (o.s || 1) }; if (c.slice || c.virtual) return { w: o.w || c.fw, h: o.h || c.fh }; const s = o.s || 1; return { w: Math.round(c.fw * s), h: Math.round(c.fh * s) }; }
 function footRect(o) { const c = catOf(o.id), k = o.s || 1, w = c.fw * 0.36 * k, h = Math.max(14, (c.foot - c.top) * 0.3 * k); return { x0: o.x - w, x1: o.x + w, y0: o.y - h, y1: o.y + 4 }; }
 function walkable(x, y, L, swim, self) {
   const g = ground(x, y);
-  if (!(g === L || (swim && g === 0 && L >= 0))) return false;
+  if (g < 0 || (g === 0 && !swim)) return false;
   if (x < 8 || y < 8 || x > cv.width - 8 || y > cv.height - 4) return false;
   for (const b of S.objs) { if (b === self || !catOf(b.id).block || !isOpen(b)) continue; const r = footRect(b); if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return false; }
   return true;
 }
-function clearLine(x0, y0, x1, y1, L, swim, self) { const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d / 6)); for (let i = 1; i <= n; i++) if (!walkable(x0 + ((x1 - x0) * i) / n, y0 + ((y1 - y0) * i) / n, L, swim, self)) return false; return true; }
+// 高さが変わるのは坂を通るときだけ（草地⇔坂⇔台地）。水は草地か坂からだけ
+function clearLine(x0, y0, x1, y1, L, swim, self) {
+  const d = Math.hypot(x1 - x0, y1 - y0), n = Math.max(1, Math.ceil(d / 6)); let prev = ground(x0, y0); if (prev < 0) prev = 1;
+  for (let i = 1; i <= n; i++) {
+    const x = x0 + ((x1 - x0) * i) / n, y = y0 + ((y1 - y0) * i) / n;
+    if (!walkable(x, y, L, swim, self)) return false;
+    const g = ground(x, y);
+    if (g !== prev && g !== SLOPE && prev !== SLOPE && !(g === 0 && prev === 1) && !(g === 1 && prev === 0)) return false;
+    prev = g;
+  }
+  return true;
+}
 
 /* ---------- 動き ---------- */
-const RT = new Map(); const FX = []; window.__ise = { RT, FX, get S() { return S; } }; // FX：その場だけの効果（水しぶきなど）
+const RT = new Map(); const FX = []; window.__ise = { RT, FX, get S() { return S; }, t: () => ({ ground, clearLine }) }; // FX：その場だけの効果（水しぶきなど）
 function rt(o) {
   let r = RT.get(o.uid);
   if (!r) { r = { t: Math.random() * 3, wait: 0, px: o.x, py: o.y, state: 'idle', rest: 2 + Math.random() * 4, flip: o.flip, anim: null, target: null, job: null, carry: '', inWater: false, hitT: 0 }; RT.set(o.uid, r); }
@@ -157,7 +185,7 @@ function setAnim(r, k) { if (r.anim !== k) { r.anim = k; r.t = 0; r.wait = 0; } 
 const WORK_TOOL = { gold: 'pickaxe', rock: 'pickaxe', tree: 'axe', wood: 'hammer', build: 'hammer' };
 const CARRY = { gold: 'gold', tree: 'wood' };
 function think(o, c, r, dt) {
-  const act = actOf(o, c), L = ground(o.x, o.y) < 0 ? 1 : ground(o.x, o.y);
+  const act = actOf(o, c), L = 1;
   if (mode !== 'play' || c.kind !== 'char' || act === 'stay') { r.px = o.x; r.py = o.y; r.state = 'idle'; r.carry = ''; setAnim(r, idleAnim(o, c, r)); r.flip = o.flip; return; }
   const range = o.wander || 60;
   if (r.state === 'idle') {
@@ -165,7 +193,7 @@ function think(o, c, r, dt) {
     if ((r.rest -= dt) > 0) return;
     // 働く：近くの石・木などへ
     if (act === 'work' && c.worker && !r.carry && Math.random() < 0.7) {
-      const jobs = S.objs.filter((b) => b !== o && isOpen(b) && catOf(b.id).work && ground(b.x, b.y) === L && Math.hypot(b.x - o.x, b.y - o.y) < range * 2);
+      const jobs = S.objs.filter((b) => b !== o && isOpen(b) && catOf(b.id).work && Math.hypot(b.x - o.x, b.y - o.y) < range * 2);
       for (let k = 0; k < 6 && jobs.length; k++) {
         const b = jobs[Math.floor(Math.random() * jobs.length)], bc = catOf(b.id), side = Math.random() < 0.5 ? -1 : 1;
         const tx = b.x + side * (bc.fw * 0.22 + 22), ty = b.y + 6;
@@ -463,7 +491,7 @@ function renderPropsMain() {
   const c = catOf(sel.id), o = sel, act = actOf(o, c), anims = Object.keys(c.anims);
   const loopAnims = anims.filter((k) => !(c.kind === 'char' && /^(run|run_)/.test(k)));
   const g0 = ground(o.x, o.y);
-  el.innerHTML = `<h2>${esc(c.label)}</h2><p>位置 ${Math.round(o.x)}, ${Math.round(o.y)}・足もと：${{ '-1': '<b style="color:var(--acc)">崖の面</b>', 0: '水', 1: '草地', 2: '台地' }[g0]}</p>
+  el.innerHTML = `<h2>${esc(c.label)}</h2><p>位置 ${Math.round(o.x)}, ${Math.round(o.y)}・足もと：${{ '-1': '<b style="color:var(--acc)">崖の面</b>', 0: '水', 1: '草地', 2: '台地', 1.5: '坂' }[g0]}</p>
     <h3>役割（アプリでの意味）</h3><div class="roles">${ROLES.map(([k, t]) => `<button data-role="${k}" class="${(o.role || '') === k ? 'on' : ''}">${t}</button>`).join('')}</div>
     <h3>いつ島に出てくるか</h3>${o.role === 'quest' || o.role === 'hero' ? '<p>「今日のクエスト」と「相棒」は、いつも最初からいます。</p>' : `<div class="roles"><button data-unlock="start" class="${unlockOf(o) === 'start' ? 'on' : ''}">最初から</button><button data-unlock="lv" class="${unlockOf(o) === 'lv' ? 'on' : ''}">レベルで出る</button><button data-unlock="shop" class="${unlockOf(o) === 'shop' ? 'on' : ''}">ショップで買う</button></div>
       ${unlockOf(o) === 'lv' ? `<div class="row"><span>Lv</span><input type="range" id="pLv" min="2" max="30" value="${o.lv || 2}"><b id="pLvV">${o.lv || 2}</b></div>` : ''}
@@ -588,7 +616,13 @@ function hit(p) {
   const f = list.find(([o, b]) => b.c.kind === 'ui' ? p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.fy : p.x >= b.x + 8 && p.x <= b.x + b.w - 8 && p.y >= b.y + b.top && p.y <= b.fy + 6);
   return f ? f[0] : null;
 }
-function paint(p) { if (p.cx < 0 || p.cy < 0 || p.cx >= S.w || p.cy >= S.h) return; if (S.tiles[p.cy][p.cx] === brush) return; S.tiles[p.cy][p.cx] = brush; rebuildGround(); }
+function paint(p) {
+  if (p.cx < 0 || p.cy < 0 || p.cx >= S.w || p.cy >= S.h) return; if (S.tiles[p.cy][p.cx] === brush) return;
+  S.tiles[p.cy][p.cx] = brush;
+  if (brush === 3 && !slopeDir(p.cx, p.cy)) { if (!paint.warned) toast('坂は、台地のいちばん下の段の、左か右どなりにぬってください'); paint.warned = true; setTimeout(() => (paint.warned = false), 2500); }
+  if (brush === 3 && p.cy + 1 < S.h && S.tiles[p.cy + 1][p.cx] < 1) S.tiles[p.cy + 1][p.cx] = 1; // ふもとは草地に
+  rebuildGround();
+}
 function newObj(id, x, y) { const c = catOf(id), o = { uid: uid(), id, x: Math.round(x), y: Math.round(y), flip: false, spd: 1, role: '' }; if (c.kind === 'ui') { const d = dims({}, c); o.x = Math.round(x - d.w / 2); o.y = Math.round(y - d.h / 2); if (c.slice || c.virtual) { o.w = d.w; o.h = d.h; } if (c.text) o.text = c.bar ? '' : '文字'; } if (c.kind === 'char') { o.act = c.worker ? 'work' : 'wander'; o.wander = c.worker ? 120 : 60; } return o; }
 cv.addEventListener('pointerdown', (e) => {
   const p = pos(e); cv.setPointerCapture(e.pointerId);
@@ -679,7 +713,8 @@ $('sendGo').onclick = async () => {
   } catch (e) { $('sendStatus').textContent = '送れませんでした（' + ((e && e.code) || 'error') + '）'; }
   b.disabled = false;
 };
-function brushIcons() { ['bGrass', 'bHigh'].forEach((id, i) => { const t = $(id); t.style.backgroundImage = `url(ts/tilemap${S ? S.color : 1}.png)`; t.style.backgroundSize = `${576 / 2}px ${384 / 2}px`; t.style.backgroundPosition = i ? `-${6 * 32}px -${1 * 32}px` : '-32px -32px'; }); }
+function brushIcons() { const sl = $('bSlope'); sl.style.backgroundImage = `url(ts/tilemap${S ? S.color : 1}.png)`; sl.style.backgroundSize = `${576 / 2}px ${384 / 2}px`; sl.style.backgroundPosition = '0 -128px'; sl.style.backgroundColor = 'var(--sea)';
+  ['bGrass', 'bHigh'].forEach((id, i) => { const t = $(id); t.style.backgroundImage = `url(ts/tilemap${S ? S.color : 1}.png)`; t.style.backgroundSize = `${576 / 2}px ${384 / 2}px`; t.style.backgroundPosition = i ? `-${6 * 32}px -${1 * 32}px` : '-32px -32px'; }); }
 boot().then(brushIcons);
 $('tileColor').addEventListener('change', brushIcons);
 }
