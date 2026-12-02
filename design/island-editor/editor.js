@@ -73,6 +73,11 @@ function makePreset(o) {
   const p = { pid: uid(), name: name.trim() || c.label, common: pickK(o, P_COMMON), lay: { [curDev()]: pickK(o, P_LAY) } };
   APP.presets.push(p); o.preset = p.pid; saveApp(); renderTabs(); afterChange(); toast(`マイ部品「${p.name}」にしました`);
 }
+function pairRow(o) {
+  return `<h3>ペア・ロック</h3><div class="row">${o.grp ? `<button onclick="window.__ise_unpair()">⛓ ペアを解除（${groupOf(o).length}個）</button>` : `<button onclick="window.__ise_pairmode()">🔗 ペアにする相手をえらぶ</button>`}<button onclick="window.__ise_lock()" class="${o.lock ? 'on' : ''}">${o.lock ? '🔒 ロック中' : '🔒 ロックする'}</button></div><p>右クリックでも同じことができます。ペアはまとめて動きます。ロックすると動かせなくなります。</p>`;
+}
+window.__ise_unpair = () => unpair(sel); window.__ise_lock = () => sel && setLock(sel, !sel.lock);
+window.__ise_pairmode = () => { pairMode = true; multi.clear(); hintText(); toast('ペアにする物をクリックしてください（Enter か 右クリックで決定）'); };
 function presetRow(o) {
   const p = presetOf(o);
   return p ? `<h3>マイ部品</h3><p>「${esc(p.name)}」とつながっています。大きさや見た目を変えると、全部のページの「${esc(p.name)}」が同じに変わります（位置と文字はそれぞれ）。</p><div class="row"><button onclick="window.__ise_unlink()">つながりを切る（この物だけにする）</button></div>`
@@ -491,6 +496,11 @@ function loop(now) {
     ctx.restore();
   }
   if (!tinted) applyTime(tm, lights);
+  if (mode === 'place' && (sel || multi.size)) { // ペアの仲間・足した物
+    const others = new Set([...multi, ...(sel ? groupOf(sel) : [])]); if (sel) others.delete(sel);
+    others.forEach((x) => { const q = sbox(x); ctx.save(); ctx.strokeStyle = multi.has(x) ? '#ff4fa3' : 'rgba(255,207,61,.8)'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.strokeRect(q.x + 1, q.y + 1, q.w - 2, q.h - 2); ctx.restore(); });
+  }
+  if (sel && mode === 'place' && sel.lock) { const q = sbox(sel); ctx.font = '28px sans-serif'; ctx.fillText('🔒', q.x + q.w - 30, q.y + 30); }
   if (sel && mode === 'place') { const b = box(sel), wsel = b.c.kind !== 'ui'; ctx.save(); if (wsel) { ctx.scale(K0, K0); ctx.translate(-C.x, -C.y); } ctx.strokeStyle = '#ffcf3d'; ctx.lineWidth = 3; ctx.setLineDash([8, 5]); ctx.strokeRect(b.x + 1.5, b.y + b.top + 1.5, b.w - 3, b.foot - b.top - 3); ctx.setLineDash([]);
     if (b.c.kind === 'ui') { ctx.fillStyle = '#ffcf3d'; ctx.strokeStyle = '#3b3346'; ctx.lineWidth = 2; ctx.fillRect(b.x + b.w - 10, b.y + b.h - 10, 20, 20); ctx.strokeRect(b.x + b.w - 10, b.y + b.h - 10, 20, 20); }
     if (catOf(sel.id).block) { const fr = footRect(sel); ctx.fillStyle = 'rgba(239,122,90,.25)'; ctx.fillRect(fr.x0, fr.y0, fr.x1 - fr.x0, fr.y1 - fr.y0); }
@@ -667,7 +677,7 @@ function renderPropsMain() {
     ${c.kind !== 'still' ? `<div class="row"><span>速さ</span><input type="range" id="pSpd" min="0" max="2" step="0.1" value="${o.spd ?? 1}"><b id="pSpdV">${o.spd ?? 1}</b></div>
       <div class="row"><span>止まる時間</span><input type="range" id="pPause" min="0" max="10" step="0.5" value="${o.pause ?? c.pause}"><b id="pPauseV">${o.pause ?? c.pause}秒</b></div><p>動きを1回したあと、少し止まります。0 だとずっと動きます。</p>` : '<p>この物は動きません。</p>'}
     ${isScreen() ? alignRow(o) : ''}
-    ${presetRow(o)}
+    ${pairRow(o)}${presetRow(o)}
     ${noteLink(o)}${hideRow(o)}
     <h3>大きさ</h3>${sizeCtl('ws', o.s || 1, { min: 0.25, max: 4, step: 0.05, presets: [0.75, 1, 1.25, 1.5, 2, 3] })}<p>Shift を押しながらピンチ（Ctrl＋Shift＋ホイール）でも変えられます。</p>
     <h3>重なり（レイヤー）</h3>
@@ -717,7 +727,7 @@ function renderUIProps(el) {
     <p>落ち着いた、小さな動きです。お知らせのバッジは「どきどき」、つり下げた値札は「ゆらゆら」がおすすめ。</p>
     <h3>押したら行くページ</h3><div class="row"><select id="uLink"><option value="">なし</option>${PAGES.map((P) => `<option ${o.link === P.name ? 'selected' : ''}>${esc(P.name)}</option>`).join('')}</select></div>
     <p>「お試し」で押すと、そのページに移ります。ボタンは押したとき少し沈みます。</p>
-    ${presetRow(o)}
+    ${pairRow(o)}${presetRow(o)}
     ${noteLink(o)}${hideRow(o)}
     <h3>重なり</h3><div class="row"><button id="uBottom">いちばん奥</button><button id="pBack">奥へ</button><button id="pFront">手前へ</button><button id="uTop">いちばん手前</button></div>
     <p>UI部品は、あとから置いた物ほど手前に出ます（島の物より上）。</p>
@@ -773,6 +783,39 @@ function stageList() {
   const name = (o) => esc(catOf(o.id).label.replace(/（.*/, ''));
   return `<p>最初から：${start}個</p>` + Object.keys(lvs).sort((a, b) => a - b).map((k) => `<p>Lv${k}：${lvs[k].map(name).join('、')}</p>`).join('') + (shop.length ? `<p>ショップ：${shop.sort((a, b) => (a.lv || 1) - (b.lv || 1)).map((o) => `${name(o)}（${(o.lv || 1) > 1 ? 'Lv' + o.lv + '〜・' : ''}${o.price || 0}コイン）`).join('、')}</p>` : '');
 }
+// ---- ペア（まとめて動く）・ロック・右クリックのメニュー ----
+const multi = new Set(); let pairMode = false;
+const groupOf = (o) => (o && o.grp ? S.objs.filter((x) => x.grp === o.grp) : o ? [o] : []);
+function makePair(list) {
+  list = [...new Set(list)]; if (list.length < 2) return toast('2つ以上えらんでください（Shift＋クリックで足せます）');
+  const kinds = new Set(list.map((x) => catOf(x.id).kind === 'ui')); if (kinds.size > 1) return toast('UIと島の物は、ペアにできません（それぞれでペアにしてください）');
+  snapshot(); const g = uid(), olds = new Set(list.map((x) => x.grp).filter(Boolean));
+  S.objs.forEach((x) => { if (list.includes(x) || (x.grp && olds.has(x.grp))) x.grp = g; });
+  multi.clear(); pairMode = false; save(); renderProps(); hintText(); toast(`${S.objs.filter((x) => x.grp === g).length}個をペアにしました（まとめて動きます）`);
+}
+function finishPair() { makePair([sel, ...multi].filter(Boolean)); }
+function unpair(o) { if (!o || !o.grp) return; snapshot(); const g = o.grp; S.objs.forEach((x) => { if (x.grp === g) delete x.grp; }); save(); renderProps(); toast('ペアを解除しました'); }
+function setLock(o, v) { snapshot(); groupOf(o).forEach((x) => (v ? (x.lock = 1) : delete x.lock)); save(); renderProps(); toast(v ? 'ロックしました（動かなくなります）' : 'ロックを解除しました'); }
+function hideCtx() { const m = $('ctxMenu'); if (m) m.hidden = true; }
+cv.addEventListener('contextmenu', (e) => {
+  e.preventDefault(); if (mode === 'play') return;
+  if (pairMode) { finishPair(); return; }
+  const p = pos(e), o = hit(p);
+  if (o && o !== sel && !multi.has(o)) { sel = o; multi.clear(); renderProps(); }
+  const items = [];
+  if (o) {
+    const many = [sel, ...multi].filter(Boolean).length;
+    if (many >= 2) items.push(['🔗 えらんだ ' + many + ' 個をペアにする', finishPair]);
+    items.push(['🔗 ペアにする相手をえらぶ…', () => { pairMode = true; multi.clear(); hintText(); toast('ペアにする物をクリックしてください（Enter か 右クリックで決定）'); }]);
+    if (o.grp) items.push(['⛓ ペアを解除（' + groupOf(o).length + '個）', () => unpair(o)]);
+    items.push([o.lock ? '🔓 ロックを解除' : '🔒 ロックする（うっかり動かさない）', () => setLock(o, !o.lock)]);
+    items.push(['⧉ 複製', () => $('pDup') && $('pDup').click()], ['🗑 削除', () => del()]);
+  } else items.push(['（物の上で右クリックしてください）', null]);
+  const m = $('ctxMenu'); m.innerHTML = items.map(([t, f], i) => `<button data-ci="${i}" ${f ? '' : 'disabled'}>${esc(t)}</button>`).join('');
+  m.querySelectorAll('[data-ci]').forEach((b) => (b.onclick = () => { hideCtx(); const f = items[+b.dataset.ci][1]; f && f(); }));
+  m.hidden = false; m.style.left = Math.min(e.clientX, innerWidth - 260) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 8) + 'px';
+});
+addEventListener('pointerdown', (e) => { const m = $('ctxMenu'); if (m && !m.hidden && !m.contains(e.target)) hideCtx(); }, true);
 function del() { if (!sel) return; snapshot(); S.objs = S.objs.filter((x) => x !== sel); sel = null; afterChange(); }
 function renderStageBar() {
   const max = Math.max(2, ...S.objs.filter((o) => unlockOf(o) !== 'start').map((o) => o.lv || 1));
@@ -782,7 +825,7 @@ function renderStageBar() {
   $('stageCount').textContent = stage.on ? `${S.objs.filter(isOpen).length}/${S.objs.length}個` : '';
   if (!sel) renderProps();
 }
-function hintText() { $('hint').textContent = isScreen() && layerEdit === 'island' && mode === 'place' && !placing ? '島レイヤー：島の物を動かす・何もない所をドラッグで見える場所を動かす' : mode === 'ground' ? 'クリック・ドラッグで地面をぬる' : mode === 'play' ? 'ボタンを押すとページを行き来できます・役割をつけた物も押せます' : placing ? `「${catOf(placing).label}」をクリックで置く（Shiftで続けて・Escでやめる）` : '物をドラッグで動かす・押して設定'; }
+function hintText() { if (pairMode) { $('hint').textContent = `ペアにする物をクリック（${multi.size + 1}個えらんでいます）・Enter か 右クリックで決定・Esc でやめる`; return; } $('hint').textContent = isScreen() && layerEdit === 'island' && mode === 'place' && !placing ? '島レイヤー：島の物を動かす・何もない所をドラッグで見える場所を動かす' : mode === 'ground' ? 'クリック・ドラッグで地面をぬる' : mode === 'play' ? 'ボタンを押すとページを行き来できます・役割をつけた物も押せます' : placing ? `「${catOf(placing).label}」をクリックで置く（Shiftで続けて・Escでやめる）` : '物をドラッグで動かす・押して設定'; }
 function setMode(m) {
   if (m === 'ground' && isScreen() && layerEdit === 'ui') setLayer('island');
   mode = m; $('modes').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
@@ -855,6 +898,7 @@ function paint(p) {
 }
 function newObj(id, x, y) { const c = catOf(id); if (c.kind !== 'ui') { const w = wp({ x, y }); x = w.x; y = w.y; } const o = { uid: uid(), id, x: Math.round(x), y: Math.round(y), flip: false, spd: 1, role: '' }; if (c.kind === 'ui') { const d = dims({}, c); o.x = Math.round(x - d.w / 2); o.y = Math.round(y - d.h / 2); if (c.slice || c.virtual) { o.w = d.w; o.h = d.h; } if (c.text) o.text = c.bar ? '' : '文字'; } if (c.kind === 'char') { o.act = c.worker ? 'work' : 'wander'; o.wander = c.worker ? 120 : 60; } return o; }
 cv.addEventListener('pointerdown', (e) => {
+  if (e.button === 2) return; hideCtx();
   const p = pos(e); cv.setPointerCapture(e.pointerId);
   if (mode === 'ground') { snapshot(); painting = true; paint(p); return; }
   if (mode === 'play') {
@@ -865,9 +909,12 @@ cv.addEventListener('pointerdown', (e) => {
     const anyBtn = [...under].reverse().find((o) => pressedId(o.id)); if (anyBtn) { PRESS = { uid: anyBtn.uid }; setTimeout(() => (PRESS = null), 160); }
     const o = hit(p); if (o && o.role) toast({ quest: '今日のクエストが開きます', rest: '休むクエストが開きます', hero: '相棒が話しかけてきます', chest: '1日1回のごほうび！', map: '地図が開きます' }[o.role]); return; }
   if (placing) { snapshot(); const o = newObj(placing, p.x, p.y); const pp = placingPreset && APP.presets.find((x) => x.pid === placingPreset); if (pp) { applyPreset(o, pp, S); o.preset = pp.pid; if (catOf(o.id).kind === 'ui') { const d = dims(o, catOf(o.id)); o.x = Math.round(p.x - d.w / 2); o.y = Math.round(p.y - d.h / 2); } } S.objs.push(o); if (!e.shiftKey) { sel = o; placing = null; placingPreset = null; renderTabs(); } afterChange(); hintText(); return; }
-  if (sel && catOf(sel.id).kind === 'ui') { const b = box(sel); if (Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18) { snapshot(); drag = { resize: true, moved: false, w0: b.w, h0: b.h, px: p.x, py: p.y, s0: sel.s || 1 }; return; } }
-  const o = hit(p); sel = o; renderProps();
-  if (o) { snapshot(); const q = catOf(o.id).kind === 'ui' ? p : wp(p); drag = { dx: q.x - o.x, dy: q.y - o.y, moved: false }; return; }
+  // ペアにする相手を選んでいる間・Shift＋クリック：選ぶ物を足したり外したりする
+  if (pairMode || (e.shiftKey && sel)) { const o = hit(p); if (o && o !== sel) { if (multi.has(o)) multi.delete(o); else multi.add(o); hintText(); } return; }
+  if (sel && catOf(sel.id).kind === 'ui' && !sel.lock) { const b = box(sel); if (Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18) { snapshot(); drag = { resize: true, moved: false, w0: b.w, h0: b.h, px: p.x, py: p.y, s0: sel.s || 1 }; return; } }
+  const o = hit(p); sel = o; multi.clear(); renderProps();
+  if (o && o.lock) { if (!o._lt || Date.now() - o._lt > 1500) toast('ロック中です（右クリックで解除）'); o._lt = Date.now(); return; }
+  if (o) { snapshot(); const q = catOf(o.id).kind === 'ui' ? p : wp(p); drag = { dx: q.x - o.x, dy: q.y - o.y, moved: false, mates: groupOf(o).filter((m) => m !== o).map((m) => [m, m.x - o.x, m.y - o.y]) }; return; }
   // 島レイヤーで何もない所をドラッグ（または Alt＋ドラッグ）：島の見える場所を動かす
   if (isScreen() && (layerEdit === 'island' || e.altKey)) { snapshot(); const C = camOf(S); drag = { pan: true, sx: p.x, sy: p.y, cx: C.x, cy: C.y, moved: false }; }
 });
@@ -879,7 +926,7 @@ cv.addEventListener('pointermove', (e) => {
     else { const k = Math.max(0.25, Math.round(((drag.w0 + p.x - drag.px) / c.fw) * 4) / 4); sel.s = k; }
     drag.moved = true; }
   else if (drag && drag.pan) { S.cam = S.cam || {}; S.cam[S.device || 'phone'] = { x: Math.round(drag.cx - (p.x - drag.sx) / kOf()), y: Math.round(drag.cy - (p.y - drag.sy) / kOf()) }; drag.moved = true; }
-  else if (drag && sel) { const q = catOf(sel.id).kind === 'ui' ? p : wp(p); sel.x = Math.round(q.x - drag.dx); sel.y = Math.round(q.y - drag.dy); snapMove(sel, e.ctrlKey || e.metaKey); RT.delete(sel.uid); drag.moved = true; }
+  else if (drag && sel) { const q = catOf(sel.id).kind === 'ui' ? p : wp(p); sel.x = Math.round(q.x - drag.dx); sel.y = Math.round(q.y - drag.dy); snapMove(sel, e.ctrlKey || e.metaKey); RT.delete(sel.uid); (drag.mates || []).forEach(([m, dx, dy]) => { m.x = sel.x + dx; m.y = sel.y + dy; RT.delete(m.uid); }); drag.moved = true; }
   const onHandle = sel && mode === 'place' && catOf(sel.id).kind === 'ui' && (() => { const b = box(sel); return Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18; })();
   cv.style.cursor = mode === 'ground' ? 'crosshair' : placing ? 'copy' : onHandle ? 'nwse-resize' : hit(p) ? 'move' : isScreen() && layerEdit === 'island' && mode === 'place' ? 'grab' : 'default';
 });
@@ -893,12 +940,13 @@ addEventListener('keydown', (e) => {
   if (e.key === 'Escape' && !$('book').hidden) { $('book').hidden = true; return; }
   if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.shiftKey && (e.key === 'z' || e.key === 'Z')))) { e.preventDefault(); return doRedo(); }
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); return doUndo(); }
-  if (e.key === 'Escape') { placing = null; sel = null; renderTabs(); renderProps(); hintText(); return; }
+  if (pairMode && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); return e.key === 'Enter' ? finishPair() : (pairMode = false, multi.clear(), hintText()); }
+  if (e.key === 'Escape') { hideCtx(); multi.clear(); placing = null; sel = null; renderTabs(); renderProps(); hintText(); return; }
   if (!sel) return;
   if ((e.ctrlKey || e.metaKey) && e.key === 'd') { e.preventDefault(); $('pDup').click(); return; }
   if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); del(); return; }
   const d = e.shiftKey ? 8 : 1, m = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
-  if (m) { e.preventDefault(); sel.x += m[0]; sel.y += m[1]; RT.delete(sel.uid); save(); renderProps(); }
+  if (m) { e.preventDefault(); if (sel.lock) return toast('ロック中です'); groupOf(sel).forEach((x) => { const k = catOf(x.id).kind === 'ui' ? 1 : kOf(); x.x += m[0] / k; x.y += m[1] / k; RT.delete(x.uid); }); save(); renderProps(); }
 });
 function restoreState(str) { const keep = sel && sel.uid; setS(JSON.parse(str)); sel = S.objs.find((o) => o.uid === keep) || null; resetRT(); afterChange(true); renderPages(); }
 function doUndo() { const s0 = undo.pop(); if (!s0) return toast('これ以上は戻れません'); redo.push(JSON.stringify(S)); restoreState(s0); }
@@ -1058,7 +1106,7 @@ let CM = null; if (window.claude && window.claude.use) window.claude.use('commen
 function encodeApp() { return JSON.stringify({ grid: APP.grid, font: APP.font, styles: APP.styles, presets: APP.presets.map((p) => ({ pid: p.pid, name: p.name, ...p })) }); }
 function encodeAll() { const keepS = S; const out = PAGES.map((P) => { S = P; return encode(); }); S = keepS; return '[' + out.join(',\n') + ']'; }
 function encode() {
-  const keep = ['flip', 'role', 'act', 'anim', 'tool', 'wander', 'swim', 'layer', 'z', 'pause', 'w', 'h', 's', 'text', 'ts', 'tc', 'ta', 'val', 'pad', 'fx', 'link', 'font', 'uid', 'hide', 'st', 'preset'];
+  const keep = ['flip', 'role', 'act', 'anim', 'tool', 'wander', 'swim', 'layer', 'z', 'pause', 'w', 'h', 's', 'text', 'ts', 'tc', 'ta', 'val', 'pad', 'fx', 'link', 'font', 'uid', 'hide', 'st', 'preset', 'grp', 'lock'];
   return JSON.stringify({ name: S.name, ...(isScreen() ? { screen: 1, device: S.device || 'phone', bg: S.bg, size: devOf(S).size, font: S.font, cam: S.cam, island: [S.w, S.h] } : {}), time: S.time, notes: S.notes && (S.notes.memo || S.notes.rules.length) ? S.notes : undefined, w: S.w, h: S.h, color: S.color, tiles: S.tiles.map((r) => r.join('')), objs: S.objs.map((o) => {
     const x = { id: o.id, x: Math.round(o.x), y: Math.round(o.y) }; keep.forEach((k) => { if (o[k] != null && o[k] !== false && o[k] !== '') x[k] = o[k] === true ? 1 : o[k]; });
     if (o.at) { const other = Object.fromEntries(Object.entries(o.at).filter(([k]) => k !== (S.device || 'phone'))); if (Object.keys(other).length) x.at = other; }

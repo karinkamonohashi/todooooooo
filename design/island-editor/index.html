@@ -23,6 +23,8 @@
 .szq { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 8px; } .szq button { min-height: 24px; padding: 0 7px; font-size: 11px; } .zr .szl { min-width: 6.5em; }
 .st-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; margin: 4px 0; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel2); font-size: 12px; }
 .st-row select, .st-row input { min-height: 30px; font-size: 12px; } .st-row label { display: flex; align-items: center; gap: 2px; } .st-prev { padding: 2px 8px; border-radius: 6px; }
+.ctxmenu { position: fixed; z-index: 60; min-width: 240px; padding: 6px; border-radius: 12px; background: var(--panel); border: 1.5px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.25); display: grid; gap: 2px; }
+.ctxmenu button { text-align: left; border: 0; min-height: 34px; font-size: 13px; } .ctxmenu button:hover { background: var(--panel2); } .ctxmenu button:disabled { color: var(--mute); cursor: default; }
 .sv { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px; align-items: center; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; margin: 6px 0; background: var(--panel2); } .sv b { font-size: 13px; } .sv small { color: var(--mute); font-size: 11px; display: block; } .sv .row2 { display: flex; gap: 4px; }
 #svList h4 { margin: 12px 0 2px; font-size: 13px; color: var(--mute); }
 .rule { border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 8px; margin: 8px 0; background: var(--panel2); }
@@ -148,6 +150,7 @@ body:not(.is-screen) #layerSeg { display: none !important; }
   <aside class="props"><div class="ptabs" id="ptabs"></div><div id="props"></div></aside>
 </div>
 <div class="toast" id="toast"></div>
+<div id="ctxMenu" class="ctxmenu" hidden></div>
 <div class="modal" id="sendBox" hidden><div class="card">
   <h3>Claudeに送る</h3>
   <p style="margin:0;font-size:13px;color:var(--mute)">この島の地面と、置いた物・役割・動きの設定がそのまま届きます。</p>
