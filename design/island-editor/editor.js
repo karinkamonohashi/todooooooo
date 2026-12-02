@@ -105,6 +105,18 @@ function toIslandLayer(P) {
   P.cam = { [cur]: { x: ox * TILE, y: oy * TILE } };
   delete P.alt; P.isl = 1;
 }
+// 島の拡大：画面のページで、島（地面・島の物）をまとめて大きく見せる。UI はそのまま。全部のページ共通、スマホとパソコンで別々
+const ZOOMS = [1, 1.25, 1.5, 2, 2.5, 3];
+const kOf = (P = S) => (P && P.screen ? (APP.zoom && APP.zoom[P.device || 'phone']) || 1 : 1);
+function setIslandZoom(dev, k1) {
+  APP.zoom = APP.zoom || {}; const k0 = APP.zoom[dev] || 1; if (k0 === k1) return; const D = DEVICES[dev];
+  PAGES.forEach((P) => { if (!P.screen || !P.cam || !P.cam[dev]) return; const c = P.cam[dev], mx = c.x + D.w / (2 * k0), my = c.y + D.h / (2 * k0); P.cam[dev] = { x: Math.round(mx - D.w / (2 * k1)), y: Math.round(my - D.h / (2 * k1)) }; });
+  APP.zoom[dev] = k1; saveApp(); save(); renderProps();
+}
+function zoomRow() {
+  return `<div class="row2 zr">${Object.entries(DEVICES).map(([dv, d]) => `<span>${dv === 'pc' ? '🖥' : '📱'} ${d.label}</span>${ZOOMS.map((k) => `<button data-iz="${dv}:${k}" class="${((APP.zoom && APP.zoom[dv]) || 1) === k ? 'on' : ''}">${k}倍</button>`).join('')}`).join('<br>')}</div>`;
+}
+function zoomWire(el) { el.querySelectorAll('[data-iz]').forEach((b) => (b.onclick = () => { const [dv, k] = b.dataset.iz.split(':'); setIslandZoom(dv, +k); if ($('appBox') && !$('appBox').hidden) renderApp(); })); }
 const camOf = (P) => (P && P.screen && P.cam ? P.cam[P.device || 'phone'] || { x: 0, y: 0 } : { x: 0, y: 0 });
 const islW = () => S.w * TILE, islH = () => S.h * TILE;
 let layerEdit = 'all';
@@ -140,7 +152,8 @@ function switchDevice(P, to) {
   if (known) P.objs.forEach((o) => { const t = o.at[to]; if (t) { keys(o).forEach((k) => delete o[k]); Object.assign(o, t); } });
   else autoLayout(P, from, to);
   P.cam = P.cam || {}; const cf = P.cam[from] || { x: 0, y: 0 };
-  if (!P.cam[to]) P.cam[to] = { x: Math.round(cf.x + (A_w(from) - A_w(to)) / 2), y: Math.round(cf.y + (A_h(from) - A_h(to)) / 2) };
+  const kf = (APP.zoom && APP.zoom[from]) || 1, kt = (APP.zoom && APP.zoom[to]) || 1;
+  if (!P.cam[to]) P.cam[to] = { x: Math.round(cf.x + (A_w(from) / kf - A_w(to) / kt) / 2), y: Math.round(cf.y + (A_h(from) / kf - A_h(to) / kt) / 2) };
   P.device = to; fixPage(P);
 }
 const A_w = (d) => DEVICES[d].w, A_h = (d) => DEVICES[d].h;
@@ -408,15 +421,15 @@ function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; foamT += dt;
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = isScreen() ? S.bg || WATER : WATER; ctx.fillRect(0, 0, cv.width, cv.height);
-  const C = camOf(S), ff = Math.floor(foamT * 8) % 16;
-  ctx.save(); ctx.translate(-C.x, -C.y);
+  const C = camOf(S), K0 = kOf(), ff = Math.floor(foamT * 8) % 16;
+  ctx.save(); ctx.scale(K0, K0); ctx.translate(-C.x, -C.y);
   for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) {
     if (lv(x, y) < 1) continue;
     let edge = false; for (let j = -1; j <= 1 && !edge; j++) for (let i = -1; i <= 1; i++) if (lv(x + i, y + j) < 1) { edge = true; break; }
     if (edge) ctx.drawImage(IMG.foam, ((ff + x * 3 + y * 5) % 16) * 192, 0, 192, 192, x * TILE - 64, y * TILE - 64, 192, 192);
   }
   ctx.drawImage(groundCv, 0, 0);
-  if (grid && mode !== 'play' && (!isScreen() || mode === 'ground' || layerEdit === 'island')) { ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.beginPath(); const GN = APP.grid || 1; for (let x = 0; x <= S.w; x += GN) { ctx.moveTo(x * TILE + 0.5, 0); ctx.lineTo(x * TILE + 0.5, cv.height); } for (let y = 0; y <= S.h; y += GN) { ctx.moveTo(0, y * TILE + 0.5); ctx.lineTo(cv.width, y * TILE + 0.5); } ctx.stroke(); }
+  if (grid && mode !== 'play' && (!isScreen() || mode === 'ground' || layerEdit === 'island')) { ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.beginPath(); const GN = 1; for (let x = 0; x <= S.w; x += GN) { ctx.moveTo(x * TILE + 0.5, 0); ctx.lineTo(x * TILE + 0.5, cv.height); } for (let y = 0; y <= S.h; y += GN) { ctx.moveTo(0, y * TILE + 0.5); ctx.lineTo(cv.width, y * TILE + 0.5); } ctx.stroke(); }
   if (isScreen() && mode !== 'play' && S.objs.some((o) => catOf(o.id).kind === 'ui')) { /* 島の広さのふち */ ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.setLineDash([10, 8]); ctx.lineWidth = 2; ctx.strokeRect(1, 1, islW() - 2, islH() - 2); ctx.setLineDash([]); }
   ctx.restore();
   // 並べる：地面に貼る → ふつう（足もとの位置＋手動の調整） → 空
@@ -427,7 +440,7 @@ function loop(now) {
     const c = catOf(o.id), r = rt(o); think(o, c, r, dt);
     items.push({ o, c, r, st: ST.get(o), L: Lof(o, c), key: c.kind === 'ui' ? 0 : r.py + (o.z || 0) });
   }
-  if (placing && hover && mode === 'place') { const c = catOf(placing); const gd = dims({}, c); items.push({ o: { id: placing, ghost: true, x: Math.round(hover.x - gd.w / 2), y: Math.round(hover.y - gd.h / 2) }, c, r: { px: hover.x + C.x, py: hover.y + C.y, anim: c.def, t: 0, wait: 0, state: 'idle' }, st: 1e9, L: 3, key: 0 }); }
+  if (placing && hover && mode === 'place') { const c = catOf(placing); const gd = dims({}, c); items.push({ o: { id: placing, ghost: true, x: Math.round(hover.x - gd.w / 2), y: Math.round(hover.y - gd.h / 2) }, c, r: { px: hover.x / K0 + C.x, py: hover.y / K0 + C.y, anim: c.def, t: 0, wait: 0, state: 'idle' }, st: 1e9, L: 3, key: 0 }); }
   for (let i = FX.length - 1; i >= 0; i--) { const e = FX[i], c = catOf(e.id); e.t += dt; const f = Math.floor(e.t * c.anims.idle.fps); if (f >= c.anims.idle.n) { FX.splice(i, 1); continue; } items.push({ fx: e, c, f, st: 0, L: 1, key: e.y }); }
   items.sort((a, b) => a.st - b.st || a.L - b.L || a.key - b.key);
   const tm = S.time === 'auto' ? timeNow() : S.time || 'day', lights = [];
@@ -436,10 +449,10 @@ function loop(now) {
     const c = it.c;
     if (!tinted && (c.kind === 'ui' || (isScreen() && it.st > 0))) { applyTime(tm, lights); tinted = true; }
     if (!tinted && it.o && !it.o.ghost && /^(fire|gob-torch|goldmine-active)/.test(it.o.id)) lights.push(it);
-    if (it.fx) { ctx.save(); ctx.translate(-C.x, -C.y); drawSprite(c.anims.idle.src, c.anims.idle, it.f, Math.round(it.fx.x - c.fw / 2), Math.round(it.fx.y - c.foot), c, false, 1); ctx.restore(); continue; }
+    if (it.fx) { ctx.save(); ctx.scale(K0, K0); ctx.translate(-C.x, -C.y); drawSprite(c.anims.idle.src, c.anims.idle, it.f, Math.round(it.fx.x - c.fw / 2), Math.round(it.fx.y - c.foot), c, false, 1); ctx.restore(); continue; }
     const { o, r } = it;
     if (c.kind === 'ui') { drawUI(o, c, o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : layerEdit === 'island' && mode !== 'play' ? 0.3 : 1); continue; }
-    ctx.save(); ctx.translate(-C.x, -C.y);
+    ctx.save(); ctx.scale(K0, K0); ctx.translate(-C.x, -C.y);
     let [a, f] = o.ghost ? [animOf(c, c.def), 0] : frame(o, c, r, dt);
     let src = a.src;
     if (!o.ghost && r.hitT > 0) { r.hitT -= dt; if (c.anims.chop) { const ch = c.anims.chop; a = ch; src = ch.src; f = Math.floor(foamT * ch.fps) % ch.n; } else if (c.anims.shine) { const s2 = c.anims.shine; a = s2; src = s2.src; f = Math.floor(foamT * s2.fps) % s2.n; } }
@@ -453,7 +466,7 @@ function loop(now) {
     ctx.restore();
   }
   if (!tinted) applyTime(tm, lights);
-  if (sel && mode === 'place') { const b = box(sel), wsel = b.c.kind !== 'ui'; ctx.save(); if (wsel) ctx.translate(-C.x, -C.y); ctx.strokeStyle = '#ffcf3d'; ctx.lineWidth = 3; ctx.setLineDash([8, 5]); ctx.strokeRect(b.x + 1.5, b.y + b.top + 1.5, b.w - 3, b.foot - b.top - 3); ctx.setLineDash([]);
+  if (sel && mode === 'place') { const b = box(sel), wsel = b.c.kind !== 'ui'; ctx.save(); if (wsel) { ctx.scale(K0, K0); ctx.translate(-C.x, -C.y); } ctx.strokeStyle = '#ffcf3d'; ctx.lineWidth = 3; ctx.setLineDash([8, 5]); ctx.strokeRect(b.x + 1.5, b.y + b.top + 1.5, b.w - 3, b.foot - b.top - 3); ctx.setLineDash([]);
     if (b.c.kind === 'ui') { ctx.fillStyle = '#ffcf3d'; ctx.strokeStyle = '#3b3346'; ctx.lineWidth = 2; ctx.fillRect(b.x + b.w - 10, b.y + b.h - 10, 20, 20); ctx.strokeRect(b.x + b.w - 10, b.y + b.h - 10, 20, 20); }
     if (catOf(sel.id).block) { const fr = footRect(sel); ctx.fillStyle = 'rgba(239,122,90,.25)'; ctx.fillRect(fr.x0, fr.y0, fr.x1 - fr.x0, fr.y1 - fr.y0); }
     if (b.c.kind !== 'ui') { ctx.fillStyle = '#ffcf3d'; ctx.beginPath(); ctx.arc(sel.x, sel.y, 5, 0, 7); ctx.fill(); } ctx.restore(); }
@@ -461,7 +474,7 @@ function loop(now) {
     for (const [x, t] of GUIDES.v) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, cv.height); ctx.stroke(); if (t) ctx.fillText(t, x + 8, 30); }
     for (const [y, t] of GUIDES.h) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(cv.width, y + 0.5); ctx.stroke(); if (t) ctx.fillText(t, 8, y - 8); }
     ctx.restore(); }
-  if (mode === 'ground' && hover) { const w = wp(hover), N = brush === 3 ? 1 : APP.grid || 1, gx = Math.floor(w.cx / N) * N, gy = Math.floor(w.cy / N) * N; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect(gx * TILE - C.x + 1.5, gy * TILE - C.y + 1.5, TILE * N - 3, TILE * N - 3); }
+  if (mode === 'ground' && hover) { const w = wp(hover), N = brush === 3 ? 1 : APP.grid || 1, gx = Math.floor(w.cx / N) * N, gy = Math.floor(w.cy / N) * N; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect((gx * TILE - C.x) * K0 + 1.5, (gy * TILE - C.y) * K0 + 1.5, TILE * N * K0 - 3, TILE * N * K0 - 3); }
   requestAnimationFrame(loop);
 }
 // 時間帯：島（地面・水・島の物）だけに色をかける。UI はそのまま
@@ -472,7 +485,7 @@ function applyTime(tm, lights) {
   for (const [op, col, a] of T) { ctx.globalCompositeOperation = op; ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillRect(0, 0, W, H); }
   if (tm === 'evening' || tm === 'night') { // 火のまわりだけ明るく（ゆっくりゆらぐ）
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1;
-    const C = camOf(S); for (const it of lights) { const K = it.o.s || 1, x = it.r.px - C.x, y = it.r.py - C.y - 20 * K, rr = (tm === 'night' ? 150 : 100) * K * (1 + Math.sin(foamT * 2 + x) * 0.04);
+    const C = camOf(S), k0 = kOf(); for (const it of lights) { const K = it.o.s || 1, x = (it.r.px - C.x) * k0, y = (it.r.py - C.y - 20 * K) * k0, rr = (tm === 'night' ? 150 : 100) * K * k0 * (1 + Math.sin(foamT * 2 + x) * 0.04);
       const g = ctx.createRadialGradient(x, y, 0, x, y, rr); g.addColorStop(0, tm === 'night' ? 'rgba(255,170,80,0.45)' : 'rgba(255,170,90,0.25)'); g.addColorStop(1, 'rgba(255,150,60,0)'); ctx.fillStyle = g; ctx.fillRect(x - rr, y - rr, rr * 2, rr * 2); }
   }
   ctx.restore();
@@ -581,6 +594,7 @@ function renderPropsMain() {
       <h3>画面の大きさ</h3><div class="row">${Object.entries(DEVICES).map(([k, d]) => `<button data-dev2="${k}" class="${(S.device || 'phone') === k ? 'on' : ''}">${d.label}（${d.size}）</button>`).join('')}</div>
       <p>上の 📱／🖥 でも切りかえられます。物も文字も同じで、位置と大きさだけ画面ごとに覚えます。はじめて切りかえたときは自動で並べるので、あとは好きに直してください。</p>
       ${S.objs.some((o) => o.hide) ? `<div class="row"><label><input type="checkbox" id="showHid" ${showHidden ? 'checked' : ''}> ${devOf(S).label}で出さない物も、うすく見せる（${S.objs.filter((o) => o.hide).length}個）</label></div>` : ''}
+      <h3>島の大きさ（拡大・全部のページ共通）</h3>${zoomRow()}
       <h3>文字の種類（このページの基本）</h3><div class="row"><select id="pgFont"><option value="">アプリ共通（${esc((FONTS.find((f) => f[0] === APP.font) || FONTS[0])[1])}）</option>${FONTS.map(([f, t]) => `<option value="${f}" ${S.font === f ? 'selected' : ''}>${t}</option>`).join('')}</select><button id="pgFontAll">全部の文字をこれに</button></div>
       <h3>使い方</h3><p>左の「UI・…」の一覧から紙・リボン・ボタン・アイコンなどを置きます。<br>押すと、文字・大きさ・色を変えられます。右下の黄色い四角をドラッグで大きさを変えられます（Shift でこまかく）。<br>紙や板は、ふちをくずさずに、好きな大きさにのびます。</p>
       <h3>背景の色</h3><div class="row">${Object.entries(BGS).map(([k, t]) => `<button data-bg="${k}" class="${S.bg === k ? 'on' : ''}"><i style="display:inline-block;width:14px;height:14px;border-radius:4px;vertical-align:-2px;background:${k}"></i> ${t}</button>`).join('')}</div>
@@ -590,6 +604,7 @@ function renderPropsMain() {
     el.querySelectorAll('[data-bg]').forEach((b) => (b.onclick = () => { snapshot(); S.bg = b.dataset.bg; afterChange(); }));
     el.querySelectorAll('[data-dev2]').forEach((b) => (b.onclick = () => setView(b.dataset.dev2)));
     if ($('showHid')) $('showHid').onchange = (e) => { showHidden = e.target.checked; };
+    zoomWire(el);
     $('pgFont').onchange = (e) => { snapshot(); S.font = e.target.value || undefined; afterChange(); };
     $('pgFontAll').onclick = () => { snapshot(); S.font = $('pgFont').value || undefined; S.objs.forEach((o) => delete o.font); afterChange(); toast('このページの文字を全部そろえました'); };
     el.querySelectorAll('[data-clr]').forEach((b) => (b.onclick = () => clearLayer(b.dataset.clr)));
@@ -754,11 +769,11 @@ function applyZoom() { cv.style.width = pxW() * zoom + 'px'; cv.style.height = p
 
 /* ---------- 操作 ---------- */
 const pos = (e) => { const r = cv.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * cv.width, y = ((e.clientY - r.top) / r.height) * cv.height; return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
-const wp = (p) => { const C = camOf(S), x = p.x + C.x, y = p.y + C.y; return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
+const wp = (p) => { const C = camOf(S), k = kOf(), x = p.x / k + C.x, y = p.y / k + C.y; return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
 const inBox = (o, p) => { const b = box(o); if (catOf(o.id).kind === 'ui') return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.fy; const w = wp(p); return w.x >= b.x + 8 && w.x <= b.x + b.w - 8 && w.y >= b.y + b.top && w.y <= b.fy + 6; };
 // ---- そろえる補助：ドラッグ中に、画面のまんなか・はし・ほかの物のはしやまんなかに吸いつく（Ctrl を押している間は吸いつかない）----
 let GUIDES = null;
-function sbox(o) { const b = box(o); if (catOf(o.id).kind === 'ui') return { x: b.x, y: b.y, w: b.w, h: b.h }; const C = camOf(S); return { x: b.x - C.x, y: b.y + b.top - C.y, w: b.w, h: b.foot - b.top, fx: o.x - C.x, fy: o.y - C.y }; }
+function sbox(o) { const b = box(o); if (catOf(o.id).kind === 'ui') return { x: b.x, y: b.y, w: b.w, h: b.h }; const C = camOf(S), k = kOf(); return { x: (b.x - C.x) * k, y: (b.y + b.top - C.y) * k, w: b.w * k, h: (b.foot - b.top) * k, fx: (o.x - C.x) * k, fy: (o.y - C.y) * k }; }
 function snapMove(o, off) {
   GUIDES = null; if (off) return;
   const W = cv.width, H = cv.height, th = Math.max(6, 10 / zoom), ui = catOf(o.id).kind === 'ui', b = sbox(o);
@@ -769,14 +784,15 @@ function snapMove(o, off) {
   const ey = ui ? [[b.y, 't'], [b.y + b.h / 2, 'm'], [b.y + b.h, 'b']] : [[b.fy, 'm']];
   const sx = best(ex, vs), sy = best(ey, hs);
   GUIDES = { v: [], h: [] };
-  if (sx) { o.x = Math.round(o.x + sx.d); GUIDES.v.push([sx.l, sx.t]); }
-  if (sy) { o.y = Math.round(o.y + sy.d); GUIDES.h.push([sy.l, sy.t]); }
+  const kk = ui ? 1 : kOf();
+  if (sx) { o.x = Math.round(o.x + sx.d / kk); GUIDES.v.push([sx.l, sx.t]); }
+  if (sy) { o.y = Math.round(o.y + sy.d / kk); GUIDES.h.push([sy.l, sy.t]); }
   RT.delete(o.uid);
 }
 function alignTo(o, how) {
   snapshot(); const W = cv.width, H = cv.height, b = sbox(o), ui = catOf(o.id).kind === 'ui', C = camOf(S);
   if (ui) { if (how === 'l') o.x = 0; if (how === 'c') o.x = Math.round((W - b.w) / 2); if (how === 'r') o.x = W - b.w; if (how === 't') o.y = 0; if (how === 'm') o.y = Math.round((H - b.h) / 2); if (how === 'b') o.y = H - b.h; }
-  else { if (how === 'c') o.x = Math.round(C.x + W / 2); if (how === 'm') o.y = Math.round(C.y + H / 2); }
+  else { const k = kOf(); if (how === 'c') o.x = Math.round(C.x + W / 2 / k); if (how === 'm') o.y = Math.round(C.y + H / 2 / k); }
   RT.delete(o.uid); afterChange();
 }
 function alignRow(o) {
@@ -833,7 +849,7 @@ cv.addEventListener('pointermove', (e) => {
     if (c.slice || c.virtual) { sel.w = Math.max(32, Math.round((drag.w0 + p.x - drag.px) / snap) * snap); sel.h = Math.max(c.virtual || c.slice.cy.length === 1 ? 16 : 32, Math.round((drag.h0 + p.y - drag.py) / snap) * snap); }
     else { const k = Math.max(0.25, Math.round(((drag.w0 + p.x - drag.px) / c.fw) * 4) / 4); sel.s = k; }
     drag.moved = true; }
-  else if (drag && drag.pan) { S.cam = S.cam || {}; S.cam[S.device || 'phone'] = { x: Math.round(drag.cx - (p.x - drag.sx)), y: Math.round(drag.cy - (p.y - drag.sy)) }; drag.moved = true; }
+  else if (drag && drag.pan) { S.cam = S.cam || {}; S.cam[S.device || 'phone'] = { x: Math.round(drag.cx - (p.x - drag.sx) / kOf()), y: Math.round(drag.cy - (p.y - drag.sy) / kOf()) }; drag.moved = true; }
   else if (drag && sel) { const q = catOf(sel.id).kind === 'ui' ? p : wp(p); sel.x = Math.round(q.x - drag.dx); sel.y = Math.round(q.y - drag.dy); snapMove(sel, e.ctrlKey || e.metaKey); RT.delete(sel.uid); drag.moved = true; }
   const onHandle = sel && mode === 'place' && catOf(sel.id).kind === 'ui' && (() => { const b = box(sel); return Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18; })();
   cv.style.cursor = mode === 'ground' ? 'crosshair' : placing ? 'copy' : onHandle ? 'nwse-resize' : hit(p) ? 'move' : isScreen() && layerEdit === 'island' && mode === 'place' ? 'grab' : 'default';
@@ -860,6 +876,8 @@ function doUndo() { const s0 = undo.pop(); if (!s0) return toast('これ以上�
 function doRedo() { const s0 = redo.pop(); if (!s0) return toast('やり直せるものがありません'); undo.push(JSON.stringify(S)); restoreState(s0); }
 $('modes').querySelectorAll('button').forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
 $('brushes').querySelectorAll('.b').forEach((b) => (b.onclick = () => { brush = +b.dataset.brush; setMode('ground'); }));
+$('brushes').querySelectorAll('[data-bs]').forEach((b) => (b.onclick = () => { APP.grid = +b.dataset.bs; saveApp(); $('brushes').querySelectorAll('[data-bs]').forEach((x) => x.classList.toggle('on', +x.dataset.bs === APP.grid)); }));
+$('brushes').querySelectorAll('[data-bs]').forEach((x) => x.classList.toggle('on', +x.dataset.bs === (APP.grid || 1)));
 $('tileColor').onchange = (e) => { snapshot(); S.color = +e.target.value; afterChange(true); };
 $('timeSel').onchange = (e) => { snapshot(); S.time = e.target.value === 'day' ? undefined : e.target.value; save(); };
 const resize = () => { const w = Math.max(4, Math.min(60, +$('mapW').value | 0)), h = Math.max(4, Math.min(60, +$('mapH').value | 0)); snapshot(); S.tiles = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (S.tiles[y] && S.tiles[y][x]) || 0)); S.w = w; S.h = h; afterChange(true); applyZoom(); };
@@ -949,8 +967,8 @@ function renderApp() {
   const used = (pid) => PAGES.reduce((a, P) => a + P.objs.filter((x) => x.preset === pid).length, 0), usedSt = (sid) => PAGES.reduce((a, P) => a + P.objs.filter((x) => x.st === sid).length, 0);
   const fontSel = (v, attr, empty) => `<select ${attr}>${empty ? `<option value="">${empty}</option>` : ''}${FONTS.map(([f, t]) => `<option value="${f}" ${v === f ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   $('appBody').innerHTML = `
-    <h4>マス目の大きさ（地面をぬる単位）</h4><div class="row2">${[1, 2, 3, 4].map((n) => `<button data-grid="${n}" class="${(APP.grid || 1) === n ? 'on' : ''}">${n}×${n}</button>`).join('')}</div>
-    <p class="note">全部のページで同じです。マス目の線もこの大きさになります（坂だけは1マスずつ）。</p>
+    <h4>島の大きさ（拡大）</h4>${zoomRow()}
+    <p class="note">画面のページの島（地面・マス目・建物・人など）をまとめて大きく見せます。大きくするほど、画面に入るマス目が少なくなります。バーやボタンの大きさはそのままです。全部のページで同じです。</p>
     <h4>基本の文字</h4><div class="row2">${fontSel(APP.font, 'id="apFont"')}</div>
     <p class="note">ページで「アプリ共通」にしている文字は、全部これになります。</p>
     <h4>文字スタイル</h4><p class="note">スタイルをつけた文字は、ここを変えると全部のページで変わります。大きさはスマホとパソコンで別々に決められます。</p>
@@ -962,7 +980,7 @@ function renderApp() {
     <div class="row2"><button id="apAddSt">＋ スタイルを足す</button></div>
     <h4>マイ部品</h4>${APP.presets.length ? APP.presets.map((p, i) => `<div class="st-row"><input value="${esc(p.name)}" data-pn="${i}" style="width:10em"><small>${esc((catOf(p.common.id) || { label: '' }).label)}・${used(p.pid)}か所</small><button data-pd="${i}" class="mini" style="color:var(--acc)">消す</button></div>`).join('') : '<p class="note">まだありません。物を選んで「マイ部品にする」を押すと、ここに入ります。</p>'}`;
   const B = $('appBody'), re = () => { saveApp(); renderApp(); renderTabs(); renderProps(); };
-  B.querySelectorAll('[data-grid]').forEach((b) => (b.onclick = () => { APP.grid = +b.dataset.grid; re(); }));
+  zoomWire(B);
   $('apFont').onchange = (e) => { APP.font = e.target.value; re(); };
   B.querySelectorAll('[data-stn]').forEach((x) => (x.onchange = () => { APP.styles[+x.dataset.stn].name = x.value.trim() || '名前なし'; re(); }));
   B.querySelectorAll('[data-stf]').forEach((x) => (x.onchange = () => { APP.styles[+x.dataset.stf].font = x.value; re(); }));
