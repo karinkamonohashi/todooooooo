@@ -19,6 +19,7 @@
 .props .ta { width: 100%; border: 1.5px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; background: var(--bg); margin: 3px 0; }
 #appBody h4 { margin: 14px 0 4px; font-size: 14px; } #appBody .note { margin: 2px 0 6px; font-size: 12px; color: var(--mute); }
 #appBody .row2 { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } #appBody .row2 button { min-height: 30px; }
+.zr span { font-size: 12px; font-weight: 700; margin-right: 2px; } .zr button { min-height: 28px; padding: 0 8px; font-size: 12px; margin: 2px 0; }
 .st-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; margin: 4px 0; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel2); font-size: 12px; }
 .st-row select, .st-row input { min-height: 30px; font-size: 12px; } .st-row label { display: flex; align-items: center; gap: 2px; } .st-prev { padding: 2px 8px; border-radius: 6px; }
 .sv { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px; align-items: center; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; margin: 6px 0; background: var(--panel2); } .sv b { font-size: 13px; } .sv small { color: var(--mute); font-size: 11px; display: block; } .sv .row2 { display: flex; gap: 4px; }
@@ -134,6 +135,7 @@ body:not(.is-screen) #layerSeg { display: none !important; }
     <div class="brushes" id="brushes" hidden>
       <button class="b" data-brush="1"><i id="bGrass"></i>草地</button>
       <button class="b" data-brush="2"><i id="bHigh"></i>台地（1段高い）</button>
+      <div style="display:flex;gap:4px;align-items:center;font-size:12px"><span style="color:var(--mute)">ぬる大きさ</span><button data-bs="1" style="min-height:28px;padding:0 8px">1×1</button><button data-bs="2" style="min-height:28px;padding:0 8px">2×2</button><button data-bs="3" style="min-height:28px;padding:0 8px">3×3</button><button data-bs="4" style="min-height:28px;padding:0 8px">4×4</button></div>
       <button class="b" data-brush="3"><i id="bSlope"></i>坂（台地のはしに）</button>
       <button class="b" data-brush="0"><i style="background:var(--sea)"></i>水（消す）</button>
       <p class="hint" style="position:static;transform:none;white-space:normal;background:none;color:var(--mute);padding:0">マスをクリック・ドラッグでぬれます。ふちや角は自動でつながります。台地は草地の上にぬってください。坂は、台地のいちばん下の段の左か右どなりにぬると、上り下りできる坂になります（人や動物は坂を通って台地に行けます）。</p>
