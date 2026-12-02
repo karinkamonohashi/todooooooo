@@ -17,6 +17,10 @@
 .ptabs button { border-radius: 10px 10px 0 0; border-bottom: 0; min-height: 34px; } .ptabs button b { color: var(--acc); }
 .ptabs button.on { background: var(--bg); color: var(--ink); border-color: var(--line); }
 .props .ta { width: 100%; border: 1.5px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; background: var(--bg); margin: 3px 0; }
+#appBody h4 { margin: 14px 0 4px; font-size: 14px; } #appBody .note { margin: 2px 0 6px; font-size: 12px; color: var(--mute); }
+#appBody .row2 { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } #appBody .row2 button { min-height: 30px; }
+.st-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; margin: 4px 0; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel2); font-size: 12px; }
+.st-row select, .st-row input { min-height: 30px; font-size: 12px; } .st-row label { display: flex; align-items: center; gap: 2px; } .st-prev { padding: 2px 8px; border-radius: 6px; }
 .sv { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px; align-items: center; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; margin: 6px 0; background: var(--panel2); } .sv b { font-size: 13px; } .sv small { color: var(--mute); font-size: 11px; display: block; } .sv .row2 { display: flex; gap: 4px; }
 #svList h4 { margin: 12px 0 2px; font-size: 13px; color: var(--mute); }
 .rule { border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 8px; margin: 8px 0; background: var(--panel2); }
@@ -116,6 +120,7 @@ body:not(.is-screen) #layerSeg { display: none !important; }
     <button id="undoBtn" title="元に戻す（Ctrl+Z）">↶ 元に戻す</button><button id="redoBtn" title="やり直す（Ctrl+Shift+Z / Ctrl+Y）">↷ やり直す</button>
     <span class="grow"></span>
     <input type="text" id="name" value="" aria-label="ページの名前" title="ページの名前（変えると、このページへのリンクも一緒に変わります）" style="width:9em">
+    <button id="appOpen" title="全部のページで共通：マス目・基本の文字・文字スタイル・マイ部品">🎨 共通スタイル</button>
     <button id="saveOpen" title="保存（Ctrl+S でこのページを保存）">💾 保存</button>
     <button id="pngBtn" title="このページを画像で保存">画像</button>
     <button id="sendBtn" class="pri">Claudeへ送る</button>
@@ -153,6 +158,10 @@ body:not(.is-screen) #layerSeg { display: none !important; }
   <div class="body" id="bookBody"></div>
 </div></div>
 
+<div class="modal" id="appBox" hidden><div class="card" style="width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto">
+  <div class="foot"><h3 style="flex:1">共通スタイル（全部のページ）</h3><button id="appClose">閉じる</button></div>
+  <div id="appBody"></div>
+</div></div>
 <div class="modal" id="saveBox" hidden><div class="card" style="width:min(620px,100%);max-height:calc(100vh - 32px);overflow:auto">
   <h3>保存</h3>
   <p style="margin:0;font-size:12px;color:var(--mute)">ふだんの変更は自動でこのブラウザに残ります。ここでは「この時点」を名前つきで残して、あとで戻せます。ファイルに書き出すと、別のブラウザやパソコンにも持っていけます。</p>
