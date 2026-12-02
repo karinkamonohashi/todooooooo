@@ -243,6 +243,12 @@ async function boot() {
     Object.entries(ls.get('saved', {})).forEach(([n, v]) => { if (v && v.objs && !PAGES.some((x) => x.name === n)) PAGES.push({ ...v, name: n }); });
   }
   ls.set('pcAdded', true);
+  // お手本の作り直し（2026-12-04）：入れかえる前の状態は「保存」に残す
+  if (ls.get('samples3', false) && !ls.get('samples4', false)) {
+    const fresh = window.ISE_ALL_SAMPLES(uid), names = ['お手本：ホーム', 'お手本：冒険日誌', 'お手本：ごほうびショップ', 'お手本：クエスト掲示板', 'お手本：クエストクリア'];
+    names.forEach((n) => { const i = PAGES.findIndex((x) => x.name === n), f = fresh.find((x) => x.name === n); if (!f) return; if (i >= 0) { putVersion({ id: uid(), t: Date.now(), label: 'お手本を作り直す前', all: false, pages: [JSON.parse(JSON.stringify(PAGES[i]))] }); PAGES[i] = f; } else PAGES.push(f); });
+  }
+  ls.set('samples4', true);
   if (!ls.get('samples3', false)) { window.ISE_ALL_SAMPLES(uid).forEach((P) => { if (!PAGES.some((x) => x.name === P.name)) PAGES.push(P); }); ls.set('samples3', true); ls.set('samples2', true); }
   if (!ls.get('samples2', false)) { window.ISE_SAMPLES(uid).forEach((P) => { if (!PAGES.some((x) => x.name === P.name)) PAGES.push(P); }); ls.set('samples2', true); }
   // 前の版で「パソコン」にしただけのスマホのページは、スマホに戻す
