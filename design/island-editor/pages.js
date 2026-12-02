@@ -18,6 +18,7 @@ window.ISE_PAGES = (uid, device = 'phone') => {
     if (y === 5 || y === 21) { row[1] = '0'; row[11] = '0'; }
     if (y === 13) row[11] = '0'; // 小さな入り江
     if (y >= 6 && y <= 8) for (let x = 3; x <= 9; x++) row[x] = '2';
+    if (y === 8) { row[2] = '3'; row[10] = '3'; } // 台地の左右に坂
     return row.join('');
   });
   const home = page('ホーム', '#47aba9', [
@@ -139,6 +140,7 @@ window.ISE_PAGES_PC = (uid) => {
     if (y === 4 || y === 18) { row[4] = '0'; row[28] = '0'; }
     if (y === 11) { row[28] = '0'; row[27] = '0'; }
     if (y >= 5 && y <= 7) for (let x = 12; x <= 20; x++) row[x] = '2';
+    if (y === 7) { row[11] = '3'; row[21] = '3'; }
     return row.join(''); });
   const home = page('ホーム', '#47aba9', [
     o('b-castle-blue', 1056, 498, { role: 'quest' }),
