@@ -1,6 +1,7 @@
 /* 島づくりエディタ：お手本のページ（スマホ 390×844 の2倍＝780×1688 で作っている）
    UI部品の x,y は左上。島の物（建物・人・動物など）の x,y は足もと。 */
-window.ISE_PAGES = (uid) => {
+window.ISE_PAGES = (uid, device = 'phone') => {
+  if (device === 'pc') return window.ISE_PAGES_PC(uid);
   const o = (id, x, y, ex = {}) => ({ uid: uid(), id, x, y, flip: false, spd: 1, role: '', ...ex });
   const T = (text, x, y, w, h, ts, ex = {}) => o('ui-text', x, y, { w, h, text, ts, ...ex });
   const DARK = '#4a3527', CREAM = '#fff4dc', RED = '#b83a2e';
@@ -118,6 +119,125 @@ window.ISE_PAGES = (uid) => {
     o('ui2-btn3-red', 270, 1260, { w: 240, h: 72, text: '書き直す', ts: 28, tc: '#fff' }),
     o('ui-avatar05', 40, 1380, { s: 0.75 }),
     o('ui-paper', 260, 1410, { w: 480, h: 160, text: 'いっしょにがんばろ！', ts: 32, tc: DARK, fx: 'bob' }),
+  ]);
+  return [home, journal, shop, quest];
+};
+
+/* ---------------- パソコン（1280×720 の2倍＝2560×1440） ---------------- */
+window.ISE_PAGES_PC = (uid) => {
+  const o = (id, x, y, ex = {}) => ({ uid: uid(), id, x, y, flip: false, spd: 1, role: '', ...ex });
+  const T = (text, x, y, w, h, ts, ex = {}) => o('ui-text', x, y, { w, h, text, ts, ...ex });
+  const DARK = '#4a3527', CREAM = '#fff4dc', RED = '#b83a2e', W = 40, H = 23;
+  const water = () => Array.from({ length: H }, () => '0'.repeat(W));
+  const page = (name, bg, objs, tiles) => ({ name: name + '（PC）', screen: 1, device: 'pc', bg, w: W, h: H, color: 1, tiles: (tiles || water()).map((r) => r.split('').map(Number)), objs });
+  const L = (n) => n + '（PC）';
+  const back = (to) => [o('ui2-btn-blue', 40, 44, { s: 1.5, link: L(to) }), o('ui-icon08', 56, 58, { s: 1, link: L(to) })];
+
+  // ホーム：真ん中に島、上にバー、右に今日のクエスト、下にボタン
+  const tiles = water().map((r, y) => { const row = r.split('');
+    if (y >= 4 && y <= 18) for (let x = 4; x <= 28; x++) row[x] = '1';
+    if (y === 4 || y === 18) { row[4] = '0'; row[28] = '0'; }
+    if (y === 11) { row[28] = '0'; row[27] = '0'; }
+    if (y >= 5 && y <= 7) for (let x = 12; x <= 20; x++) row[x] = '2';
+    return row.join(''); });
+  const home = page('ホーム', '#47aba9', [
+    o('b-castle-blue', 1056, 498, { role: 'quest' }),
+    o('tree2', 400, 470), o('tree1', 1660, 520), o('tree3', 380, 1180), o('tree1', 1700, 1190, { unlock: 'lv', lv: 5 }), o('tree2', 760, 1200, { unlock: 'lv', lv: 4 }),
+    o('b-house1-blue', 520, 820, { role: 'rest', unlock: 'lv', lv: 2 }), o('fire1', 640, 850, { unlock: 'lv', lv: 2 }),
+    o('b-house2-blue', 1500, 820, { unlock: 'shop', price: 300, lv: 5 }),
+    o('bush1', 1320, 680), o('bush2', 900, 1120, { unlock: 'shop', price: 30 }), o('rock1', 1320, 980), o('gold5', 1240, 1010, { role: 'chest', unlock: 'lv', lv: 3 }),
+    o('u-pawn-blue', 1100, 950, { role: 'hero', act: 'work', wander: 260 }),
+    o('sheep', 1400, 1120, { act: 'wander', wander: 120, unlock: 'shop', price: 120, lv: 3 }), o('sheep', 1200, 1160, { act: 'wander', wander: 120, unlock: 'shop', price: 120, lv: 6 }),
+    o('deco17', 1056, 1190, { role: 'map' }), o('duck', 1880, 760, { unlock: 'shop', price: 20 }),
+    // 上のバー
+    o('ui2-banner-horizontal', 24, 12, { w: 2512, h: 168 }),
+    o('ui-avatar05', 64, 26, { s: 0.5 }),
+    T('Lv.14', 212, 40, 220, 48, 34, { ta: 'left', tc: DARK, pad: 0 }),
+    o('ui-bar-big', 200, 86, { w: 640, h: 48, val: 62 }),
+    T('つぎのレベルまで 120', 214, 134, 600, 30, 22, { ta: 'left', tc: DARK, pad: 0 }),
+    T('今日も、すこしずつ。', 960, 56, 640, 64, 34, { tc: DARK, font: 'umeboshi' }),
+    o('ui-icon03', 2180, 54, { s: 1 }), T('98,893', 2254, 54, 220, 64, 32, { ta: 'left', tc: DARK, pad: 0 }),
+    // 今日のクエスト（城の上）
+    o('ui-sribbon1-red', 900, 196, { w: 312, h: 64, text: '今日のクエスト', ts: 26, fx: 'bob', link: L('クエストの紙') }),
+    o('ui-tbtn-round-red', 1186, 176, { s: 0.75, text: '3', ts: 26, tc: '#fff', fx: 'pulse', link: L('クエストの紙') }),
+    // 右：今日のクエストの一覧
+    o('ui-scroll', 1960, 236, { w: 560, h: 760 }),
+    o('ui-sribbon2-red', 2010, 214, { w: 460, h: 72, text: '今日のクエスト', ts: 30, tc: '#fff' }),
+    ...[['部屋の机をかたづける', 'ui-icon01'], ['水を2杯のむ', 'ui-icon04'], ['10分さんぽ', 'ui-icon05']].flatMap(([t, ic], i) => [
+      o('ui-paper', 2010, 330 + i * 150, { w: 460, h: 128, link: L('クエストの紙') }),
+      o(ic, 2034, 362 + i * 150, { s: 1, link: L('クエストの紙') }),
+      T(t, 2110, 362 + i * 150, 340, 64, 28, { ta: 'left', tc: DARK, pad: 0, link: L('クエストの紙') }),
+    ]),
+    o('ui2-btn3-blue', 2060, 800, { w: 360, h: 72, text: '＋ クエストを書く', ts: 28, tc: '#fff' }),
+    // 下のボタン
+    o('ui-wood', 620, 1236, { w: 1320, h: 196 }),
+    ...[['冒険日誌', 'ui-icon05', 720], ['ショップ', 'ui2-icon07-regular', 1130], ['地図', 'ui-icon07', 1540]].flatMap(([t, ic, x]) => [
+      o('ui2-btn9-blue', x, 1270, { w: 300, h: 128, link: t === '地図' ? '' : L(t) }),
+      o(ic, x + 30, 1302, { s: 1, link: t === '地図' ? '' : L(t) }),
+      T(t, x + 96, 1302, 190, 64, 32, { ta: 'left', tc: '#fff', pad: 0, link: t === '地図' ? '' : L(t) }),
+    ]),
+  ], tiles);
+
+  // 冒険日誌：見開きの本（左にカレンダー、右にその日の記録と月のまとめ）
+  const cal = [], X0 = 200, CW = 136, Y0 = 460, RH = 146, today = 3, rec = { 1: ['ui-icon01', 'ui-icon05'], 2: ['ui-icon01'] };
+  ['日', '月', '火', '水', '木', '金', '土'].forEach((d, i) => cal.push(T(d, X0 + CW * i, 390, CW, 56, 30, { tc: i === 0 ? RED : i === 6 ? '#2f5f9e' : DARK, pad: 0 })));
+  for (let d = 1; d <= 31; d++) {
+    const k = d + 1, x = X0 + CW * (k % 7) + 6, y = Y0 + RH * Math.floor(k / 7);
+    cal.push(o(d === today ? 'ui-wood-slot' : 'ui-banner-slot', x, y, { s: 0.65, link: '' }));
+    cal.push(T(String(d), x + 8, y + 6, 60, 36, 26, { tc: d === today ? CREAM : DARK, pad: 0, ta: 'left' }));
+    (rec[d] || []).forEach((ic, j) => cal.push(o(ic, x + 14 + 52 * j, y + 52, { s: 0.75 })));
+  }
+  const journal = page('冒険日誌', '#4a3527', [
+    ...back('ホーム'),
+    o('ui-ribbon-blue', 1030, 28, { w: 500, h: 128, text: '冒険日誌', ts: 46, tc: '#fff' }),
+    o('ui-scroll', 80, 170, { w: 1190, h: 1240 }), o('ui-scroll', 1290, 170, { w: 1190, h: 1240 }),
+    o('ui2-btn-blue', 260, 250, { s: 1.25 }), o('ui-icon08', 276, 264, { s: 0.75 }),
+    T('2026年 12月', 440, 240, 500, 96, 48, { tc: DARK }),
+    o('ui2-btn-blue', 1060, 250, { s: 1.25 }), o('ui-icon07', 1076, 264, { s: 0.75 }),
+    ...cal,
+    T('12/3（木）の記録', 1400, 250, 800, 72, 40, { ta: 'left', tc: DARK, pad: 0 }),
+    o('ui-paper', 1390, 340, { w: 990, h: 360, text: '今日の記録はまだありません。\nクエストをクリアすると、ここに書かれます。', ts: 30, tc: DARK }),
+    T('この月の記録', 1400, 760, 600, 64, 36, { ta: 'left', tc: DARK, pad: 0 }),
+    ...[['務め', 'ui-icon05', 34, '1回'], ['暮らし', 'ui-icon01', 67, '2回'], ['休息', 'ui-icon12', 67, '2回']].flatMap(([t, ic, v, n], i) => [
+      o(ic, 1410, 850 + 96 * i, { s: 1 }), T(t, 1490, 850 + 96 * i, 180, 64, 32, { ta: 'left', tc: DARK, pad: 0 }),
+      o('ui-bar-big', 1680, 852 + 96 * i, { w: 560, h: 60, val: v }), T(n, 2250, 850 + 96 * i, 120, 64, 30, { tc: DARK }),
+    ]),
+    o('ui-sribbon2-yellow', 1460, 1180, { w: 700, h: 80, text: '月のふりかえりが届いています', ts: 32, tc: DARK, fx: 'bob' }),
+    o('ui-tbtn-round-red', 2130, 1150, { s: 0.875, text: '!', ts: 34, tc: '#fff', fx: 'pulse' }),
+  ]);
+
+  // ショップ：横長の棚に8つ
+  const shelf = [];
+  [['bush1', 1.5, '30', 0], ['deco17', 1.5, '', 1], ['tree3', 0.9, '', 1], ['fire3', 2.5, '', 1], ['b-house1-blue', 1, '', 1], ['sheep', 1.5, '', 1, { anim: 'eat' }], ['b-tower-blue', 0.8, '420', 0], ['gold5', 1.5, '', 1]].forEach(([id, s, price, bought, ex = {}], i) => {
+    const x = 250 + i * 294, y = 760;
+    shelf.push(o(id, x, y, { s, ...ex }));
+    shelf.push(o('ui-paper', x - 96, y + 30, { w: 192, h: 72, fx: 'sway', text: bought ? 'かった' : '　 ' + price, ts: 30, tc: bought ? RED : DARK }));
+    if (!bought) shelf.push(o('ui-icon03', x - 80, y + 44, { s: 0.75, fx: 'sway' }));
+  });
+  const shop = page('ショップ', '#4a3527', [
+    o('ui2-btn3-blue', 40, 36, { w: 380, h: 84, text: '　 島にもどる', ts: 32, tc: '#fff', link: L('ホーム') }), o('ui-icon08', 60, 46, { s: 1, link: L('ホーム') }),
+    o('ui-ribbon-yellow', 1030, 28, { w: 500, h: 128, text: 'ショップ', ts: 46, tc: DARK }),
+    o('ui2-btn3-yellow', 80, 190, { w: 340, h: 84, text: '草原の飾り', ts: 32, tc: DARK }),
+    o('ui2-btn3-blue', 440, 190, { w: 340, h: 84, text: '建物', ts: 32, tc: '#fff' }),
+    o('ui2-btn3-blue', 800, 190, { w: 340, h: 84, text: 'なかま', ts: 32, tc: '#fff' }),
+    o('ui2-carved3', 1440, 190, { w: 1040, h: 84 }), o('ui-icon03', 1470, 200, { s: 1 }),
+    T('98,893', 1550, 200, 400, 64, 34, { ta: 'left', tc: DARK, pad: 0 }), T('Lv.14', 2240, 200, 200, 64, 34, { tc: DARK }),
+    o('ui-wood', 60, 320, { w: 2440, h: 640 }),
+    o('ui-rcombo1-red', 1100, 300, { w: 360, h: 176 }), T('草原の飾り  6/8', 1110, 312, 340, 52, 26, { tc: DARK }),
+    ...shelf,
+    o('ui-scroll', 80, 1000, { w: 1640, h: 400, text: 'つるはし看板\n分かれ道に立てる看板。島に「地図への道」ができます。', ts: 34, tc: DARK, ta: 'left', pad: 120 }),
+    o('ui2-btn9-blue', 1820, 1080, { w: 460, h: 160, text: '買う　30', ts: 44, tc: '#fff' }),
+  ]);
+
+  const quest = page('クエストの紙', '#47aba9', [
+    ...back('ホーム'),
+    o('ui-banner', 880, 260, { w: 800, h: 880, text: '\n\n部屋の机をかたづける\n\nごほうび　30コイン\n\n\n', ts: 44, tc: DARK }),
+    o('ui-ribbon-red', 980, 180, { w: 600, h: 128, text: '今日のクエスト', ts: 44, tc: '#fff' }),
+    o('ui-icon05', 1232, 400, { s: 1.5 }),
+    o('ui-bar-big', 1000, 900, { w: 560, h: 64, val: 60 }),
+    o('ui2-btn9-blue', 1640, 1160, { w: 360, h: 140, text: 'クリア！', ts: 48, tc: '#fff', link: L('ホーム') }),
+    o('ui2-btn3-red', 1180, 1190, { w: 300, h: 80, text: '書き直す', ts: 30, tc: '#fff' }),
+    o('ui-avatar05', 200, 1000, { s: 1 }), o('ui-paper', 460, 1060, { w: 440, h: 180, text: 'いっしょにがんばろ！', ts: 34, tc: DARK, fx: 'bob', font: 'umeboshi' }),
   ]);
   return [home, journal, shop, quest];
 };
