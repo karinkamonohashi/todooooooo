@@ -19,11 +19,12 @@ const cv = $('cv'), ctx = cv.getContext('2d');
 let CAT = [], IMG = {};
 let S = null, PAGES = [], pageI = 0;
 let mode = 'place', brush = 1, zoom = 1, grid = true, sel = null, placing = null, drag = null, painting = false, hover = null, tab = '建物';
-const undo = [];
+const undo = [], redo = [];
 let stage = { on: false, lv: 1, bought: false };
 const unlockOf = (o) => (o.role === 'quest' || o.role === 'hero' ? 'start' : o.unlock || 'start');
 const isOpen = (o) => { const u = unlockOf(o); return !stage.on || u === 'start' || (u === 'lv' && stage.lv >= (o.lv || 1)) || (u === 'shop' && stage.bought && stage.lv >= (o.lv || 1)); };
-const snapshot = () => { undo.push(JSON.stringify(S)); if (undo.length > 60) undo.shift(); };
+let redoBak = [];
+const snapshot = () => { undo.push(JSON.stringify(S)); if (undo.length > 80) undo.shift(); redoBak = redo.splice(0); };
 const uid = () => Math.random().toString(36).slice(2, 9);
 const catOf = (id) => CAT.find((c) => c.id === id);
 const actOf = (o, c) => o.act || (c.kind === 'char' ? (o.wander > 0 ? 'wander' : 'stay') : 'stay');
@@ -112,7 +113,7 @@ function setView(dev) {
 }
 function setS(x) { S = fixPage(x); PAGES[pageI] = S; }
 function goPage(i, keepMode) {
-  if (i < 0 || i >= PAGES.length) return; pageI = i; S = PAGES[i]; undo.length = 0; sel = null; placing = null; resetRT();
+  if (i < 0 || i >= PAGES.length) return; pageI = i; S = PAGES[i]; undo.length = 0; redo.length = 0; sel = null; placing = null; resetRT();
   if (S.screen && (S.device || 'phone') !== viewDev) { switchDevice(S, viewDev); save(); }
   if (!keepMode && mode === 'ground' && isScreen() && false) setMode('place');
   renderPages(); renderTabs(); afterChange(true); fitZoom(); hintText();
@@ -684,7 +685,7 @@ function setMode(m) {
 }
 function afterChange(ground) { setTimeout(renderStageBar); $('timeSel').value = S.time || 'day'; if (ground) rebuildGround(); document.body.classList.toggle('is-screen', isScreen()); $('mapW').value = S.w; $('mapH').value = S.h; $('tileColor').value = S.color; $('name').value = S.name; renderProps(); save(); }
 function save() { PAGES[pageI] = S; ls.set('pages', PAGES); ls.set('pageI', pageI); }
-function fitZoom() { const r = $('stage').getBoundingClientRect(); zoom = Math.max(0.25, Math.min(1.5, Math.floor(Math.min((r.width - 80) / pxW(), (r.height - 80) / pxH()) * 20) / 20)); applyZoom(); }
+function fitZoom() { const r = $('stage').getBoundingClientRect(); zoom = Math.max(0.1, Math.min(1.5, Math.floor(Math.min((r.width - 80) / pxW(), (r.height - 80) / pxH()) * 20) / 20)); applyZoom(); }
 function applyZoom() { cv.style.width = pxW() * zoom + 'px'; cv.style.height = pxH() * zoom + 'px'; $('zLabel').textContent = Math.round(zoom * 100) + '%'; }
 
 /* ---------- 操作 ---------- */
@@ -770,7 +771,7 @@ cv.addEventListener('pointermove', (e) => {
   const onHandle = sel && mode === 'place' && catOf(sel.id).kind === 'ui' && (() => { const b = box(sel); return Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18; })();
   cv.style.cursor = mode === 'ground' ? 'crosshair' : placing ? 'copy' : onHandle ? 'nwse-resize' : hit(p) ? 'move' : isScreen() && layerEdit === 'island' && mode === 'place' ? 'grab' : 'default';
 });
-cv.addEventListener('pointerup', () => { GUIDES = null; if (painting) save(); if (drag) { if (!drag.moved) undo.pop(); save(); renderProps(); } painting = false; drag = null; });
+cv.addEventListener('pointerup', () => { GUIDES = null; if (painting) save(); if (drag) { if (!drag.moved) { undo.pop(); redo.push(...redoBak); redoBak = []; } save(); renderProps(); } painting = false; drag = null; });
 cv.addEventListener('pointerleave', () => { hover = null; });
 $('stage').addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('text/ise')) e.preventDefault(); });
 $('stage').addEventListener('drop', (e) => { const id = e.dataTransfer.getData('text/ise'); if (!id) return; e.preventDefault(); setMode('place'); const p = pos(e); snapshot(); const o = newObj(id, p.x, p.y); S.objs.push(o); sel = o; afterChange(); });
@@ -778,6 +779,7 @@ addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); return savePageVersion(''); }
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if (e.key === 'Escape' && !$('book').hidden) { $('book').hidden = true; return; }
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.shiftKey && (e.key === 'z' || e.key === 'Z')))) { e.preventDefault(); return doRedo(); }
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); return doUndo(); }
   if (e.key === 'Escape') { placing = null; sel = null; renderTabs(); renderProps(); hintText(); return; }
   if (!sel) return;
@@ -786,19 +788,40 @@ addEventListener('keydown', (e) => {
   const d = e.shiftKey ? 8 : 1, m = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
   if (m) { e.preventDefault(); sel.x += m[0]; sel.y += m[1]; RT.delete(sel.uid); save(); renderProps(); }
 });
-function doUndo() { const s = undo.pop(); if (!s) return toast('これ以上は戻れません'); const keep = sel && sel.uid; setS(JSON.parse(s)); sel = S.objs.find((o) => o.uid === keep) || null; resetRT(); afterChange(true); }
+function restoreState(str) { const keep = sel && sel.uid; setS(JSON.parse(str)); sel = S.objs.find((o) => o.uid === keep) || null; resetRT(); afterChange(true); renderPages(); }
+function doUndo() { const s0 = undo.pop(); if (!s0) return toast('これ以上は戻れません'); redo.push(JSON.stringify(S)); restoreState(s0); }
+function doRedo() { const s0 = redo.pop(); if (!s0) return toast('やり直せるものがありません'); undo.push(JSON.stringify(S)); restoreState(s0); }
 $('modes').querySelectorAll('button').forEach((b) => (b.onclick = () => setMode(b.dataset.mode)));
 $('brushes').querySelectorAll('.b').forEach((b) => (b.onclick = () => { brush = +b.dataset.brush; setMode('ground'); }));
 $('tileColor').onchange = (e) => { snapshot(); S.color = +e.target.value; afterChange(true); };
 $('timeSel').onchange = (e) => { snapshot(); S.time = e.target.value === 'day' ? undefined : e.target.value; save(); };
 const resize = () => { const w = Math.max(4, Math.min(60, +$('mapW').value | 0)), h = Math.max(4, Math.min(60, +$('mapH').value | 0)); snapshot(); S.tiles = Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => (S.tiles[y] && S.tiles[y][x]) || 0)); S.w = w; S.h = h; afterChange(true); applyZoom(); };
 $('mapW').onchange = resize; $('mapH').onchange = resize;
-$('zIn').onclick = () => { zoom = Math.min(2, Math.round((zoom + 0.25) * 4) / 4); applyZoom(); }; $('zOut').onclick = () => { zoom = Math.max(0.2, Math.round((zoom - 0.25) * 4) / 4 || 0.2); applyZoom(); };
+// ---- 拡大・縮小：Ctrl（⌘）＋ホイール／ピンチはカーソルの所を中心に。スペース＋ドラッグ・ホイール押しドラッグで見る場所を動かす ----
+const ZMIN = 0.1, ZMAX = 4;
+function zoomAt(z, cx, cy) {
+  const st = $('stage'), r = cv.getBoundingClientRect(); if (cx == null) { const sr = st.getBoundingClientRect(); cx = sr.left + sr.width / 2; cy = sr.top + sr.height / 2; }
+  const fx = (cx - r.left) / r.width, fy = (cy - r.top) / r.height;
+  zoom = Math.max(ZMIN, Math.min(ZMAX, z)); applyZoom();
+  const n = cv.getBoundingClientRect(); st.scrollLeft += n.left + fx * n.width - cx; st.scrollTop += n.top + fy * n.height - cy;
+}
+$('zIn').onclick = () => zoomAt(zoom * 1.25); $('zOut').onclick = () => zoomAt(zoom / 1.25); $('zLabel').onclick = () => fitZoom();
+$('stage').addEventListener('wheel', (e) => { if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault(); zoomAt(zoom * Math.exp(-e.deltaY * (e.deltaMode ? 0.05 : 0.0025)), e.clientX, e.clientY); }, { passive: false });
+let spaceDown = false, stagePan = null;
+addEventListener('keydown', (e) => {
+  if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
+  if (e.code === 'Space' && !e.repeat) { spaceDown = true; $('stage').classList.add('space'); e.preventDefault(); }
+  if (e.ctrlKey || e.metaKey) { if (e.key === '=' || e.key === '+' || e.key === ';') { e.preventDefault(); zoomAt(zoom * 1.25); } else if (e.key === '-') { e.preventDefault(); zoomAt(zoom / 1.25); } else if (e.key === '0') { e.preventDefault(); fitZoom(); } }
+});
+addEventListener('keyup', (e) => { if (e.code === 'Space') { spaceDown = false; $('stage').classList.remove('space'); } });
+$('stage').addEventListener('pointerdown', (e) => { if (!(spaceDown || e.button === 1)) return; e.preventDefault(); e.stopPropagation(); const st = $('stage'); stagePan = { x: e.clientX, y: e.clientY, l: st.scrollLeft, t: st.scrollTop }; st.classList.add('panning'); st.setPointerCapture(e.pointerId); }, true);
+$('stage').addEventListener('pointermove', (e) => { if (!stagePan) return; const st = $('stage'); st.scrollLeft = stagePan.l - (e.clientX - stagePan.x); st.scrollTop = stagePan.t - (e.clientY - stagePan.y); });
+$('stage').addEventListener('pointerup', () => { if (stagePan) { stagePan = null; $('stage').classList.remove('panning'); } });
 $('stageOn').onclick = () => { stage.on = !stage.on; renderStageBar(); };
 $('stageLv').oninput = (e) => { stage.lv = +e.target.value; renderStageBar(); };
 $('stageBuy').onclick = () => { stage.bought = !stage.bought; renderStageBar(); };
 $('gridBtn').onclick = () => { grid = !grid; $('gridBtn').classList.toggle('on', grid); };
-$('undoBtn').onclick = doUndo;
+$('undoBtn').onclick = doUndo; $('redoBtn').onclick = doRedo;
 $('bookBtn').onclick = openBook; $('bookClose').onclick = () => ($('book').hidden = true);
 $('name').onchange = (e) => { const old = S.name, n = e.target.value.trim() || old; if (n !== old && PAGES.some((x) => x.name === n)) { toast('同じ名前のページがあります'); e.target.value = old; return; }
   S.name = n; PAGES.forEach((P) => P.objs.forEach((o) => { if (o.link === old) o.link = n; })); save(); renderPages(); renderProps(); };

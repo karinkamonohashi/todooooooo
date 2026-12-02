@@ -51,8 +51,9 @@ header h1 { margin: 0 6px 0 0; font-size: 18px; font-weight: 800; white-space: n
 .brushes { padding: 10px; display: grid; gap: 8px; }
 .brushes .b { display: flex; align-items: center; gap: 10px; justify-content: flex-start; min-height: 48px; }
 .brushes .b i { width: 32px; height: 32px; border-radius: 6px; flex: none; }
-.stage { position: relative; overflow: auto; background: var(--sea); display: grid; place-items: center; padding: 40px; }
-.stage canvas { image-rendering: pixelated; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15), 0 10px 40px rgba(0, 0, 0, 0.25); touch-action: none; }
+.stage { position: relative; overflow: auto; background: var(--sea); display: flex; padding: 40px; }
+.stage.panning, .stage.panning canvas { cursor: grabbing !important; } .stage.space canvas { cursor: grab !important; }
+.stage canvas { margin: auto; flex: none; image-rendering: pixelated; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15), 0 10px 40px rgba(0, 0, 0, 0.25); touch-action: none; }
 .hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 6px 14px; border-radius: 99px; background: rgba(30, 40, 40, 0.75); color: #fff; font-size: 12px; white-space: nowrap; pointer-events: none; }
 .props { background: var(--panel); border-left: 1.5px solid var(--line); overflow-y: auto; }
 #props { padding: 14px 16px 30px; }
@@ -105,14 +106,14 @@ body:not(.is-screen) #layerSeg { display: none !important; }
     <span class="sep"></span>
     <label class="tilecol">地面の色 <select id="tileColor"><option value="1">みどり</option><option value="2">きみどり</option><option value="3">あおみどり</option><option value="4">きいろ</option><option value="5">ちゃいろ</option></select></label>
     <label class="mapsize">広さ <input type="number" id="mapW" min="4" max="60"> × <input type="number" id="mapH" min="4" max="60"> マス</label>
-    <div class="seg"><button id="zOut" aria-label="縮小">－</button><button id="zLabel" disabled style="min-width:4em">100%</button><button id="zIn" aria-label="拡大">＋</button></div>
+    <div class="seg"><button id="zOut" aria-label="縮小" title="縮小（Ctrl+－、Ctrl＋ホイール）">－</button><button id="zLabel" title="画面に合わせる（Ctrl+0）" style="min-width:4em">100%</button><button id="zIn" aria-label="拡大" title="拡大（Ctrl+＋、Ctrl＋ホイール、ピンチ）">＋</button></div>
     <button id="gridBtn" class="on">マス目</button>
     <span class="sep"></span>
     <label>時間 <select id="timeSel"><option value="day">昼</option><option value="morning">朝</option><option value="evening">夕方</option><option value="night">夜</option><option value="auto">今の時刻</option></select></label>
     <button id="stageOn" title="レベルや買い物で、島がどう変わるかを見る">段階を見る</button>
     <span id="stageCtl" hidden style="display:inline-flex;align-items:center;gap:6px"><input type="range" id="stageLv" min="1" max="10" value="1" style="width:110px"><b id="stageLvV" style="width:3em">Lv1</b><button id="stageBuy" title="今のレベルで買える物を、全部買ったとき">買える物を買った</button><small id="stageCount" style="color:var(--mute)"></small></span>
     <button id="bookBtn">図鑑</button>
-    <button id="undoBtn" title="元に戻す（Ctrl+Z）">↶ 元に戻す</button>
+    <button id="undoBtn" title="元に戻す（Ctrl+Z）">↶ 元に戻す</button><button id="redoBtn" title="やり直す（Ctrl+Shift+Z / Ctrl+Y）">↷ やり直す</button>
     <span class="grow"></span>
     <input type="text" id="name" value="" aria-label="ページの名前" title="ページの名前（変えると、このページへのリンクも一緒に変わります）" style="width:9em">
     <button id="saveOpen" title="保存（Ctrl+S でこのページを保存）">💾 保存</button>
