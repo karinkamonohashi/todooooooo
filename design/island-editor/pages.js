@@ -88,7 +88,7 @@ window.ISE_PAGES_PHONE = (uid) => {
     ['b-house1-blue', 170, 1040, 1, '', true], ['duck', 390, 1040, 3, '20', false], ['gold5', 610, 1040, 1.25, '420', false],
   ];
   goods.forEach(([id, x, y, s, price, bought, ex = {}]) => {
-    shelf.push(o(id, x, y, { s, ...ex }));
+    shelf.push(o(id, x, y, { s, over: 1, ...ex }));
     shelf.push(o('ui-paper', x - 76, y + 18, { w: 152, h: 64, fx: 'sway', text: bought ? 'かった' : '　 ' + price, ts: 28, tc: bought ? RED : DARK }));
     if (!bought) shelf.push(o('ui-icon03', x - 60, y + 30, { s: 0.625, fx: 'sway' }));
   });
@@ -214,7 +214,7 @@ window.ISE_PAGES_PC = (uid) => {
   const shelf = [];
   [['bush1', 1.5, '30', 0], ['deco17', 1.5, '', 1], ['tree3', 0.9, '', 1], ['fire3', 2.5, '', 1], ['b-house1-blue', 1, '', 1], ['sheep', 1.5, '', 1, { anim: 'eat' }], ['b-tower-blue', 0.8, '420', 0], ['gold5', 1.5, '', 1]].forEach(([id, s, price, bought, ex = {}], i) => {
     const x = 250 + i * 294, y = 760;
-    shelf.push(o(id, x, y, { s, ...ex }));
+    shelf.push(o(id, x, y, { s, over: 1, ...ex }));
     shelf.push(o('ui-paper', x - 96, y + 30, { w: 192, h: 72, fx: 'sway', text: bought ? 'かった' : '　 ' + price, ts: 30, tc: bought ? RED : DARK }));
     if (!bought) shelf.push(o('ui-icon03', x - 80, y + 44, { s: 0.75, fx: 'sway' }));
   });
