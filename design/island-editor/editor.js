@@ -518,6 +518,7 @@ function loop(now) {
     for (const [x, t] of GUIDES.v) { ctx.beginPath(); ctx.moveTo(x + 0.5, 0); ctx.lineTo(x + 0.5, cv.height); ctx.stroke(); if (t) ctx.fillText(t, x + 8, 30); }
     for (const [y, t] of GUIDES.h) { ctx.beginPath(); ctx.moveTo(0, y + 0.5); ctx.lineTo(cv.width, y + 0.5); ctx.stroke(); if (t) ctx.fillText(t, 8, y - 8); }
     ctx.restore(); }
+  if (drag && drag.marquee && drag.moved) { ctx.save(); ctx.fillStyle = 'rgba(255,79,163,.08)'; ctx.strokeStyle = '#ff4fa3'; ctx.lineWidth = Math.max(2, 2 / zoom); ctx.setLineDash([10, 6]); const x = Math.min(drag.sx, drag.ex), y = Math.min(drag.sy, drag.ey), w = Math.abs(drag.ex - drag.sx), h = Math.abs(drag.ey - drag.sy); ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h); ctx.restore(); }
   if (mode === 'ground' && hover) { const w = wp(hover), N = brush === 3 ? 1 : APP.grid || 1, gx = Math.floor(w.cx / N) * N, gy = Math.floor(w.cy / N) * N; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect((gx * TILE - C.x) * K0 + 1.5, (gy * TILE - C.y) * K0 + 1.5, TILE * N * K0 - 3, TILE * N * K0 - 3); }
   requestAnimationFrame(loop);
 }
@@ -805,6 +806,35 @@ function makePair(list) {
 function finishPair() { makePair([sel, ...multi].filter(Boolean)); }
 function unpair(o) { if (!o || !o.grp) return; snapshot(); const g = o.grp; S.objs.forEach((x) => { if (x.grp === g) delete x.grp; }); save(); renderProps(); toast('ペアを解除しました'); }
 function setLock(o, v) { snapshot(); groupOf(o).forEach((x) => (v ? (x.lock = 1) : delete x.lock)); save(); renderProps(); toast(v ? 'ロックしました（動かなくなります）' : 'ロックを解除しました'); }
+// ---- 選んでいる物（sel＋multi＋それぞれのペアの仲間）をまとめて扱う ----
+function selection() { const out = new Set(); [sel, ...multi].filter(Boolean).forEach((o) => groupOf(o).forEach((x) => out.add(x))); return [...out].filter((x) => S.objs.includes(x)); }
+const kk = (o) => (catOf(o.id).kind === 'ui' ? 1 : kOf()); // 画面の1ドットが、その物の座標で何ドットか（島の物は拡大ぶん）
+// ---- コピー・切り取り・貼り付け（ほかのページにも。ブラウザを閉じても残る）----
+let CLIP = ls.get('clip', null);
+function copySel(cut) {
+  const list = selection(); if (!list.length) return toast('コピーする物を選んでください');
+  CLIP = { from: S.name, dev: curDev(), k: kOf(), objs: deep(list) }; ls.set('clip', CLIP);
+  if (cut) { snapshot(); const set = new Set(list); S.objs = S.objs.filter((x) => !set.has(x)); sel = null; multi.clear(); resetRT(); afterChange(); toast(`${list.length}個を切り取りました（Ctrl+V で貼り付け）`); }
+  else toast(`${list.length}個をコピーしました（ほかのページにも貼り付けられます）`);
+}
+function pasteClip(at) {
+  if (!CLIP || !CLIP.objs || !CLIP.objs.length) return toast('コピーした物がありません');
+  snapshot(); const dev = curDev(), k = kOf(), gmap = {}, list = deep(CLIP.objs);
+  list.forEach((o) => {
+    o.uid = uid(); if (o.grp) o.grp = gmap[o.grp] = gmap[o.grp] || uid(); delete o.lock;
+    // 画面の大きさが違うページへ：その画面の並びを覚えていれば、それを使う
+    if (catOf(o.id).kind === 'ui' && CLIP.dev !== dev && o.at && o.at[dev] && o.at[dev].x != null) { o.at[CLIP.dev] = Object.fromEntries(LAY.filter((x) => o[x] != null).map((x) => [x, o[x]])); LAY.forEach((x) => delete o[x]); Object.assign(o, o.at[dev]); }
+    if (!S.screen && catOf(o.id).kind === 'ui') o.hide = undefined;
+  });
+  // 位置：右クリックの場所に、まとまりのまんなかを合わせる。Ctrl+V は同じページなら少しずらす
+  if (at) { const bs = list.map((o) => { const c = catOf(o.id); if (c.kind === 'ui') { const d = dims(o, c); return [o.x + d.w / 2, o.y + d.h / 2]; } const C = camOf(S); return [(o.x - C.x) * k, (o.y - C.y) * k]; });
+    const cx = bs.reduce((a, b) => a + b[0], 0) / bs.length, cy = bs.reduce((a, b) => a + b[1], 0) / bs.length;
+    list.forEach((o) => { const q = kk(o); o.x = Math.round(o.x + (at.x - cx) / q); o.y = Math.round(o.y + (at.y - cy) / q); }); }
+  else if (CLIP.from === S.name) list.forEach((o) => { const q = kk(o); o.x += Math.round(24 / q); o.y += Math.round(24 / q); });
+  S.objs.push(...list); sel = list[0]; multi.clear(); list.slice(1).forEach((o) => multi.add(o));
+  resetRT(); afterChange(); toast(`${list.length}個を貼り付けました`);
+}
+function delSel() { const list = selection(); if (!list.length) return; snapshot(); const set = new Set(list); S.objs = S.objs.filter((x) => !set.has(x)); sel = null; multi.clear(); afterChange(); toast(`${list.length}個を消しました`); }
 function hideCtx() { const m = $('ctxMenu'); if (m) m.hidden = true; }
 cv.addEventListener('contextmenu', (e) => {
   e.preventDefault(); if (mode === 'play') return;
@@ -818,8 +848,11 @@ cv.addEventListener('contextmenu', (e) => {
     items.push(['🔗 ペアにする相手をえらぶ…', () => { pairMode = true; multi.clear(); hintText(); toast('ペアにする物をクリックしてください（Enter か 右クリックで決定）'); }]);
     if (o.grp) items.push(['⛓ ペアを解除（' + groupOf(o).length + '個）', () => unpair(o)]);
     items.push([o.lock ? '🔓 ロックを解除' : '🔒 ロックする（うっかり動かさない）', () => setLock(o, !o.lock)]);
-    items.push(['⧉ 複製', () => $('pDup') && $('pDup').click()], ['🗑 削除', () => del()]);
-  } else items.push(['（物の上で右クリックしてください）', null]);
+    const n = selection().length;
+    items.push(['📋 コピー（' + n + '個）　Ctrl+C', () => copySel(false)], ['✂ 切り取り（' + n + '個）　Ctrl+X', () => copySel(true)]);
+    if (CLIP) items.push(['📌 ここに貼り付け（' + CLIP.objs.length + '個）', () => pasteClip(p)]);
+    items.push(['⧉ 複製', () => $('pDup') && $('pDup').click()], ['🗑 削除（' + n + '個）', () => delSel()]);
+  } else { if (CLIP) items.push(['📌 ここに貼り付け（' + CLIP.objs.length + '個・' + CLIP.from + 'から）', () => pasteClip(p)]); items.push(['（何もない所をドラッグすると、範囲で選べます）', null]); }
   const m = $('ctxMenu'); m.innerHTML = items.map(([t, f], i) => `<button data-ci="${i}" ${f ? '' : 'disabled'}>${esc(t)}</button>`).join('');
   m.querySelectorAll('[data-ci]').forEach((b) => (b.onclick = () => { hideCtx(); const f = items[+b.dataset.ci][1]; f && f(); }));
   m.hidden = false; m.style.left = Math.min(e.clientX, innerWidth - 260) + 'px'; m.style.top = Math.min(e.clientY, innerHeight - m.offsetHeight - 8) + 'px';
@@ -834,7 +867,7 @@ function renderStageBar() {
   $('stageCount').textContent = stage.on ? `${S.objs.filter(isOpen).length}/${S.objs.length}個` : '';
   if (!sel) renderProps();
 }
-function hintText() { if (pairMode) { $('hint').textContent = `ペアにする物をクリック（${multi.size + 1}個えらんでいます）・Enter か 右クリックで決定・Esc でやめる`; return; } $('hint').textContent = isScreen() && layerEdit === 'island' && mode === 'place' && !placing ? '島レイヤー：島の物を動かす・何もない所をドラッグで見える場所を動かす' : mode === 'ground' ? 'クリック・ドラッグで地面をぬる' : mode === 'play' ? 'ボタンを押すとページを行き来できます・役割をつけた物も押せます' : placing ? `「${catOf(placing).label}」をクリックで置く（Shiftで続けて・Escでやめる）` : '物をドラッグで動かす・押して設定'; }
+function hintText() { if (pairMode) { $('hint').textContent = `ペアにする物をクリック（${multi.size + 1}個えらんでいます）・Enter か 右クリックで決定・Esc でやめる`; return; } $('hint').textContent = isScreen() && layerEdit === 'island' && mode === 'place' && !placing ? '島レイヤー：島の物を動かす・何もない所をドラッグで見える場所を動かす' : mode === 'ground' ? 'クリック・ドラッグで地面をぬる' : mode === 'play' ? 'ボタンを押すとページを行き来できます・役割をつけた物も押せます' : placing ? `「${catOf(placing).label}」をクリックで置く（Shiftで続けて・Escでやめる）` : '物をドラッグで動かす・何もない所をドラッグで範囲を選ぶ・Ctrl+C/V でコピー'; }
 function setMode(m) {
   if (m === 'ground' && isScreen() && layerEdit === 'ui') setLayer('island');
   mode = m; $('modes').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
@@ -919,11 +952,15 @@ cv.addEventListener('pointerdown', (e) => {
     const o = hit(p); if (o && o.role) toast({ quest: '今日のクエストが開きます', rest: '休むクエストが開きます', hero: '相棒が話しかけてきます', chest: '1日1回のごほうび！', map: '地図が開きます' }[o.role]); return; }
   if (placing) { snapshot(); const o = newObj(placing, p.x, p.y); const pp = placingPreset && APP.presets.find((x) => x.pid === placingPreset); if (pp) { applyPreset(o, pp, S); o.preset = pp.pid; if (catOf(o.id).kind === 'ui') { const d = dims(o, catOf(o.id)); o.x = Math.round(p.x - d.w / 2); o.y = Math.round(p.y - d.h / 2); } } S.objs.push(o); if (!e.shiftKey) { sel = o; placing = null; placingPreset = null; renderTabs(); } afterChange(); hintText(); return; }
   // ペアにする相手を選んでいる間・Shift＋クリック：選ぶ物を足したり外したりする
-  if (pairMode || (e.shiftKey && sel)) { const o = hit(p); if (o && o !== sel) { if (multi.has(o)) multi.delete(o); else multi.add(o); hintText(); } return; }
+  if (pairMode || (e.shiftKey && sel)) { const o = hit(p); if (o) { if (o !== sel) { if (multi.has(o)) multi.delete(o); else multi.add(o); hintText(); } return; } if (pairMode) return; }
   if (sel && catOf(sel.id).kind === 'ui' && !sel.lock) { const b = box(sel); if (Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18) { snapshot(); drag = { resize: true, moved: false, w0: b.w, h0: b.h, px: p.x, py: p.y, s0: sel.s || 1 }; return; } }
-  const o = hit(p); sel = o; multi.clear(); renderProps();
+  const o0 = hit(p); if (!(o0 && multi.size && selection().includes(o0))) { sel = o0; multi.clear(); } else sel = o0; const o = o0; renderProps();
   if (o && o.lock) { if (!o._lt || Date.now() - o._lt > 1500) toast('ロック中です（右クリックで解除）'); o._lt = Date.now(); return; }
-  if (o) { snapshot(); const q = catOf(o.id).kind === 'ui' ? p : wp(p); drag = { dx: q.x - o.x, dy: q.y - o.y, moved: false, mates: groupOf(o).filter((m) => m !== o).map((m) => [m, m.x - o.x, m.y - o.y]) }; return; }
+  if (o) { snapshot(); const q = catOf(o.id).kind === 'ui' ? p : wp(p), all = selection();
+    if (all.some((x) => x.lock)) { toast('ロック中の物が入っています（右クリックで解除）'); undo.pop(); return; }
+    drag = { dx: q.x - o.x, dy: q.y - o.y, moved: false, x0: o.x, y0: o.y, mates: all.filter((m) => m !== o).map((m) => [m, m.x, m.y]) }; return; }
+  // 何もない所をドラッグ：範囲で選ぶ（島レイヤーでは見える場所を動かす。Shift を押せば範囲で選ぶ）
+  if (!(isScreen() && (layerEdit === 'island' || e.altKey)) || e.shiftKey) { drag = { marquee: true, sx: p.x, sy: p.y, ex: p.x, ey: p.y, moved: false, add: e.shiftKey }; return; }
   // 島レイヤーで何もない所をドラッグ（または Alt＋ドラッグ）：島の見える場所を動かす
   if (isScreen() && (layerEdit === 'island' || e.altKey)) { snapshot(); const C = camOf(S); drag = { pan: true, sx: p.x, sy: p.y, cx: C.x, cy: C.y, moved: false }; }
 });
@@ -934,12 +971,20 @@ cv.addEventListener('pointermove', (e) => {
     if (c.slice || c.virtual) { sel.w = Math.max(32, Math.round((drag.w0 + p.x - drag.px) / snap) * snap); sel.h = Math.max(c.virtual || c.slice.cy.length === 1 ? 16 : 32, Math.round((drag.h0 + p.y - drag.py) / snap) * snap); }
     else { const k = Math.max(0.25, Math.round(((drag.w0 + p.x - drag.px) / c.fw) * 4) / 4); sel.s = k; }
     drag.moved = true; }
+  else if (drag && drag.marquee) { drag.ex = p.x; drag.ey = p.y; drag.moved = true; }
   else if (drag && drag.pan) { S.cam = S.cam || {}; S.cam[S.device || 'phone'] = { x: Math.round(drag.cx - (p.x - drag.sx) / kOf()), y: Math.round(drag.cy - (p.y - drag.sy) / kOf()) }; drag.moved = true; }
-  else if (drag && sel) { const q = catOf(sel.id).kind === 'ui' ? p : wp(p); sel.x = Math.round(q.x - drag.dx); sel.y = Math.round(q.y - drag.dy); snapMove(sel, e.ctrlKey || e.metaKey); RT.delete(sel.uid); (drag.mates || []).forEach(([m, dx, dy]) => { m.x = sel.x + dx; m.y = sel.y + dy; RT.delete(m.uid); }); drag.moved = true; }
+  else if (drag && sel) { const q = catOf(sel.id).kind === 'ui' ? p : wp(p); sel.x = Math.round(q.x - drag.dx); sel.y = Math.round(q.y - drag.dy); snapMove(sel, e.ctrlKey || e.metaKey); RT.delete(sel.uid); const sdx = (sel.x - drag.x0) * kk(sel), sdy = (sel.y - drag.y0) * kk(sel); (drag.mates || []).forEach(([m, x0, y0]) => { m.x = Math.round(x0 + sdx / kk(m)); m.y = Math.round(y0 + sdy / kk(m)); RT.delete(m.uid); }); drag.moved = true; }
   const onHandle = sel && mode === 'place' && catOf(sel.id).kind === 'ui' && (() => { const b = box(sel); return Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18; })();
   cv.style.cursor = mode === 'ground' ? 'crosshair' : placing ? 'copy' : onHandle ? 'nwse-resize' : hit(p) ? 'move' : isScreen() && layerEdit === 'island' && mode === 'place' ? 'grab' : 'default';
 });
-cv.addEventListener('pointerup', () => { GUIDES = null; if (painting) save(); if (drag) { if (!drag.moved) { undo.pop(); redo.push(...redoBak); redoBak = []; } save(); renderProps(); } painting = false; drag = null; });
+cv.addEventListener('pointerup', () => { GUIDES = null; if (painting) save();
+  if (drag && drag.marquee) { const x0 = Math.min(drag.sx, drag.ex), x1 = Math.max(drag.sx, drag.ex), y0 = Math.min(drag.sy, drag.ey), y1 = Math.max(drag.sy, drag.ey);
+    if (!drag.moved || (x1 - x0 < 6 && y1 - y0 < 6)) { if (!drag.add) { sel = null; multi.clear(); renderProps(); } drag = null; return; }
+    const inside = S.objs.filter((o) => canEdit(o) && (!o.hide || showHidden) && (() => { const q = sbox(o); return q.x >= x0 && q.y >= y0 && q.x + q.w <= x1 && q.y + q.h <= y1; })());
+    if (!drag.add) { sel = null; multi.clear(); }
+    inside.forEach((o) => { if (!sel) sel = o; else if (o !== sel) multi.add(o); });
+    drag = null; renderProps(); hintText(); if (inside.length) toast(`${selection().length}個を選びました（Ctrl+C でコピー）`); return; }
+  if (drag) { if (!drag.moved) { undo.pop(); redo.push(...redoBak); redoBak = []; } save(); renderProps(); } painting = false; drag = null; });
 cv.addEventListener('pointerleave', () => { hover = null; });
 $('stage').addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('text/ise')) e.preventDefault(); });
 $('stage').addEventListener('drop', (e) => { const id = e.dataTransfer.getData('text/ise'); if (!id) return; e.preventDefault(); setMode('place'); const p = pos(e); snapshot(); const o = newObj(id, p.x, p.y); S.objs.push(o); sel = o; afterChange(); });
@@ -950,12 +995,16 @@ addEventListener('keydown', (e) => {
   if ((e.ctrlKey || e.metaKey) && (e.key === 'y' || (e.shiftKey && (e.key === 'z' || e.key === 'Z')))) { e.preventDefault(); return doRedo(); }
   if ((e.ctrlKey || e.metaKey) && e.key === 'z') { e.preventDefault(); return doUndo(); }
   if (pairMode && (e.key === 'Enter' || e.key === 'Escape')) { e.preventDefault(); return e.key === 'Enter' ? finishPair() : (pairMode = false, multi.clear(), hintText()); }
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'v' || e.key === 'V') && mode === 'place') { e.preventDefault(); return pasteClip(null); }
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A') && mode === 'place') { e.preventDefault(); const all = S.objs.filter((o) => canEdit(o) && !o.hide); sel = all[0] || null; multi.clear(); all.slice(1).forEach((o) => multi.add(o)); renderProps(); return toast(`${all.length}個を選びました`); }
   if (e.key === 'Escape') { hideCtx(); multi.clear(); placing = null; sel = null; renderTabs(); renderProps(); hintText(); return; }
   if (!sel) return;
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'c' || e.key === 'C')) { e.preventDefault(); return copySel(false); }
+  if ((e.ctrlKey || e.metaKey) && (e.key === 'x' || e.key === 'X')) { e.preventDefault(); return copySel(true); }
   if ((e.ctrlKey || e.metaKey) && e.key === 'd') { e.preventDefault(); $('pDup').click(); return; }
-  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); del(); return; }
+  if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); multi.size ? delSel() : del(); return; }
   const d = e.shiftKey ? 8 : 1, m = { ArrowLeft: [-d, 0], ArrowRight: [d, 0], ArrowUp: [0, -d], ArrowDown: [0, d] }[e.key];
-  if (m) { e.preventDefault(); if (sel.lock) return toast('ロック中です'); groupOf(sel).forEach((x) => { const k = catOf(x.id).kind === 'ui' ? 1 : kOf(); x.x += m[0] / k; x.y += m[1] / k; RT.delete(x.uid); }); save(); renderProps(); }
+  if (m) { e.preventDefault(); if (selection().some((x) => x.lock)) return toast('ロック中です'); selection().forEach((x) => { const k = catOf(x.id).kind === 'ui' ? 1 : kOf(); x.x += m[0] / k; x.y += m[1] / k; RT.delete(x.uid); }); save(); renderProps(); }
 });
 function restoreState(str) { const keep = sel && sel.uid; setS(JSON.parse(str)); sel = S.objs.find((o) => o.uid === keep) || null; resetRT(); afterChange(true); renderPages(); }
 function doUndo() { const s0 = undo.pop(); if (!s0) return toast('これ以上は戻れません'); redo.push(JSON.stringify(S)); restoreState(s0); }
