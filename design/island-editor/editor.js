@@ -249,6 +249,9 @@ async function boot() {
     names.forEach((n) => { const i = PAGES.findIndex((x) => x.name === n), f = fresh.find((x) => x.name === n); if (!f) return; if (i >= 0) { putVersion({ id: uid(), t: Date.now(), label: 'お手本を作り直す前', all: false, pages: [JSON.parse(JSON.stringify(PAGES[i]))] }); PAGES[i] = f; } else PAGES.push(f); });
   }
   ls.set('samples4', true);
+  if (!ls.get('layerfix1', false)) { PAGES.forEach((P) => { if (!P.screen) return; let seen = false; const k0 = (APP.zoom && APP.zoom[P.device || 'phone']) || 1, C = (P.cam && P.cam[P.device || 'phone']) || { x: 0, y: 0 };
+      const uis = []; P.objs.forEach((o) => { const c = catOf(o.id); if (!c) return; if (c.kind === 'ui') { seen = true; const d = dims(o, c); uis.push([o.x, o.y, d.w, d.h]); return; }
+        if (!seen) return; const sx = (o.x - C.x) * k0, sy = (o.y - C.y) * k0; if (uis.some(([x, y, w, h]) => sx > x && sx < x + w && sy > y && sy < y + h)) o.over = 1; }); }); ls.set('layerfix1', true); }
   if (!ls.get('samples3', false)) { window.ISE_ALL_SAMPLES(uid).forEach((P) => { if (!PAGES.some((x) => x.name === P.name)) PAGES.push(P); }); ls.set('samples3', true); ls.set('samples2', true); }
   if (!ls.get('samples2', false)) { window.ISE_SAMPLES(uid).forEach((P) => { if (!PAGES.some((x) => x.name === P.name)) PAGES.push(P); }); ls.set('samples2', true); }
   // 前の版で「パソコン」にしただけのスマホのページは、スマホに戻す
@@ -446,7 +449,7 @@ function drawUIInner(o, c, alpha) {
 }
 const layerOf = (o, c) => o.layer || c.layer || 'obj';
 // 重なりの段：島のページでは UI は島の物より上。画面のページでは置いた順（島の物は、前後の UI の間に入り、その中では足もと順）
-function stacks() { const m = new Map(); let k = 0; S.objs.forEach((o, i) => { const ui = catOf(o.id).kind === 'ui'; m.set(o, isScreen() ? (ui ? 2 * k++ + 1 : 2 * k) : ui ? 1e6 + i : 0); }); return m; }
+function stacks() { const m = new Map(); let k = 0; S.objs.forEach((o, i) => { const ui = catOf(o.id).kind === 'ui'; m.set(o, isScreen() ? (ui ? 2 * k++ + 1 : o.over ? 2 * k : 0) : ui ? 1e6 + i : 0); }); return m; }
 const Lof = (o, c) => (c.kind === 'ui' ? 3 : { ground: 0, obj: 1, sky: 2 }[layerOf(o, c)]);
 function drawSprite(src, a, f, x, y, c, flip, alpha, k = 1) {
   const im = IMG[src]; if (!im) return;
@@ -631,6 +634,15 @@ window.__ise_hide = (v) => { snapshot(); sel.hide = v || undefined; save(); };
 function noteLink(o) { const n = S.notes.rules.filter((r) => r.obj === o.uid).length; return `<h3>この物への指示</h3><div class="row"><button onclick="window.__ise_memo()">${n ? n + '件の指示を見る' : '指示を足す（こうしたら、こうする）'}</button></div>`; }
 window.__ise_memo = () => { propTab = 'memo'; renderProps(); };
 function setModeKeep() { if (mode !== 'place') setMode('place'); renderProps(); }
+// 奥へ・手前へ：同じ段・同じレイヤーで、絵が重なっている物を1つ（dir=±99 なら全部）追い越す
+function stepZ(o, dir) {
+  const ST = stacks(), c = catOf(o.id), L = Lof(o, c), key = (x) => x.y + (x.z || 0), b = sbox(o);
+  const over = S.objs.filter((x) => x !== o && catOf(x.id).kind !== 'ui' && !x.hide && ST.get(x) === ST.get(o) && Lof(x, catOf(x.id)) === L && (() => { const q = sbox(x); return q.x < b.x + b.w && b.x < q.x + q.w && q.y < b.y + b.h && b.y < q.y + q.h; })());
+  const me = key(o), ahead = over.filter((x) => key(x) > me).sort((a, b2) => key(a) - key(b2)), behind = over.filter((x) => key(x) <= me).sort((a, b2) => key(b2) - key(a));
+  const tgt = dir > 0 ? (dir > 1 ? ahead[ahead.length - 1] : ahead[0]) : dir < -1 ? behind[behind.length - 1] : behind[0];
+  if (!tgt) return toast(dir > 0 ? 'これより手前に重なっている物はありません' : 'これより奥に重なっている物はありません');
+  snapshot(); o.z = key(tgt) - o.y + (dir > 0 ? 1 : -1); if (o.z === 0) o.z = dir > 0 ? 1 : -1; RT.delete(o.uid); afterChange();
+}
 function renderPropsMain() {
   const el = $('props');
   if (mode === 'play') { el.innerHTML = `<h2>お試し</h2><p>アプリと同じように動きます。役割をつけた物を押すと、何が起きるかが出ます。</p><p>・人や動物は、同じ高さの地面だけを歩きます（崖は上り下りしません）。<br>・建物の土台は通り抜けません。<br>・「水に入る」をつけた物だけ水に入ります（水しぶきが出ます）。<br>・「働く」にした村人は、近くの金の石・岩・木・まき・建物で作業して、金やまきを運びます。</p><p>「物を置く・動かす」に戻ると、元の位置に戻ります。</p>`; return; }
@@ -692,8 +704,10 @@ function renderPropsMain() {
     <h3>大きさ</h3>${sizeCtl('ws', o.s || 1, { min: 0.25, max: 4, step: 0.05, presets: [0.75, 1, 1.25, 1.5, 2, 3] })}<p>Shift を押しながらピンチ（Ctrl＋Shift＋ホイール）でも変えられます。</p>
     <h3>重なり（レイヤー）</h3>
     <div class="roles"><button data-layer="ground" class="${layerOf(o, c) === 'ground' ? 'on' : ''}">地面に貼る</button><button data-layer="obj" class="${layerOf(o, c) === 'obj' ? 'on' : ''}">ふつう</button><button data-layer="sky" class="${layerOf(o, c) === 'sky' ? 'on' : ''}">空（いちばん上）</button></div>
-    <div class="row"><button id="pBack">↑ 奥へ</button><b style="min-width:3em;text-align:center">${o.z ? (o.z > 0 ? '+' : '') + o.z : '自動'}</b><button id="pFront">↓ 手前へ</button><button id="pZ0">自動に戻す</button></div>
-    <p>ふつうは、足もと（黄色の点）が下にある物ほど手前に出ます。思いどおりにならないときだけ「奥へ・手前へ」で調整してください。${c.block ? '赤い四角は、人や動物が通れない土台です。' : ''}</p>
+    <div class="row"><button id="pBackAll">いちばん奥</button><button id="pBack">奥へ</button><button id="pFront">手前へ</button><button id="pFrontAll">いちばん手前</button></div>
+    <div class="row"><b style="font-size:12px">${o.z ? '手動で調整中' : '自動（足もとの順）'}</b><button id="pZ0">自動に戻す</button></div>
+    ${isScreen() ? `<div class="row"><span style="font-size:12px">UIとの重なり</span><button data-over="0" class="${o.over ? '' : 'on'}">島の中（UIより下）</button><button data-over="1" class="${o.over ? 'on' : ''}">UIより上</button></div>` : ''}
+    <p>ふつうは、足もと（黄色の点）が下にある物ほど手前に出ます。「奥へ・手前へ」は、重なっている物を1つずつ追い越します。${isScreen() ? '「UIより上」は、ショップの棚の品物のように、紙や板の上に見せたいときだけ。' : ''}${c.block ? '赤い四角は、人や動物が通れない土台です。' : ''}</p>
     <h3>向き・ほか</h3><div class="row"><button id="pFlip" class="${o.flip ? 'on' : ''}">左右反転</button><button id="pDup">複製</button><button id="pDel" style="color:var(--acc)">削除</button></div>
     ${c.color ? `<div class="row"><span>色</span>${CAT.filter((x) => x.base === c.base).map((x) => `<button data-recolor="${x.id}" class="${x.id === c.id ? 'on' : ''}" style="min-height:28px;padding:0 8px">${COLORS[x.color]}</button>`).join('')}</div>` : ''}`;
   const upd = () => { RT.delete(o.uid); afterChange(); };
@@ -707,8 +721,9 @@ function renderPropsMain() {
   el.querySelectorAll('[data-recolor]').forEach((b) => (b.onclick = () => { snapshot(); o.id = b.dataset.recolor; upd(); }));
   if (isScreen()) alignWire(el, o);
   sizeWire(el, 'ws', (v, fin) => { o.s = v === 1 ? undefined : v; RT.delete(o.uid); if (fin) upd(); else save(); });
-  $('pBack').onclick = () => { snapshot(); o.z = (o.z || 0) - 16; afterChange(); };
-  $('pFront').onclick = () => { snapshot(); o.z = (o.z || 0) + 16; afterChange(); };
+  $('pBack').onclick = () => stepZ(o, -1); $('pFront').onclick = () => stepZ(o, 1);
+  $('pBackAll').onclick = () => stepZ(o, -99); $('pFrontAll').onclick = () => stepZ(o, 99);
+  el.querySelectorAll('[data-over]').forEach((b) => (b.onclick = () => { snapshot(); o.over = b.dataset.over === '1' ? 1 : undefined; afterChange(); }));
   $('pZ0').onclick = () => { snapshot(); delete o.z; afterChange(); };
   if ($('pSwim')) $('pSwim').onchange = (e) => { snapshot(); o.swim = e.target.checked || undefined; save(); };
   if ($('pTool')) $('pTool').onchange = (e) => { snapshot(); o.tool = e.target.value || undefined; upd(); };
@@ -1164,7 +1179,7 @@ let CM = null; if (window.claude && window.claude.use) window.claude.use('commen
 function encodeApp() { return JSON.stringify({ grid: APP.grid, font: APP.font, styles: APP.styles, presets: APP.presets.map((p) => ({ pid: p.pid, name: p.name, ...p })) }); }
 function encodeAll() { const keepS = S; const out = PAGES.map((P) => { S = P; return encode(); }); S = keepS; return '[' + out.join(',\n') + ']'; }
 function encode() {
-  const keep = ['flip', 'role', 'act', 'anim', 'tool', 'wander', 'swim', 'layer', 'z', 'pause', 'w', 'h', 's', 'text', 'ts', 'tc', 'ta', 'val', 'pad', 'fx', 'link', 'font', 'uid', 'hide', 'st', 'preset', 'grp', 'lock'];
+  const keep = ['flip', 'role', 'act', 'anim', 'tool', 'wander', 'swim', 'layer', 'z', 'pause', 'w', 'h', 's', 'text', 'ts', 'tc', 'ta', 'val', 'pad', 'fx', 'link', 'font', 'uid', 'hide', 'st', 'preset', 'grp', 'lock', 'over'];
   return JSON.stringify({ name: S.name, ...(isScreen() ? { screen: 1, device: S.device || 'phone', bg: S.bg, size: devOf(S).size, font: S.font, cam: S.cam, island: [S.w, S.h] } : {}), time: S.time, notes: S.notes && (S.notes.memo || S.notes.rules.length) ? S.notes : undefined, w: S.w, h: S.h, color: S.color, tiles: S.tiles.map((r) => r.join('')), objs: S.objs.map((o) => {
     const x = { id: o.id, x: Math.round(o.x), y: Math.round(o.y) }; keep.forEach((k) => { if (o[k] != null && o[k] !== false && o[k] !== '') x[k] = o[k] === true ? 1 : o[k]; });
     if (o.at) { const other = Object.fromEntries(Object.entries(o.at).filter(([k]) => k !== (S.device || 'phone'))); if (Object.keys(other).length) x.at = other; }
