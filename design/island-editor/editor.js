@@ -338,15 +338,35 @@ function idleAnim(o, c, r) {
 }
 function runAnim(o, c, r) { const tool = r.carry || o.tool; return tool && c.anims['run_' + tool] ? 'run_' + tool : c.anims.run ? 'run' : c.def; }
 function setAnim(r, k) { if (r.anim !== k) { r.anim = k; r.t = 0; r.wait = 0; } }
+const DIE_T = 1.4; // 倒れる0.5秒・黒くなる0.4秒・消える0.5秒
 const WORK_TOOL = { gold: 'pickaxe', rock: 'pickaxe', tree: 'axe', wood: 'hammer', build: 'hammer' };
 const CARRY = { gold: 'gold', tree: 'wood' };
 function think(o, c, r, dt) {
   const act = actOf(o, c), L = 1;
+  if (mode === 'play' && ['hit', 'dying', 'gone'].includes(r.state)) {
+    // ゴブリン：たたかれる → 倒れる → 黒くなって消える → しばらくして元の場所にまた出る
+    if (r.state === 'hit') { setAnim(r, c.def); if ((r.hitWait -= dt) <= 0) { r.state = 'dying'; r.dieT = 0; } return; }
+    if (r.state === 'dying') { r.dieT += dt; if (r.dieT > DIE_T) { r.state = 'gone'; r.goneT = 15; } return; }
+    if (r.state === 'gone') { if ((r.goneT -= dt) <= 0) { r.state = 'idle'; r.px = o.x; r.py = o.y; r.rest = 2; FX.push({ id: 'fx-dust-02', x: o.x, y: o.y, t: 0 }); } return; }
+    return;
+  }
   if (mode !== 'play' || c.kind !== 'char' || act === 'stay') { r.px = o.x; r.py = o.y; r.state = 'idle'; r.carry = ''; setAnim(r, idleAnim(o, c, r)); r.flip = o.flip; return; }
   const range = o.wander || 60;
+  // 村人：ゴブリンにぶつかったら、ナイフで切る → 砂ぼこり → ゴブリンが消えたら肉を持って走る
+  if (r.state === 'fight') { if ((r.fightT -= dt) <= 0) { r.carry = c.anims.run_meat ? 'meat' : ''; r.state = 'walk'; r.target = null;
+      // 肉を持って走る：家（元の位置）が遠ければそこへ、近ければ少し離れた所へ
+      if (Math.hypot(o.x - r.px, o.y - r.py) > 80 && clearLine(r.px, r.py, o.x, o.y, L, o.swim, o)) r.target = [o.x, o.y];
+      for (let k = 0; k < 20 && !r.target; k++) { const an = Math.random() * 6.28, dd = 90 + Math.random() * 90, tx = r.px + Math.cos(an) * dd, ty = r.py + Math.sin(an) * dd * 0.7; if (walkable(tx, ty, L, o.swim, o) && clearLine(r.px, r.py, tx, ty, L, o.swim, o)) r.target = [tx, ty]; }
+      if (!r.target) r.target = [r.px, r.py + 1]; } else if (r.fightT < DIE_T) setAnim(r, idleAnim(o, c, r)); return; }
+  if (c.worker && !r.carry && (r.state === 'walk' || r.state === 'idle')) {
+    const g = S.objs.find((b) => b !== o && /^gob-/.test(b.id) && isOpen(b) && !b.hide && (() => { const q = RT.get(b.uid); return q && !['hit', 'dying', 'gone'].includes(q.state) && Math.hypot(q.px - r.px, (q.py - r.py) * 1.4) < 60; })());
+    if (g) { const q = RT.get(g.uid); r.state = 'fight'; r.job = null; r.fightT = 0.9 + DIE_T; r.flip = q.px < r.px; setAnim(r, c.anims.work_knife ? 'work_knife' : c.def);
+      q.state = 'hit'; q.hitWait = 0.9; q.flip = r.px < q.px; FX.push({ id: 'fx-dust-01', x: (r.px + q.px) / 2, y: q.py + 4, t: 0 }); return; }
+  }
   if (r.state === 'idle') {
     setAnim(r, idleAnim(o, c, r));
     if ((r.rest -= dt) > 0) return;
+    if (r.carry) { r.carry = ''; r.rest = 1 + Math.random() * 2; setAnim(r, idleAnim(o, c, r)); return; } // 2秒たったら置く
     // 働く：近くの石・木などへ
     if (act === 'work' && c.worker && !r.carry && Math.random() < 0.7) {
       const jobs = S.objs.filter((b) => b !== o && isOpen(b) && catOf(b.id).work && Math.hypot(b.x - o.x, b.y - o.y) < range * 2);
@@ -368,7 +388,7 @@ function think(o, c, r, dt) {
     if (d < sp) {
       r.px = tx; r.py = ty;
       if (r.job) { r.state = 'work'; r.workT = 3 + Math.random() * 4; r.flip = r.job.face < 0; const tool = WORK_TOOL[r.job.kind]; setAnim(r, c.anims['work_' + tool] ? 'work_' + tool : c.anims.work_hammer ? 'work_hammer' : c.def); }
-      else { r.state = 'idle'; r.rest = 3 + Math.random() * 6; if (r.carry && Math.random() < 0.5) r.carry = ''; }
+      else { r.state = 'idle'; r.rest = r.carry ? 2 : 3 + Math.random() * 6; } // 運んできた物は、止まってから2秒持ったまま
       return;
     }
     r.px += (dx / d) * sp; r.py += (dy / d) * sp; r.flip = dx < 0;
@@ -501,6 +521,10 @@ function loop(now) {
     const K = o.s || 1, x = Math.round(r.px - (c.fw * K) / 2), y = Math.round(r.py - c.foot * K);
     const alpha = o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : layerOf(o, c) === 'sky' && mode !== 'play' ? 0.75 : 1;
     if (r.inWater) { ctx.save(); ctx.beginPath(); ctx.rect(x - 2, y - 2, c.fw * K + 4, c.foot * K - 14 + 2); ctx.clip(); }
+    if (r.state === 'gone') { if (r.inWater) ctx.restore(); ctx.restore(); continue; }
+    if (r.state === 'dying') { const t = r.dieT, fall = Math.min(1, t / 0.5), dark = Math.max(0, Math.min(1, (t - 0.5) / 0.4)), out = Math.max(0, Math.min(1, (t - 0.9) / 0.5));
+      ctx.save(); ctx.translate(r.px, r.py); ctx.rotate((r.flip ? 1 : -1) * fall * 1.35); ctx.translate(-r.px, -r.py); ctx.filter = `brightness(${1 - dark})`;
+      drawSprite(src, a, 0, x, y, c, r.flip, alpha * (1 - out), K); ctx.restore(); if (r.inWater) ctx.restore(); ctx.restore(); continue; }
     drawSprite(src, a, f, x, y, c, r.flip, alpha, K);
     if (c.fx && c.fx[r.anim]) drawSprite(c.fx[r.anim], a, f, x, y, c, r.flip, alpha, K);
     if (r.inWater) ctx.restore();
@@ -515,6 +539,9 @@ function loop(now) {
   if (sel && mode === 'place' && sel.lock) { const q = sbox(sel); ctx.font = '28px sans-serif'; ctx.fillText('🔒', q.x + q.w - 30, q.y + 30); }
   if (sel && mode === 'place') { const b = box(sel), wsel = b.c.kind !== 'ui'; ctx.save(); if (wsel) { ctx.scale(K0, K0); ctx.translate(-C.x, -C.y); } ctx.strokeStyle = '#ffcf3d'; ctx.lineWidth = 3; ctx.setLineDash([8, 5]); ctx.strokeRect(b.x + 1.5, b.y + b.top + 1.5, b.w - 3, b.foot - b.top - 3); ctx.setLineDash([]);
     if (b.c.kind === 'ui') { ctx.fillStyle = '#ffcf3d'; ctx.strokeStyle = '#3b3346'; ctx.lineWidth = 2; ctx.fillRect(b.x + b.w - 10, b.y + b.h - 10, 20, 20); ctx.strokeRect(b.x + b.w - 10, b.y + b.h - 10, 20, 20); }
+    { const sc = catOf(sel.id); if (sc.kind === 'char' && actOf(sel, sc) !== 'stay') { const rg = sel.wander || 60, ell = (rad, col, dash, label) => { ctx.save(); ctx.strokeStyle = col; ctx.fillStyle = col.replace(/[\d.]+\)$/, '0.06)'); ctx.lineWidth = 3; ctx.setLineDash(dash); ctx.beginPath(); ctx.ellipse(sel.x, sel.y, rad, rad * 0.7, 0, 0, 7); ctx.fill(); ctx.stroke(); ctx.setLineDash([]); ctx.font = '800 20px "M PLUS Rounded 1c"'; ctx.fillStyle = col.replace(/[\d.]+\)$/, '1)'); ctx.textAlign = 'center'; ctx.fillText(label, sel.x, sel.y - rad * 0.7 - 8); ctx.restore(); };
+      if (actOf(sel, sc) === 'work' && sc.worker) { ell(rg * 2, 'rgba(255,180,60,0.9)', [6, 8], '仕事をさがす範囲'); S.objs.forEach((b) => { if (b !== sel && catOf(b.id).work && Math.hypot(b.x - sel.x, b.y - sel.y) < rg * 2) { ctx.save(); ctx.fillStyle = 'rgba(255,180,60,0.9)'; ctx.beginPath(); ctx.arc(b.x, b.y, 7, 0, 7); ctx.fill(); ctx.restore(); } }); }
+      ell(rg, 'rgba(90,200,255,0.95)', [12, 6], '歩く範囲'); } }
     if (catOf(sel.id).block) { const fr = footRect(sel); ctx.fillStyle = 'rgba(239,122,90,.25)'; ctx.fillRect(fr.x0, fr.y0, fr.x1 - fr.x0, fr.y1 - fr.y0); }
     if (b.c.kind !== 'ui') { ctx.fillStyle = '#ffcf3d'; ctx.beginPath(); ctx.arc(sel.x, sel.y, 5, 0, 7); ctx.fill(); } ctx.restore(); }
   if (GUIDES && drag) { ctx.save(); ctx.strokeStyle = '#ff4fa3'; ctx.lineWidth = Math.max(2, 2 / zoom); ctx.setLineDash([12, 6]); ctx.font = `800 ${Math.round(22 / Math.max(zoom, 0.5))}px "M PLUS Rounded 1c"`; ctx.fillStyle = '#ff4fa3';
@@ -691,7 +718,7 @@ function renderPropsMain() {
       ${unlockOf(o) === 'lv' ? `<div class="row"><span>Lv</span><input type="range" id="pLv" min="2" max="30" value="${o.lv || 2}"><b id="pLvV">${o.lv || 2}</b></div>` : ''}
       ${unlockOf(o) === 'shop' ? `<div class="row"><span>値段</span><input type="number" id="pPrice" min="0" max="9999" step="10" value="${o.price || 50}" style="width:6em"><span>コイン</span></div><div class="row"><span>買えるのは</span><input type="range" id="pLv" min="1" max="30" value="${o.lv || 1}"><b id="pLvV">${(o.lv || 1) > 1 ? 'Lv' + o.lv + 'から' : 'いつでも'}</b></div>` : ''}`}
     ${c.kind === 'char' ? `<h3>動き方</h3><div class="roles"><button data-act="stay" class="${act === 'stay' ? 'on' : ''}">その場で</button><button data-act="wander" class="${act === 'wander' ? 'on' : ''}">歩き回る</button>${c.worker ? `<button data-act="work" class="${act === 'work' ? 'on' : ''}">働く</button>` : ''}</div>
-      ${act === 'work' ? '<p>歩く範囲の2倍以内にある、金の石・岩・木・切り株・まき・建物で作業します（つるはし・斧・ハンマー）。金やまきは運んで戻ります。</p>' : ''}
+      ${act === 'work' ? '<p>歩く範囲（青いだ円）の2倍以内（オレンジのだ円）にある、金の石・岩・木・切り株・まき・建物で作業します（オレンジの点）。金やまきは運んで戻り、止まってから2秒持っています。ゴブリンにぶつかると、ナイフで倒して肉を持って帰ります。</p>' : ''}
       ${act !== 'stay' ? `<div class="row"><span>歩く範囲</span><input type="range" id="pWander" min="20" max="300" step="10" value="${o.wander || 60}"><b id="pWanderV">${o.wander || 60}</b></div>
         <div class="row"><label><input type="checkbox" id="pSwim" ${o.swim ? 'checked' : ''}> 水に入る（水しぶきが出る）</label></div>` : ''}
       ${c.anims.idle_axe ? `<div class="row"><span>持ち物</span><select id="pTool"><option value="">なし</option>${Object.entries(TOOLS).map(([k, t]) => `<option value="${k}" ${o.tool === k ? 'selected' : ''}>${t}</option>`).join('')}</select></div>` : ''}` : ''}
