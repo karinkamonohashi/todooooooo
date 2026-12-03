@@ -268,8 +268,6 @@ const lv = (x, y) => (x < 0 || y < 0 || x >= S.w || y >= S.h ? 0 : S.tiles[y][x]
 function pick(W, E, N, Sx, c0) { const col = W && E ? 1 : !W && E ? 0 : W && !E ? 2 : 3; const row = N && Sx ? 1 : !N && Sx ? 0 : N && !Sx ? 2 : 3; return [c0 + col, row]; }
 // 坂の向き：右どなりが台地なら「左へ下りる坂」、左どなりが台地なら「右へ下りる坂」
 function slopeDir(x, y) { return lv(x + 1, y) === 2 && lv(x + 1, y + 1) !== 2 ? 'L' : lv(x - 1, y) === 2 && lv(x - 1, y + 1) !== 2 ? 'R' : null; }
-// 崖の面は、行ごとの絵にして、島の物と一緒に足もとの順で描く（崖の後ろの物は崖に隠れる）
-let CLIFF_ROWS = new Map();
 function rebuildGround() {
   cv.width = pxW(); cv.height = pxH();
   groundCv = document.createElement('canvas'); groundCv.width = islW(); groundCv.height = islH();
@@ -277,13 +275,12 @@ function rebuildGround() {
   const T = (c, r, x, y) => g.drawImage(tm, c * TILE, r * TILE, TILE, TILE, x * TILE, y * TILE, TILE, TILE);
   const hi = (x, y) => lv(x, y) === 2, slopeAt = (x, y) => lv(x, y) === 3;
   for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) { if (lv(x, y) < 1) continue; const [c, r] = pick(lv(x - 1, y) >= 1, lv(x + 1, y) >= 1, lv(x, y - 1) >= 1, lv(x, y + 1) >= 1, 0); T(c, r, x, y); }
-  const cliffs = [];
   for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) {
     if (lv(x, y) !== 2) continue;
     // 坂がとなりにあれば、そちら側はふちを作らない（台地の下の段だけ）
     const W = hi(x - 1, y) || (slopeAt(x - 1, y) && !hi(x, y + 1)), E = hi(x + 1, y) || (slopeAt(x + 1, y) && !hi(x, y + 1)), N = hi(x, y - 1), Sx = hi(x, y + 1);
     const [c, r] = pick(W, E, N, Sx, 5); T(c, r, x, y);
-    if (!Sx && y + 1 < S.h) { g.globalAlpha = 0.5; g.drawImage(IMG.shadow, (x - 1) * TILE, (y + 1) * TILE - 40); g.globalAlpha = 1; const cc = W && E ? 6 : !W && E ? 5 : W && !E ? 7 : 8; cliffs.push([cc, lv(x, y + 1) < 1 ? 5 : 4, x, y + 1]); }
+    if (!Sx && y + 1 < S.h) { g.globalAlpha = 0.5; g.drawImage(IMG.shadow, (x - 1) * TILE, (y + 1) * TILE - 40); g.globalAlpha = 1; const cc = W && E ? 6 : !W && E ? 5 : W && !E ? 7 : 8; T(cc, lv(x, y + 1) < 1 ? 5 : 4, x, y + 1); }
   }
   // 坂：台地の左右のはしの外側にぬる。上のマスが坂の上、下のマスが坂のふもと
   for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) {
@@ -291,8 +288,6 @@ function rebuildGround() {
     const d = slopeDir(x, y); if (!d) continue;
     const col = d === 'L' ? 0 : 3; T(col, 4, x, y); if (y + 1 < S.h) T(col, 5, x, y + 1);
   }
-  CLIFF_ROWS = new Map();
-  cliffs.forEach(([c, r, x, y]) => { let rc = CLIFF_ROWS.get(y); if (!rc) { rc = document.createElement('canvas'); rc.width = islW(); rc.height = TILE; rc.getContext('2d').imageSmoothingEnabled = false; CLIFF_ROWS.set(y, rc); } rc.getContext('2d').drawImage(tm, c * TILE, r * TILE, TILE, TILE, x * TILE, 0, TILE, TILE); });
 }
 
 /* ---------- 歩ける場所 ---------- */
@@ -488,16 +483,14 @@ function loop(now) {
     items.push({ o, c, r, st: ST.get(o), L: Lof(o, c), key: c.kind === 'ui' ? 0 : r.py + (o.z || 0) });
   }
   if (placing && hover && mode === 'place') { const c = catOf(placing); const gd = dims({}, c); items.push({ o: { id: placing, ghost: true, x: Math.round(hover.x - gd.w / 2), y: Math.round(hover.y - gd.h / 2) }, c, r: { px: hover.x / K0 + C.x, py: hover.y / K0 + C.y, anim: c.def, t: 0, wait: 0, state: 'idle' }, st: 1e9, L: 3, key: 0 }); }
-  CLIFF_ROWS.forEach((rc, y) => items.push({ cliff: rc, cy: y, st: 0, L: 1, key: (y + 1) * TILE - 0.5 }));
   for (let i = FX.length - 1; i >= 0; i--) { const e = FX[i], c = catOf(e.id); e.t += dt; const f = Math.floor(e.t * c.anims.idle.fps); if (f >= c.anims.idle.n) { FX.splice(i, 1); continue; } items.push({ fx: e, c, f, st: 0, L: 1, key: e.y }); }
   items.sort((a, b) => a.st - b.st || a.L - b.L || a.key - b.key);
   const tm = S.time === 'auto' ? timeNow() : S.time || 'day', lights = [];
   let tinted = tm === 'day';
   for (const it of items) {
     const c = it.c;
-    if (!tinted && ((c && c.kind === 'ui') || (isScreen() && it.st > 0))) { applyTime(tm, lights); tinted = true; }
+    if (!tinted && (c.kind === 'ui' || (isScreen() && it.st > 0))) { applyTime(tm, lights); tinted = true; }
     if (!tinted && it.o && !it.o.ghost && /^(fire|gob-torch|goldmine-active)/.test(it.o.id)) lights.push(it);
-    if (it.cliff) { ctx.save(); ctx.scale(K0, K0); ctx.translate(-C.x, -C.y); ctx.drawImage(it.cliff, 0, it.cy * TILE); ctx.restore(); continue; }
     if (it.fx) { ctx.save(); ctx.scale(K0, K0); ctx.translate(-C.x, -C.y); drawSprite(c.anims.idle.src, c.anims.idle, it.f, Math.round(it.fx.x - c.fw / 2), Math.round(it.fx.y - c.foot), c, false, 1); ctx.restore(); continue; }
     const { o, r } = it;
     if (c.kind === 'ui') { drawUI(o, c, o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : layerEdit === 'island' && mode !== 'play' ? 0.3 : 1); continue; }
