@@ -338,7 +338,9 @@ function idleAnim(o, c, r) {
 }
 function runAnim(o, c, r) { const tool = r.carry || o.tool; return tool && c.anims['run_' + tool] ? 'run_' + tool : c.anims.run ? 'run' : c.def; }
 function setAnim(r, k) { if (r.anim !== k) { r.anim = k; r.t = 0; r.wait = 0; } }
-const DIE_T = 1.75; // ドクロになる（dead の1段目 7コマ）→ 地面に沈む（2段目 7コマ）。8コマ/秒
+// ゴブリンが倒されたとき：'skull' ドクロになって沈む（dead 1段目→2段目、8コマ/秒）／'meat' 肉がぽんっと出る（res-m の spawn 7コマ、10コマ/秒→少し置いてある）
+const gobDeath = () => APP.gobDeath || 'skull';
+const dieDur = () => (gobDeath() === 'meat' ? 1.1 : 1.75);
 const WORK_TOOL = { gold: 'pickaxe', rock: 'pickaxe', tree: 'axe', wood: 'hammer', build: 'hammer' };
 const CARRY = { gold: 'gold', tree: 'wood' };
 function think(o, c, r, dt) {
@@ -346,7 +348,7 @@ function think(o, c, r, dt) {
   if (mode === 'play' && ['hit', 'dying', 'gone'].includes(r.state)) {
     // ゴブリン：たたかれる → 倒れる → 黒くなって消える → しばらくして元の場所にまた出る
     if (r.state === 'hit') { setAnim(r, c.def); if ((r.hitWait -= dt) <= 0) { r.state = 'dying'; r.dieT = 0; } return; }
-    if (r.state === 'dying') { r.dieT += dt; if (r.dieT > DIE_T) { r.state = 'gone'; r.goneT = 15; } return; }
+    if (r.state === 'dying') { r.dieT += dt; if (r.dieT > dieDur()) { r.state = 'gone'; r.goneT = 15; } return; }
     if (r.state === 'gone') { if ((r.goneT -= dt) <= 0) { r.state = 'idle'; r.px = o.x; r.py = o.y; r.rest = 2; FX.push({ id: 'fx-dust-02', x: o.x, y: o.y, t: 0 }); } return; }
     return;
   }
@@ -357,10 +359,10 @@ function think(o, c, r, dt) {
       // 肉を持って走る：家（元の位置）が遠ければそこへ、近ければ少し離れた所へ
       if (Math.hypot(o.x - r.px, o.y - r.py) > 80 && clearLine(r.px, r.py, o.x, o.y, L, o.swim, o)) r.target = [o.x, o.y];
       for (let k = 0; k < 20 && !r.target; k++) { const an = Math.random() * 6.28, dd = 90 + Math.random() * 90, tx = r.px + Math.cos(an) * dd, ty = r.py + Math.sin(an) * dd * 0.7; if (walkable(tx, ty, L, o.swim, o) && clearLine(r.px, r.py, tx, ty, L, o.swim, o)) r.target = [tx, ty]; }
-      if (!r.target) r.target = [r.px, r.py + 1]; } else if (r.fightT < DIE_T) setAnim(r, idleAnim(o, c, r)); return; }
+      if (!r.target) r.target = [r.px, r.py + 1]; } else if (r.fightT < dieDur()) setAnim(r, idleAnim(o, c, r)); return; }
   if (c.worker && !r.carry && (r.state === 'walk' || r.state === 'idle')) {
     const g = S.objs.find((b) => b !== o && /^gob-/.test(b.id) && isOpen(b) && !b.hide && (() => { const q = RT.get(b.uid); return q && !['hit', 'dying', 'gone'].includes(q.state) && Math.hypot(q.px - r.px, (q.py - r.py) * 1.4) < 60; })());
-    if (g) { const q = RT.get(g.uid); r.state = 'fight'; r.job = null; r.fightT = 0.9 + DIE_T; r.flip = q.px < r.px; setAnim(r, c.anims.work_knife ? 'work_knife' : c.def);
+    if (g) { const q = RT.get(g.uid); r.state = 'fight'; r.job = null; r.fightT = 0.9 + dieDur(); r.flip = q.px < r.px; setAnim(r, c.anims.work_knife ? 'work_knife' : c.def);
       q.state = 'hit'; q.hitWait = 0.9; q.flip = r.px < q.px; FX.push({ id: 'fx-dust-01', x: (r.px + q.px) / 2, y: q.py + 4, t: 0 }); return; }
   }
   if (r.state === 'idle') {
@@ -522,8 +524,12 @@ function loop(now) {
     const alpha = o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : layerOf(o, c) === 'sky' && mode !== 'play' ? 0.75 : 1;
     if (r.inWater) { ctx.save(); ctx.beginPath(); ctx.rect(x - 2, y - 2, c.fw * K + 4, c.foot * K - 14 + 2); ctx.clip(); }
     if (r.state === 'gone') { if (r.inWater) ctx.restore(); ctx.restore(); continue; }
-    if (r.state === 'dying') { const dc = catOf('dead'), A = dc.anims.idle, B = dc.anims.fade, t = r.dieT, f0 = Math.floor(t * A.fps), useA = f0 < A.n, an = useA ? A : B, fr = useA ? f0 : Math.min(B.n - 1, Math.floor((t - A.n / A.fps) * B.fps));
-      drawSprite(an.src, an, fr, Math.round(r.px - (dc.fw * K) / 2), Math.round(r.py - dc.foot * K), dc, r.flip, alpha, K); if (r.inWater) ctx.restore(); ctx.restore(); continue; }
+    if (r.state === 'dying') {
+      if (gobDeath() === 'meat') { const mc = catOf('res-m'), sp = mc.anims.spawn, t = r.dieT, fr = Math.floor(t * sp.fps), an = fr < sp.n ? sp : mc.anims.idle;
+        drawSprite(an.src, an, fr < sp.n ? fr : 0, Math.round(r.px - (mc.fw * K) / 2), Math.round(r.py - mc.foot * K), mc, false, alpha, K); }
+      else { const dc = catOf('dead'), A = dc.anims.idle, B = dc.anims.fade, t = r.dieT, f0 = Math.floor(t * A.fps), useA = f0 < A.n, an = useA ? A : B, fr = useA ? f0 : Math.min(B.n - 1, Math.floor((t - A.n / A.fps) * B.fps));
+        drawSprite(an.src, an, fr, Math.round(r.px - (dc.fw * K) / 2), Math.round(r.py - dc.foot * K), dc, r.flip, alpha, K); }
+      if (r.inWater) ctx.restore(); ctx.restore(); continue; }
     drawSprite(src, a, f, x, y, c, r.flip, alpha, K);
     if (c.fx && c.fx[r.anim]) drawSprite(c.fx[r.anim], a, f, x, y, c, r.flip, alpha, K);
     if (r.inWater) ctx.restore();
@@ -716,6 +722,7 @@ function renderPropsMain() {
     <h3>いつ島に出てくるか</h3>${o.role === 'quest' || o.role === 'hero' ? '<p>「今日のクエスト」と「相棒」は、いつも最初からいます。</p>' : `<div class="roles"><button data-unlock="start" class="${unlockOf(o) === 'start' ? 'on' : ''}">最初から</button><button data-unlock="lv" class="${unlockOf(o) === 'lv' ? 'on' : ''}">レベルで出る</button><button data-unlock="shop" class="${unlockOf(o) === 'shop' ? 'on' : ''}">ショップで買う</button></div>
       ${unlockOf(o) === 'lv' ? `<div class="row"><span>Lv</span><input type="range" id="pLv" min="2" max="30" value="${o.lv || 2}"><b id="pLvV">${o.lv || 2}</b></div>` : ''}
       ${unlockOf(o) === 'shop' ? `<div class="row"><span>値段</span><input type="number" id="pPrice" min="0" max="9999" step="10" value="${o.price || 50}" style="width:6em"><span>コイン</span></div><div class="row"><span>買えるのは</span><input type="range" id="pLv" min="1" max="30" value="${o.lv || 1}"><b id="pLvV">${(o.lv || 1) > 1 ? 'Lv' + o.lv + 'から' : 'いつでも'}</b></div>` : ''}`}
+    ${/^gob-/.test(o.id) ? `<h3>倒されたとき（ゴブリン全部）</h3><div class="roles"><button data-gd="skull" class="${gobDeath() === 'skull' ? 'on' : ''}">ドクロになる</button><button data-gd="meat" class="${gobDeath() === 'meat' ? 'on' : ''}">肉がぽんっと出る</button></div><p>「お試し」で、村人がゴブリンにぶつかると見られます。どちらのあとも、村人が肉を持って走ります。</p>` : ''}
     ${c.kind === 'char' ? `<h3>動き方</h3><div class="roles"><button data-act="stay" class="${act === 'stay' ? 'on' : ''}">その場で</button><button data-act="wander" class="${act === 'wander' ? 'on' : ''}">歩き回る</button>${c.worker ? `<button data-act="work" class="${act === 'work' ? 'on' : ''}">働く</button>` : ''}</div>
       ${act === 'work' ? '<p>歩く範囲（青いだ円）の2倍以内（オレンジのだ円）にある、金の石・岩・木・切り株・まき・建物で作業します（オレンジの点）。金やまきは運んで戻り、止まってから2秒持っています。ゴブリンにぶつかると、ナイフで倒して肉を持って帰ります。</p>' : ''}
       ${act !== 'stay' ? `<div class="row"><span>歩く範囲</span><input type="range" id="pWander" min="20" max="300" step="10" value="${o.wander || 60}"><b id="pWanderV">${o.wander || 60}</b></div>
@@ -741,6 +748,7 @@ function renderPropsMain() {
   if ($('pLv')) { $('pLv').onpointerdown = snapshot; $('pLv').oninput = (e) => { o.lv = +e.target.value; $('pLvV').textContent = unlockOf(o) === 'shop' ? (o.lv > 1 ? 'Lv' + o.lv + 'から' : 'いつでも') : o.lv; save(); }; $('pLv').onchange = renderStageBar; }
   if ($('pPrice')) $('pPrice').onchange = (e) => { snapshot(); o.price = Math.max(0, +e.target.value | 0); save(); renderStageBar(); };
   el.querySelectorAll('[data-role]').forEach((b) => (b.onclick = () => { snapshot(); if (b.dataset.role === 'hero') S.objs.forEach((x) => x.role === 'hero' && (x.role = '')); o.role = b.dataset.role; afterChange(); }));
+  el.querySelectorAll('[data-gd]').forEach((b) => (b.onclick = () => { APP.gobDeath = b.dataset.gd; saveApp(); renderProps(); }));
   el.querySelectorAll('[data-act]').forEach((b) => (b.onclick = () => { snapshot(); o.act = b.dataset.act; if (o.act !== 'stay' && !o.wander) o.wander = o.act === 'work' ? 120 : 60; upd(); }));
   el.querySelectorAll('[data-anim]').forEach((b) => (b.onclick = () => { snapshot(); o.anim = b.dataset.anim === c.def ? undefined : b.dataset.anim; upd(); }));
   el.querySelectorAll('[data-layer]').forEach((b) => (b.onclick = () => { snapshot(); o.layer = b.dataset.layer === (c.layer || 'obj') ? undefined : b.dataset.layer; afterChange(); }));
