@@ -338,7 +338,7 @@ function idleAnim(o, c, r) {
 }
 function runAnim(o, c, r) { const tool = r.carry || o.tool; return tool && c.anims['run_' + tool] ? 'run_' + tool : c.anims.run ? 'run' : c.def; }
 function setAnim(r, k) { if (r.anim !== k) { r.anim = k; r.t = 0; r.wait = 0; } }
-const DIE_T = 1.4; // 倒れる0.5秒・黒くなる0.4秒・消える0.5秒
+const DIE_T = 1.75; // ドクロになる（dead の1段目 7コマ）→ 地面に沈む（2段目 7コマ）。8コマ/秒
 const WORK_TOOL = { gold: 'pickaxe', rock: 'pickaxe', tree: 'axe', wood: 'hammer', build: 'hammer' };
 const CARRY = { gold: 'gold', tree: 'wood' };
 function think(o, c, r, dt) {
@@ -522,9 +522,8 @@ function loop(now) {
     const alpha = o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : layerOf(o, c) === 'sky' && mode !== 'play' ? 0.75 : 1;
     if (r.inWater) { ctx.save(); ctx.beginPath(); ctx.rect(x - 2, y - 2, c.fw * K + 4, c.foot * K - 14 + 2); ctx.clip(); }
     if (r.state === 'gone') { if (r.inWater) ctx.restore(); ctx.restore(); continue; }
-    if (r.state === 'dying') { const t = r.dieT, fall = Math.min(1, t / 0.5), dark = Math.max(0, Math.min(1, (t - 0.5) / 0.4)), out = Math.max(0, Math.min(1, (t - 0.9) / 0.5));
-      ctx.save(); ctx.translate(r.px, r.py); ctx.rotate((r.flip ? 1 : -1) * fall * 1.35); ctx.translate(-r.px, -r.py); ctx.filter = `brightness(${1 - dark})`;
-      drawSprite(src, a, 0, x, y, c, r.flip, alpha * (1 - out), K); ctx.restore(); if (r.inWater) ctx.restore(); ctx.restore(); continue; }
+    if (r.state === 'dying') { const dc = catOf('dead'), A = dc.anims.idle, B = dc.anims.fade, t = r.dieT, f0 = Math.floor(t * A.fps), useA = f0 < A.n, an = useA ? A : B, fr = useA ? f0 : Math.min(B.n - 1, Math.floor((t - A.n / A.fps) * B.fps));
+      drawSprite(an.src, an, fr, Math.round(r.px - (dc.fw * K) / 2), Math.round(r.py - dc.foot * K), dc, r.flip, alpha, K); if (r.inWater) ctx.restore(); ctx.restore(); continue; }
     drawSprite(src, a, f, x, y, c, r.flip, alpha, K);
     if (c.fx && c.fx[r.anim]) drawSprite(c.fx[r.anim], a, f, x, y, c, r.flip, alpha, K);
     if (r.inWater) ctx.restore();
