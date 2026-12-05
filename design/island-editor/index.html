@@ -25,6 +25,7 @@
 .st-row select, .st-row input { min-height: 30px; font-size: 12px; } .st-row label { display: flex; align-items: center; gap: 2px; } .st-prev { padding: 2px 8px; border-radius: 6px; }
 .ctxmenu { position: fixed; z-index: 60; min-width: 240px; padding: 6px; border-radius: 12px; background: var(--panel); border: 1.5px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.25); display: grid; gap: 2px; }
 .ctxmenu button { text-align: left; border: 0; min-height: 34px; font-size: 13px; } .ctxmenu button:hover { background: var(--panel2); } .ctxmenu button:disabled { color: var(--mute); cursor: default; }
+.sendpages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; max-height: 220px; overflow: auto; padding: 8px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 13px; } .sendpages label { display: flex; gap: 6px; align-items: center; }
 .sv { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px; align-items: center; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; margin: 6px 0; background: var(--panel2); } .sv b { font-size: 13px; } .sv small { color: var(--mute); font-size: 11px; display: block; } .sv .row2 { display: flex; gap: 4px; }
 #svList h4 { margin: 12px 0 2px; font-size: 13px; color: var(--mute); }
 .rule { border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 8px; margin: 8px 0; background: var(--panel2); }
@@ -153,9 +154,11 @@ body:not(.is-screen) #layerSeg { display: none !important; }
 <div id="ctxMenu" class="ctxmenu" hidden></div>
 <div class="modal" id="sendBox" hidden><div class="card">
   <h3>Claudeに送る</h3>
-  <p style="margin:0;font-size:13px;color:var(--mute)">この島の地面と、置いた物・役割・動きの設定がそのまま届きます。</p>
+  <p style="margin:0;font-size:13px;color:var(--mute)">えらんだページの見た目・置いた物・動き・メモと指示が、1回でまとめて届きます。</p>
+  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px"><b>送るページ</b><button id="sendPgAll" class="mini">全部</button><button id="sendPgCur" class="mini">このページだけ</button><button id="sendPgNone" class="mini">なし</button></div>
+  <div id="sendPages" class="sendpages"></div>
+  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px"><b>画面</b><div class="seg" id="sendDev"><button data-sd="phone">📱 スマホだけ</button><button data-sd="pc">🖥 パソコンだけ</button><button data-sd="both">両方</button></div></div>
   <textarea id="sendNote" placeholder="ひとこと（なくてもOK）　例：これをホームにしたい"></textarea>
-  <label style="display:flex;gap:6px;align-items:center;font-size:13px"><input type="checkbox" id="sendAll"> 全部のページをまとめて送る</label>
   <div class="foot"><span id="sendStatus" role="status"></span><button id="sendNo">やめる</button><button id="sendGo" class="pri">送る</button></div>
 </div></div>
 
