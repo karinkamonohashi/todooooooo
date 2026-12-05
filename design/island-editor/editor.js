@@ -414,10 +414,36 @@ function frame(o, c, r, dt) {
 
 /* ---------- 描く ---------- */
 let last = performance.now(), foamT = 0;
+// ---- 絵の色がついている所だけを「さわれる場所」にする（透明な所は反応しない）----
+const ALPHA = new Map(), TIGHT = new Map();
+function alphaOf(src) {
+  if (ALPHA.has(src)) return ALPHA.get(src); const im = IMG[src]; if (!im) return null;
+  let a = null; try { const cc = document.createElement('canvas'); cc.width = im.width; cc.height = im.height; const g = cc.getContext('2d'); g.drawImage(im, 0, 0); a = { w: im.width, h: im.height, d: g.getImageData(0, 0, im.width, im.height).data }; } catch (e) { a = null; }
+  ALPHA.set(src, a); return a;
+}
+const opaque = (A, x, y) => { x |= 0; y |= 0; return x >= 0 && y >= 0 && x < A.w && y < A.h && A.d[(y * A.w + x) * 4 + 3] > 40; };
+// 絵にぴったりの四角（いつもの動きの1コマ目から。物ごとに1回だけ数える）
+function tightOf(c) {
+  if (TIGHT.has(c.id)) return TIGHT.get(c.id); const an = animOf(c, c.def), A = alphaOf(an.src); let t = null;
+  if (A) { let x0 = c.fw, y0 = c.fh, x1 = -1, y1 = -1; const ox = an.ox || 0, oy = (an.oy || 0) + an.row * c.fh;
+    for (let y = 0; y < c.fh; y += 1) for (let x = 0; x < c.fw; x += 1) if (opaque(A, ox + x, oy + y)) { if (x < x0) x0 = x; if (x > x1) x1 = x; if (y < y0) y0 = y; if (y > y1) y1 = y; }
+    if (x1 >= 0) t = { x0, y0, x1: x1 + 1, y1: y1 + 1 }; }
+  TIGHT.set(c.id, t); return t;
+}
+// 島の物：その場所（島の座標）に、絵の色がある？ 小さい物でも押しやすいよう、まわり4ドットは余裕を持たせる
+function hitPixel(o, wx, wy) {
+  const c = catOf(o.id), r = RT.get(o.uid), K = o.s || 1, px = r ? r.px : o.x, py = r ? r.py : o.y, an = animOf(c, (r && r.anim) || c.def), A = alphaOf(an.src);
+  const lx = (wx - (px - (c.fw * K) / 2)) / K, ly = (wy - (py - c.foot * K)) / K; if (lx < -4 || ly < -4 || lx > c.fw + 4 || ly > c.fh + 4) return false;
+  if (!A) return true; const flip = r ? r.flip : o.flip, f = (r && r.f) || 0, fx = flip ? c.fw - 1 - lx : lx, bx = f * c.fw + (an.ox || 0), by = an.row * c.fh + (an.oy || 0);
+  for (const dy of [0, -4, 4]) for (const dx of [0, -4, 4]) { const x = fx + dx, y = ly + dy; if (x >= 0 && y >= 0 && x < c.fw && y < c.fh && opaque(A, bx + x, by + y)) return true; }
+  return false;
+}
 function box(o) {
   const c = catOf(o.id);
   if (c.kind === 'ui') { const d = dims(o, c); return { c, x: o.x, y: o.y, w: d.w, h: d.h, top: 0, cx: o.x + d.w / 2, fy: o.y + d.h, foot: d.h }; }
-  const r = RT.get(o.uid), x = r ? r.px : o.x, y = r ? r.py : o.y, k = o.s || 1; return { c, x: x - (c.fw * k) / 2, y: y - c.foot * k, w: c.fw * k, h: c.fh * k, top: c.top * k, foot: c.foot * k, cx: x, fy: y };
+  const r = RT.get(o.uid), x = r ? r.px : o.x, y = r ? r.py : o.y, k = o.s || 1, t = tightOf(c);
+  if (t) { const flip = r ? r.flip : o.flip, lx0 = flip ? c.fw - t.x1 : t.x0, lx1 = flip ? c.fw - t.x0 : t.x1; return { c, x: x - (c.fw * k) / 2 + lx0 * k, y: y - c.foot * k, w: (lx1 - lx0) * k, h: c.fh * k, top: t.y0 * k, foot: Math.max(t.y1, t.y0 + 1) * k, cx: x, fy: y }; }
+  return { c, x: x - (c.fw * k) / 2, y: y - c.foot * k, w: c.fw * k, h: c.fh * k, top: c.top * k, foot: c.foot * k, cx: x, fy: y };
 }
 // UI 部品：9分割（ふちはそのまま、真ん中は並べる／のばす）、ゲージ、文字
 const hash = (s) => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) | 0; return (h >>> 0) / 4294967296; };
@@ -517,7 +543,7 @@ function loop(now) {
     const { o, r } = it;
     if (c.kind === 'ui') { drawUI(o, c, o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : layerEdit === 'island' && mode !== 'play' ? 0.3 : 1); continue; }
     ctx.save(); ctx.scale(K0, K0); ctx.translate(-C.x, -C.y);
-    let [a, f] = o.ghost ? [animOf(c, c.def), 0] : frame(o, c, r, dt);
+    let [a, f] = o.ghost ? [animOf(c, c.def), 0] : frame(o, c, r, dt); if (!o.ghost) r.f = f;
     let src = a.src;
     if (!o.ghost && r.hitT > 0) { r.hitT -= dt; if (c.anims.chop) { const ch = c.anims.chop; a = ch; src = ch.src; f = Math.floor(foamT * ch.fps) % ch.n; } else if (c.anims.shine) { const s2 = c.anims.shine; a = s2; src = s2.src; f = Math.floor(foamT * s2.fps) % s2.n; } }
     const K = o.s || 1, x = Math.round(r.px - (c.fw * K) / 2), y = Math.round(r.py - c.foot * K);
@@ -933,7 +959,7 @@ function applyZoom() { cv.style.width = pxW() * zoom + 'px'; cv.style.height = p
 /* ---------- 操作 ---------- */
 const pos = (e) => { const r = cv.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * cv.width, y = ((e.clientY - r.top) / r.height) * cv.height; return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
 const wp = (p) => { const C = camOf(S), k = kOf(), x = p.x / k + C.x, y = p.y / k + C.y; return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
-const inBox = (o, p) => { const b = box(o); if (catOf(o.id).kind === 'ui') return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.fy; const w = wp(p); return w.x >= b.x + 8 && w.x <= b.x + b.w - 8 && w.y >= b.y + b.top && w.y <= b.fy + 6; };
+const inBox = (o, p) => { const b = box(o); if (catOf(o.id).kind === 'ui') return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.fy; const w = wp(p); return hitPixel(o, w.x, w.y); };
 // ---- そろえる補助：ドラッグ中に、画面のまんなか・はし・ほかの物のはしやまんなかに吸いつく（Ctrl を押している間は吸いつかない）----
 let GUIDES = null;
 function sbox(o) { const b = box(o); if (catOf(o.id).kind === 'ui') return { x: b.x, y: b.y, w: b.w, h: b.h }; const C = camOf(S), k = kOf(); return { x: (b.x - C.x) * k, y: (b.y + b.top - C.y) * k, w: b.w * k, h: (b.foot - b.top) * k, fx: (o.x - C.x) * k, fy: (o.y - C.y) * k }; }
