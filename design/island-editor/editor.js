@@ -323,7 +323,7 @@ function clearLine(x0, y0, x1, y1, L, swim, self) {
 }
 
 /* ---------- 動き ---------- */
-const RT = new Map(); const FX = []; window.__ise = { RT, FX, get S() { return S; }, t: () => ({ ground, clearLine }) }; // FX：その場だけの効果（水しぶきなど）
+const RT = new Map(); const FX = []; window.__ise = { RT, FX, get S() { return S; }, t: () => ({ ground, clearLine, encodePage, PAGES }) }; // FX：その場だけの効果（水しぶきなど）
 function rt(o) {
   let r = RT.get(o.uid);
   if (!r) { r = { t: Math.random() * 3, wait: 0, px: o.x, py: o.y, state: 'idle', rest: 2 + Math.random() * 4, flip: o.flip, anim: null, target: null, job: null, carry: '', inWater: false, hitT: 0 }; RT.set(o.uid, r); }
@@ -685,7 +685,7 @@ function renderMemo(el) {
   $('mAddPage').onclick = () => { N.rules.push({ when: '', then: '' }); save(); renderProps(); };
   if ($('mAddObj')) $('mAddObj').onclick = () => { N.rules.push({ obj: here.uid, when: '押したとき', then: '' }); save(); renderProps(); };
   $('mCopy').onclick = async () => { try { await navigator.clipboard.writeText($('mOut').value); toast('コピーしました'); } catch (e) { $('mOut').select(); toast('選んだので、Ctrl+C でコピーしてください'); } };
-  $('mSend').onclick = () => { $('sendNote').value = ''; $('sendStatus').textContent = ''; $('sendAll').checked = false; $('sendBox').hidden = false; };
+  $('mSend').onclick = () => openSend(true);
 }
 function hideRow(o) { return S.screen ? `<div class="row"><label><input type="checkbox" onchange="window.__ise_hide(this.checked)" ${o.hide ? 'checked' : ''}> ${devOf(S).label}の画面では出さない</label></div>` : ''; }
 window.__ise_hide = (v) => { snapshot(); sel.hide = v || undefined; save(); };
@@ -1238,14 +1238,32 @@ $('pngBtn').onclick = async () => {
 let CM = null; if (window.claude && window.claude.use) window.claude.use('comments').then((c) => (CM = c)).catch(() => {});
 function encodeApp() { return JSON.stringify({ grid: APP.grid, font: APP.font, styles: APP.styles, presets: APP.presets.map((p) => ({ pid: p.pid, name: p.name, ...p })) }); }
 function encodeAll() { const keepS = S; const out = PAGES.map((P) => { S = P; return encode(); }); S = keepS; return '[' + out.join(',\n') + ']'; }
-function encode() {
+// 送るとき：dev が 'phone' か 'pc' なら、その画面の並びにして、もう片方の並びは入れない
+function pageFor(P, dev) { if (!P.screen || dev === 'both' || (P.device || 'phone') === dev) return P; const Q = deep(P); switchDevice(Q, dev); return Q; }
+function encodePage(P, dev) { const keepS = S; S = pageFor(P, dev); const out = encode(dev !== 'both'); S = keepS; return out; }
+function encode(onlyThis) {
   const keep = ['flip', 'role', 'act', 'anim', 'tool', 'wander', 'swim', 'layer', 'z', 'pause', 'w', 'h', 's', 'text', 'ts', 'tc', 'ta', 'val', 'pad', 'fx', 'link', 'font', 'uid', 'hide', 'st', 'preset', 'grp', 'lock', 'over'];
   return JSON.stringify({ name: S.name, ...(isScreen() ? { screen: 1, device: S.device || 'phone', bg: S.bg, size: devOf(S).size, font: S.font, cam: S.cam, island: [S.w, S.h] } : {}), time: S.time, notes: S.notes && (S.notes.memo || S.notes.rules.length) ? S.notes : undefined, w: S.w, h: S.h, color: S.color, tiles: S.tiles.map((r) => r.join('')), objs: S.objs.map((o) => {
     const x = { id: o.id, x: Math.round(o.x), y: Math.round(o.y) }; keep.forEach((k) => { if (o[k] != null && o[k] !== false && o[k] !== '') x[k] = o[k] === true ? 1 : o[k]; });
-    if (o.at) { const other = Object.fromEntries(Object.entries(o.at).filter(([k]) => k !== (S.device || 'phone'))); if (Object.keys(other).length) x.at = other; }
+    if (o.at && !onlyThis) { const other = Object.fromEntries(Object.entries(o.at).filter(([k]) => k !== (S.device || 'phone'))); if (Object.keys(other).length) x.at = other; }
     if (o.spd != null && o.spd !== 1) x.spd = o.spd; const u = unlockOf(o); if (u === 'lv') x.lv = o.lv || 2; if (u === 'shop') { x.price = o.price || 0; if ((o.lv || 1) > 1) x.shopLv = o.lv; } return x; }) });
 }
-$('sendBtn').onclick = () => { $('sendNote').value = ''; $('sendStatus').textContent = ''; $('sendBox').hidden = false; };
+let sendSel = new Set(ls.get('sendSel', [])), sendDev = ls.get('sendDev', 'phone');
+function openSend(onlyCur) {
+  $('sendNote').value = ''; $('sendStatus').textContent = '';
+  if (onlyCur || !sendSel.size) sendSel = new Set([S.name]);
+  const draw = () => {
+    $('sendPages').innerHTML = PAGES.map((P) => `<label><input type="checkbox" data-sp="${esc(P.name)}" ${sendSel.has(P.name) ? 'checked' : ''}> ${P.screen ? (P.device === 'pc' ? '🖥' : '📱') : '🏝'} ${esc(P.name)}${P.notes && (P.notes.memo || P.notes.rules.length) ? ' ✎' : ''}</label>`).join('');
+    $('sendPages').querySelectorAll('[data-sp]').forEach((x) => (x.onchange = () => { x.checked ? sendSel.add(x.dataset.sp) : sendSel.delete(x.dataset.sp); ls.set('sendSel', [...sendSel]); }));
+    $('sendDev').querySelectorAll('[data-sd]').forEach((b) => b.classList.toggle('on', b.dataset.sd === sendDev));
+  };
+  $('sendPgAll').onclick = () => { sendSel = new Set(PAGES.map((P) => P.name)); ls.set('sendSel', [...sendSel]); draw(); };
+  $('sendPgCur').onclick = () => { sendSel = new Set([S.name]); ls.set('sendSel', [...sendSel]); draw(); };
+  $('sendPgNone').onclick = () => { sendSel = new Set(); ls.set('sendSel', [...sendSel]); draw(); };
+  $('sendDev').querySelectorAll('[data-sd]').forEach((b) => (b.onclick = () => { sendDev = b.dataset.sd; ls.set('sendDev', sendDev); draw(); }));
+  draw(); $('sendBox').hidden = false;
+}
+$('sendBtn').onclick = () => openSend(false);
 $('sendNo').onclick = () => ($('sendBox').hidden = true);
 $('sendGo').onclick = async () => {
   if (!CM) { $('sendStatus').textContent = 'ここからは送れません（claude.ai のページで開いてください）'; return; }
@@ -1253,7 +1271,10 @@ $('sendGo').onclick = async () => {
   try {
     if ((await CM.canSendToClaude()) !== 'available') { $('sendStatus').textContent = '今は Claude が受け取れません。少ししてからもう一度'; b.disabled = false; return; }
     const note = $('sendNote').value.trim();
-    await CM.sendToClaude({ anchor: await CM.anchorFor($('stage')), text: $('sendAll').checked ? `【島づくりエディタ】全部のページ（${PAGES.map((P) => P.name).join('・')}）${note ? '\n→ ' + note : ''}\n${PAGES.map(rulesText).join('\n')}\n\n共通スタイル・マイ部品：${encodeApp()}\n\n${encodeAll()}` : `【島づくりエディタ】${S.name}${note ? '\n→ ' + note : ''}\n${rulesText(S)}\n\n共通スタイル・マイ部品：${encodeApp()}\n\n${encode()}` });
+    const list = PAGES.filter((P) => sendSel.has(P.name)); if (!list.length) { $('sendStatus').textContent = '送るページを1つ以上えらんでください'; b.disabled = false; return; }
+    const devTxt = { phone: 'スマホの画面だけ', pc: 'パソコンの画面だけ', both: 'スマホとパソコンの両方' }[sendDev], views = list.map((P) => pageFor(P, sendDev));
+    const text = `【島づくりエディタ】${list.length}ページ（${list.map((P) => P.name).join('・')}）・${devTxt}${note ? '\n→ ' + note : ''}\n\n${views.map(rulesText).join('\n\n')}\n\n共通スタイル・マイ部品：${encodeApp()}\n\n[${list.map((P) => encodePage(P, sendDev)).join(',\n')}]`;
+    await CM.sendToClaude({ anchor: await CM.anchorFor($('stage')), text });
     $('sendBox').hidden = true; toast('Claude に送りました');
   } catch (e) { $('sendStatus').textContent = '送れませんでした（' + ((e && e.code) || 'error') + '）'; }
   b.disabled = false;
