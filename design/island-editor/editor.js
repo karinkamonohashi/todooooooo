@@ -563,6 +563,7 @@ function loop(now) {
     ctx.restore();
   }
   if (!tinted) applyTime(tm, lights);
+  if (mode === 'place' && selection().length > 1) { const B = groupBase(selection()), g = B.box; ctx.save(); ctx.strokeStyle = 'rgba(255,207,61,.9)'; ctx.lineWidth = 2; ctx.setLineDash([3, 6]); ctx.strokeRect(g.x0 - 6, g.y0 - 6, g.x1 - g.x0 + 12, g.y1 - g.y0 + 12); ctx.setLineDash([]); ctx.fillStyle = '#ffcf3d'; ctx.strokeStyle = '#3b3346'; ctx.fillRect(g.x1 - 6, g.y1 - 6, 24, 24); ctx.strokeRect(g.x1 - 6, g.y1 - 6, 24, 24); ctx.restore(); }
   if (mode === 'place' && (sel || multi.size)) { // ペアの仲間・足した物
     const others = new Set([...multi, ...(sel ? groupOf(sel) : [])]); if (sel) others.delete(sel);
     others.forEach((x) => { const q = sbox(x); ctx.save(); ctx.strokeStyle = multi.has(x) ? '#ff4fa3' : 'rgba(255,207,61,.8)'; ctx.lineWidth = 2; ctx.setLineDash([5, 5]); ctx.strokeRect(q.x + 1, q.y + 1, q.w - 2, q.h - 2); ctx.restore(); });
@@ -760,6 +761,7 @@ function renderPropsMain() {
     ${isScreen() ? alignRow(o) : ''}
     ${pairRow(o)}${presetRow(o)}
     ${noteLink(o)}${hideRow(o)}
+    ${groupSizeRow()}
     <h3>大きさ</h3>${sizeCtl('ws', o.s || 1, { min: 0.25, max: 4, step: 0.05, presets: [0.75, 1, 1.25, 1.5, 2, 3] })}<p>Shift を押しながらピンチ（Ctrl＋Shift＋ホイール）でも変えられます。</p>
     <h3>重なり（レイヤー）</h3>
     <div class="roles"><button data-layer="ground" class="${layerOf(o, c) === 'ground' ? 'on' : ''}">地面に貼る</button><button data-layer="obj" class="${layerOf(o, c) === 'obj' ? 'on' : ''}">ふつう</button><button data-layer="sky" class="${layerOf(o, c) === 'sky' ? 'on' : ''}">空（いちばん上）</button></div>
@@ -780,6 +782,7 @@ function renderPropsMain() {
   el.querySelectorAll('[data-layer]').forEach((b) => (b.onclick = () => { snapshot(); o.layer = b.dataset.layer === (c.layer || 'obj') ? undefined : b.dataset.layer; afterChange(); }));
   el.querySelectorAll('[data-recolor]').forEach((b) => (b.onclick = () => { snapshot(); o.id = b.dataset.recolor; upd(); }));
   if (isScreen()) alignWire(el, o);
+  groupSizeWire(el);
   sizeWire(el, 'ws', (v, fin) => { o.s = v === 1 ? undefined : v; RT.delete(o.uid); if (fin) upd(); else save(); });
   $('pBack').onclick = () => stepZ(o, -1); $('pFront').onclick = () => stepZ(o, 1);
   $('pBackAll').onclick = () => stepZ(o, -99); $('pFrontAll').onclick = () => stepZ(o, 99);
@@ -796,6 +799,7 @@ function renderPropsMain() {
 function renderUIProps(el) {
   const o = sel, c = catOf(o.id), d = dims(o, c), st = styleOf(o), T = st ? { ts: st.ts[curDev()] || st.ts.phone, tc: st.tc || c.tc || '#4a3527', font: st.font } : { ts: o.ts || 32, tc: o.tc || c.tc || '#4a3527', font: o.font };
   el.innerHTML = `<h2>${esc(c.label)}</h2><p>位置 ${o.x}, ${o.y}・大きさ ${d.w}×${d.h}</p>
+    ${groupSizeRow()}
     ${c.slice || c.virtual ? `<h3>大きさ</h3>${sizeCtl('uw', d.w, { min: 16, max: Math.max(2600, d.w), step: 1, unit: '', label: '横' })}${sizeCtl('uh', d.h, { min: 16, max: Math.max(1700, d.h), step: 1, unit: '', label: '縦' })}${sizeCtl('uk', 100, { min: 20, max: 300, step: 1, unit: '%', label: '全体', presets: [50, 75, 125, 150, 200] })}<div class="row"><button id="uReset">元の大きさ</button></div>`
       : `<h3>大きさ</h3>${sizeCtl('us', o.s || 1, { min: 0.25, max: 6, step: 0.05, presets: [0.5, 1, 1.5, 2, 3, 4] })}`}
     <p>右下の黄色い四角をドラッグしても変えられます。</p>
@@ -833,7 +837,7 @@ function renderUIProps(el) {
   el.querySelectorAll('[data-tc]').forEach((b) => (b.onclick = () => { snapshot(); if (st) { st.tc = b.dataset.tc; saveApp(); } else o.tc = b.dataset.tc; afterChange(); }));
   el.querySelectorAll('[data-ufx]').forEach((b) => (b.onclick = () => { snapshot(); o.fx = b.dataset.ufx || undefined; afterChange(); }));
   $('uLink').onchange = (e) => { snapshot(); o.link = e.target.value || undefined; save(); };
-  alignWire(el, o);
+  alignWire(el, o); groupSizeWire(el);
   $('uFont').onchange = (e) => { snapshot(); if (st) { st.font = e.target.value; saveApp(); } else o.font = e.target.value || undefined; afterChange(); };
   $('uPad').onchange = (e) => { snapshot(); o.pad = e.target.value === '' ? undefined : Math.max(0, +e.target.value | 0); save(); };
   el.querySelectorAll('[data-ta]').forEach((b) => (b.onclick = () => { snapshot(); o.ta = b.dataset.ta === 'left' ? 'left' : undefined; afterChange(); }));
@@ -1028,6 +1032,7 @@ cv.addEventListener('pointerdown', (e) => {
   if (placing) { snapshot(); const o = newObj(placing, p.x, p.y); const pp = placingPreset && APP.presets.find((x) => x.pid === placingPreset); if (pp) { applyPreset(o, pp, S); o.preset = pp.pid; if (catOf(o.id).kind === 'ui') { const d = dims(o, catOf(o.id)); o.x = Math.round(p.x - d.w / 2); o.y = Math.round(p.y - d.h / 2); } } S.objs.push(o); if (!e.shiftKey) { sel = o; placing = null; placingPreset = null; renderTabs(); } afterChange(); hintText(); return; }
   // ペアにする相手を選んでいる間・Shift＋クリック：選ぶ物を足したり外したりする
   if (pairMode || (e.shiftKey && sel)) { const o = hit(p); if (o) { if (o !== sel) { if (multi.has(o)) multi.delete(o); else multi.add(o); hintText(); } return; } if (pairMode) return; }
+  if (selection().length > 1) { const B = groupBase(selection()), g = B.box; if (Math.abs(p.x - (g.x1 + 6)) < 22 && Math.abs(p.y - (g.y1 + 6)) < 22) { if (B.items.some((b) => b.o.lock)) return toast('ロック中の物が入っています'); snapshot(); drag = { gscale: true, B, d0: Math.max(10, Math.hypot(g.x1 - B.cx, g.y1 - B.cy)), moved: false }; return; } }
   if (sel && catOf(sel.id).kind === 'ui' && !sel.lock) { const b = box(sel); if (Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18) { snapshot(); drag = { resize: true, moved: false, w0: b.w, h0: b.h, px: p.x, py: p.y, s0: sel.s || 1 }; return; } }
   const o0 = hit(p); if (!(o0 && multi.size && selection().includes(o0))) { sel = o0; multi.clear(); } else sel = o0; const o = o0; renderProps();
   if (o && o.lock) { if (!o._lt || Date.now() - o._lt > 1500) toast('ロック中です（右クリックで解除）'); o._lt = Date.now(); return; }
@@ -1042,14 +1047,16 @@ cv.addEventListener('pointerdown', (e) => {
 cv.addEventListener('pointermove', (e) => {
   const p = pos(e); hover = p;
   if (mode === 'ground' && painting) paint(p);
-  if (drag && sel && drag.resize) { const c = catOf(sel.id), snap = e.shiftKey ? 1 : 8;
+  if (drag && drag.gscale) { const f = Math.max(0.1, Math.hypot(p.x - drag.B.cx, p.y - drag.B.cy) / drag.d0); scaleFromBase(drag.B, Math.round(f * 100) / 100); drag.moved = true; }
+  else if (drag && sel && drag.resize) { const c = catOf(sel.id), snap = e.shiftKey ? 1 : 8;
     if (c.slice || c.virtual) { sel.w = Math.max(32, Math.round((drag.w0 + p.x - drag.px) / snap) * snap); sel.h = Math.max(c.virtual || c.slice.cy.length === 1 ? 16 : 32, Math.round((drag.h0 + p.y - drag.py) / snap) * snap); }
     else { const k = Math.max(0.25, Math.round(((drag.w0 + p.x - drag.px) / c.fw) * 4) / 4); sel.s = k; }
     drag.moved = true; }
   else if (drag && drag.marquee) { drag.ex = p.x; drag.ey = p.y; drag.moved = true; }
   else if (drag && drag.pan) { S.cam = S.cam || {}; S.cam[S.device || 'phone'] = { x: Math.round(drag.cx - (p.x - drag.sx) / kOf()), y: Math.round(drag.cy - (p.y - drag.sy) / kOf()) }; drag.moved = true; }
   else if (drag && sel) { const q = catOf(sel.id).kind === 'ui' ? p : wp(p); sel.x = Math.round(q.x - drag.dx); sel.y = Math.round(q.y - drag.dy); snapMove(sel, e.ctrlKey || e.metaKey); RT.delete(sel.uid); const sdx = (sel.x - drag.x0) * kk(sel), sdy = (sel.y - drag.y0) * kk(sel); (drag.mates || []).forEach(([m, x0, y0]) => { m.x = Math.round(x0 + sdx / kk(m)); m.y = Math.round(y0 + sdy / kk(m)); RT.delete(m.uid); }); drag.moved = true; }
-  const onHandle = sel && mode === 'place' && catOf(sel.id).kind === 'ui' && (() => { const b = box(sel); return Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18; })();
+  const onG = mode === 'place' && selection().length > 1 && (() => { const g = groupBase(selection()).box; return Math.abs(p.x - (g.x1 + 6)) < 22 && Math.abs(p.y - (g.y1 + 6)) < 22; })();
+  const onHandle = onG || sel && mode === 'place' && catOf(sel.id).kind === 'ui' && (() => { const b = box(sel); return Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18; })();
   cv.style.cursor = mode === 'ground' ? 'crosshair' : placing ? 'copy' : onHandle ? 'nwse-resize' : hit(p) ? 'move' : isScreen() && layerEdit === 'island' && mode === 'place' ? 'grab' : 'default';
 });
 cv.addEventListener('pointerup', () => { GUIDES = null; if (painting) save();
@@ -1102,7 +1109,38 @@ function zoomAt(z, cx, cy) {
 }
 $('zIn').onclick = () => zoomAt(zoom * 1.25); $('zOut').onclick = () => zoomAt(zoom / 1.25); $('zLabel').onclick = () => fitZoom();
 let pinchT = 0, pinchTimer = null;
+// ---- ペア・えらんだ物を、まとめて大きく・小さく（まとまりのまんなかを中心に。位置・大きさ・文字の大きさも一緒に）----
+function groupBase(list) {
+  const items = list.map((o) => ({ o, c: catOf(o.id), x: o.x, y: o.y, w: o.w, h: o.h, s: o.s, ts: o.ts, pad: o.pad, sb: sbox(o) }));
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  items.forEach(({ sb }) => { x0 = Math.min(x0, sb.x); y0 = Math.min(y0, sb.y); x1 = Math.max(x1, sb.x + sb.w); y1 = Math.max(y1, sb.y + sb.h); });
+  return { items, cx: (x0 + x1) / 2, cy: (y0 + y1) / 2, box: { x0, y0, x1, y1 } };
+}
+function scaleFromBase(B, f) {
+  const C = camOf(S), k = kOf(), at = (v, c0) => c0 + (v - c0) * f;
+  B.items.forEach((b) => { const o = b.o, c = b.c;
+    if (c.kind === 'ui') {
+      const base = { ...o, w: b.w, h: b.h, s: b.s }, d0 = dims(base, c), ccx = b.x + d0.w / 2, ccy = b.y + d0.h / 2;
+      if (c.slice || c.virtual) { o.w = Math.max(8, Math.round(d0.w * f)); o.h = Math.max(8, Math.round(d0.h * f)); } else o.s = Math.max(0.1, Math.round((b.s || 1) * f * 100) / 100);
+      const d1 = dims(o, c); o.x = Math.round(at(ccx, B.cx) - d1.w / 2); o.y = Math.round(at(ccy, B.cy) - d1.h / 2);
+      if (o.text) { const st = styleOf(o), t0 = b.ts || (st && (st.ts[curDev()] || st.ts.phone)); if (t0) o.ts = f === 1 ? b.ts : Math.max(6, Math.round(t0 * f)); }
+      if (b.pad != null) o.pad = Math.round(b.pad * f);
+    } else {
+      o.s = Math.max(0.1, Math.round((b.s || 1) * f * 100) / 100); if (o.s === 1) delete o.s;
+      const fx = (b.x - C.x) * k, fy = (b.y - C.y) * k; o.x = Math.round(at(fx, B.cx) / k + C.x); o.y = Math.round(at(fy, B.cy) / k + C.y);
+    }
+    RT.delete(o.uid); });
+}
+function groupSizeRow() {
+  const n = selection().length; if (n < 2) return '';
+  return `<h3>まとめて大きさ（${n}個${sel && sel.grp ? '・ペア全体' : ''}）</h3>${sizeCtl('gk', 100, { min: 10, max: 400, step: 1, unit: '%', presets: [50, 75, 90, 110, 125, 150, 200] })}<p>まとまりのまんなかを中心に、位置も文字も一緒に大きく・小さくなります。まわりの四角の右下をドラッグしても変えられます。</p>`;
+}
+function groupSizeWire(el) {
+  if (selection().length < 2) return; const B = groupBase(selection());
+  sizeWire(el, 'gk', (v, fin) => { if (B.items.some((b) => b.o.lock)) return toast('ロック中の物が入っています'); scaleFromBase(B, v / 100); fin ? afterChange() : save(); });
+}
 function scaleSel(f) {
+  if (selection().length > 1) { scaleFromBase(groupBase(selection()), f); return; }
   const o = sel, c = catOf(o.id), d = dims(o, c);
   if (c.kind !== 'ui') o.s = Math.max(0.25, Math.min(4, (o.s || 1) * f));
   else if (c.slice || c.virtual) { const w = Math.max(16, Math.round(d.w * f)), h = Math.max(16, Math.round(d.h * f)); o.x = Math.round(o.x + (d.w - w) / 2); o.y = Math.round(o.y + (d.h - h) / 2); o.w = w; o.h = h; if (c.virtual && o.ts) o.ts = Math.max(8, o.ts * f); }
