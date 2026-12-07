@@ -3,7 +3,8 @@
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const toast = (t) => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1800); };
-const ls = { get(k, d) { try { const v = localStorage.getItem('ise.' + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem('ise.' + k, JSON.stringify(v)); } catch (e) {} } };
+const APPMODE = window.ISE_APP || null, LSP = APPMODE ? 'todo.ed.' : 'ise.'; // アプリとして動かすとき（app.html）
+const ls = { get(k, d) { try { const v = localStorage.getItem(LSP + k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(LSP + k, JSON.stringify(v)); } catch (e) {} } };
 const TILE = 64, WATER = '#47aba9';
 const ROLES = [['', 'なし'], ['quest', '今日のクエスト'], ['rest', '休む場所'], ['hero', '相棒'], ['chest', '宝箱（ごほうび）'], ['map', '地図への道']];
 const ROLE_TXT = { quest: '今日のクエスト', rest: 'ひと休み', hero: '相棒', chest: 'ごほうび', map: '地図' };
@@ -242,6 +243,7 @@ async function boot() {
   CAT.forEach((c) => { Object.values(c.anims).forEach((a) => a.src && names.add(a.src)); if (c.fx) Object.values(c.fx).forEach((s) => names.add(s)); if (c.slice) names.add(c.slice.src); if (c.bar) names.add(c.bar.src); });
   await Promise.all([...names].map(async (n) => (IMG[n] = await loadImg(`ts/${n}.png`))));
   CAT.push({ id: 'ui-text', g: 'UI・紙と板', label: '文字だけ', kind: 'ui', layer: 'sky', def: 'idle', pause: 0, fw: 240, fh: 64, foot: 64, top: 0, text: 1, virtual: 1, slice: null, anims: { idle: { src: '', n: 1, fps: 8, row: 0 } } });
+  if (APPMODE) return bootApp();
   PAGES = ls.get('pages', null);
   if (!PAGES || !PAGES.length) {
     PAGES = window.ISE_PAGES(uid);
@@ -266,6 +268,20 @@ async function boot() {
   pageI = Math.min(PAGES.length - 1, Math.max(0, ls.get('pageI', 0))); S = PAGES[pageI];
   setTimeout(viewMark);
   renderTabs(); renderPages(); setMode('place'); afterChange(true); fitZoom(); requestAnimationFrame(loop);
+}
+
+// アプリとして動かす：ページはアプリ側からもらい、ずっと「お試し」で動かす
+function bootApp() {
+  APP = Object.assign(deep(APP_DEF), APPMODE.app || {}); PAGES = APPMODE.pages.map(fixPage); pageI = 0; S = PAGES[0];
+  mode = 'play'; playScroll = 0; rebuildGround(); fitZoom(); addEventListener('resize', fitZoom); requestAnimationFrame(loop);
+  const api = {
+    get S() { return S; }, get PAGES() { return PAGES; }, get scroll() { return playScroll; }, set scroll(v) { playScroll = Math.max(0, Math.min(scrollMax(), v)); },
+    get zoom() { return zoom; }, cv, catOf, dims, box, uid, RT, FX, toast, scrollMax, fixPage, rebuildGround, rt, deep,
+    go(name, keepScroll) { const j = PAGES.findIndex((P) => P.name === name); if (j < 0) return false; pageI = j; S = PAGES[j]; resetRT(); if (!keepScroll) playScroll = 0; rebuildGround(); fitZoom(); return true; },
+    setPages(list) { PAGES = list.map(fixPage); const j = PAGES.findIndex((P) => P.name === S.name); pageI = Math.max(0, j); S = PAGES[pageI]; },
+    press(o) { PRESS = o ? { uid: o.uid } : null; },
+  };
+  APPMODE.ready(api);
 }
 
 /* ---------- 地面（ふち・角は自動） ---------- */
@@ -465,6 +481,10 @@ function drawUI(o, c, alpha) {
   if (o.fx === 'sway') { ctx.translate(b0.cx, b0.y); ctx.rotate(Math.sin(t * 1.2) * 0.035); ctx.translate(-b0.cx, -b0.y); }
   if (o.fx === 'blink') alpha *= 0.55 + 0.45 * (0.5 + 0.5 * Math.sin(t * 2.5));
   if (pressed) ctx.translate(0, 4);
+  if (o.alpha != null) alpha *= o.alpha;
+  if (o.dy) ctx.translate(0, o.dy);
+  if (o.sc != null && o.sc !== 1) { ctx.translate(b0.cx, b0.y + b0.h / 2); ctx.scale(o.sc, o.sc); if (o.rot) ctx.rotate(o.rot); ctx.translate(-b0.cx, -(b0.y + b0.h / 2)); }
+  if (alpha <= 0) { ctx.restore(); return; }
   drawUIInner(o, c, alpha); ctx.restore();
 }
 function drawUIInner(o, c, alpha) {
@@ -490,7 +510,8 @@ function drawUIInner(o, c, alpha) {
     }));
     if (c.bar) { const v = Math.max(0, Math.min(100, o.val ?? 60)) / 100, x0 = b.x + c.bar.x0, x1 = b.x + W - c.bar.x1, fy = b.y + (c.bar.y / 64) * H, fh = (c.bar.h / 64) * H; if (v > 0) ctx.drawImage(IMG[c.bar.src], c.bar.ox || 0, (c.bar.oy || 0) + c.bar.y, 64, c.bar.h, x0, fy, (x1 - x0) * v, fh); }
   } else if (!c.virtual) { const a = c.anims.idle; ctx.drawImage(IMG[a.src], a.ox || 0, a.oy || 0, c.fw, c.fh, b.x, b.y, b.w, b.h); }
-  else if (mode === 'place' && o === sel) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.setLineDash([4, 4]); ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); }
+  if (o.dim) { ctx.fillStyle = o.dim; ctx.fillRect(b.x, b.y, b.w, b.h); }
+  if (c.virtual && mode === 'place' && o === sel) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.setLineDash([4, 4]); ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); }
   ctx.restore();
   if (o.text) {
     const st = styleOf(o), size = o.ts || (st && (st.ts[curDev()] || st.ts.phone)) || 32, lines = String(o.text).split('\n'), lh = size * 1.35, pad = o.pad ?? (c.virtual ? 0 : Math.max(16, size * 0.6));
@@ -988,7 +1009,7 @@ function setMode(m) {
 }
 function afterChange(ground) { setTimeout(renderStageBar); $('timeSel').value = S.time || 'day'; if (ground) rebuildGround(); document.body.classList.toggle('is-screen', isScreen()); $('mapW').value = S.w; $('mapH').value = S.h; $('tileColor').value = S.color; $('name').value = S.name; renderProps(); save(); }
 function save() { if (sel && sel.preset && S.objs.includes(sel)) pullPreset(sel); PAGES[pageI] = S; ls.set('pages', PAGES); ls.set('pageI', pageI); }
-function fitZoom() { const r = $('stage').getBoundingClientRect(); zoom = Math.max(0.1, Math.min(1.5, Math.floor(Math.min((r.width - 80) / pxW(), (r.height - 80) / pxH()) * 20) / 20)); applyZoom(); }
+function fitZoom() { if (APPMODE) { zoom = Math.min(innerWidth / pxW(), innerHeight / devOf(S).h); cv.width = pxW(); cv.height = pxH(); cv.style.width = pxW() * zoom + 'px'; cv.style.height = devOf(S).h * zoom + 'px'; return; } const r = $('stage').getBoundingClientRect(); zoom = Math.max(0.1, Math.min(1.5, Math.floor(Math.min((r.width - 80) / pxW(), (r.height - 80) / pxH()) * 20) / 20)); applyZoom(); }
 function applyZoom() { cv.style.width = pxW() * zoom + 'px'; cv.style.height = pxH() * zoom + 'px'; $('zLabel').textContent = Math.round(zoom * 100) + '%'; }
 
 /* ---------- 操作 ---------- */
@@ -1053,6 +1074,7 @@ cv.addEventListener('pointerdown', (e) => {
   if (e.button === 2) return; hideCtx();
   const p = pos(e); cv.setPointerCapture(e.pointerId);
   if (mode === 'ground') { snapshot(); painting = true; paint(p); return; }
+  if (APPMODE) { const under = S.objs.filter((o) => !o.hide && inBox(o, p)); APPMODE.down && APPMODE.down(under, p); drag = { pscroll: true, cy: e.clientY, s0: playScroll, tap: { under, p }, moved: false }; return; }
   if (mode === 'play') {
     const under = S.objs.filter((o) => isOpen(o) && !o.hide && inBox(o, p));
     const ln = [...under].reverse().find((o) => o.link);
@@ -1084,7 +1106,7 @@ cv.addEventListener('pointermove', (e) => {
     if (c.slice || c.virtual) { sel.w = Math.max(32, Math.round((drag.w0 + p.x - drag.px) / snap) * snap); sel.h = Math.max(c.virtual || c.slice.cy.length === 1 ? 16 : 32, Math.round((drag.h0 + p.y - drag.py) / snap) * snap); }
     else { const k = Math.max(0.25, Math.round(((drag.w0 + p.x - drag.px) / c.fw) * 4) / 4); sel.s = k; }
     drag.moved = true; }
-  else if (drag && drag.pscroll) { playScroll = Math.max(0, Math.min(scrollMax(), drag.s0 - (e.clientY - drag.cy) / zoom)); }
+  else if (drag && drag.pscroll) { if (Math.abs(e.clientY - drag.cy) > 8) drag.moved = true; if (APPMODE && !drag.moved) return; playScroll = Math.max(0, Math.min(scrollMax(), drag.s0 - (e.clientY - drag.cy) / zoom)); }
   else if (drag && drag.marquee) { drag.ex = p.x; drag.ey = p.y; drag.moved = true; }
   else if (drag && drag.pan) { S.cam = S.cam || {}; S.cam[S.device || 'phone'] = { x: Math.round(drag.cx - (p.x - drag.sx) / kOf()), y: Math.round(drag.cy - (p.y - drag.sy) / kOf()) }; drag.moved = true; }
   else if (drag && sel) { const q = catOf(sel.id).kind === 'ui' ? p : wp(p); sel.x = Math.round(q.x - drag.dx); sel.y = Math.round(q.y - drag.dy); snapMove(sel, e.ctrlKey || e.metaKey); RT.delete(sel.uid); const sdx = (sel.x - drag.x0) * kk(sel), sdy = (sel.y - drag.y0) * kk(sel); (drag.mates || []).forEach(([m, x0, y0]) => { m.x = Math.round(x0 + sdx / kk(m)); m.y = Math.round(y0 + sdy / kk(m)); RT.delete(m.uid); }); drag.moved = true; }
@@ -1092,7 +1114,7 @@ cv.addEventListener('pointermove', (e) => {
   const onHandle = onG || sel && mode === 'place' && catOf(sel.id).kind === 'ui' && (() => { const b = box(sel); return Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18; })();
   cv.style.cursor = mode === 'ground' ? 'crosshair' : placing ? 'copy' : onHandle ? 'nwse-resize' : hit(p) ? 'move' : isScreen() && layerEdit === 'island' && mode === 'place' ? 'grab' : 'default';
 });
-cv.addEventListener('pointerup', () => { GUIDES = null; if (drag && drag.pscroll) { drag = null; return; } if (painting) save();
+cv.addEventListener('pointerup', () => { GUIDES = null; if (drag && drag.pscroll) { const d = drag; drag = null; if (APPMODE) APPMODE.up(d.moved ? null : d.tap); return; } if (painting) save();
   if (drag && drag.marquee) { const x0 = Math.min(drag.sx, drag.ex), x1 = Math.max(drag.sx, drag.ex), y0 = Math.min(drag.sy, drag.ey), y1 = Math.max(drag.sy, drag.ey);
     if (!drag.moved || (x1 - x0 < 6 && y1 - y0 < 6)) { if (!drag.add) { sel = null; multi.clear(); renderProps(); } drag = null; return; }
     const inside = S.objs.filter((o) => canEdit(o) && (!o.hide || showHidden) && (() => { const q = sbox(o); return q.x >= x0 && q.y >= y0 && q.x + q.w <= x1 && q.y + q.h <= y1; })());
