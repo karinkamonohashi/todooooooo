@@ -90,7 +90,13 @@ function timeNow() { const h = new Date().getHours(); return h >= 5 && h < 9 ? '
 const BGS = { '#47aba9': '海', '#6fa64a': '草', '#e9dcb8': '紙', '#4a3527': '木', '#2b2f45': '夜', '#1d1b18': '黒' };
 const UIFX = { '': 'なし', bob: 'ふわふわ', pulse: 'どきどき（お知らせ）', sway: 'ゆらゆら（つり下げ）', blink: 'ちかちか' };
 const isScreen = () => !!(S && S.screen);
-const pxW = () => (isScreen() ? devOf(S).w : S.w * TILE), pxH = () => (isScreen() ? devOf(S).h : S.h * TILE);
+// スクロール：ページの長さは「何画面ぶんか」（画面ごと）。編集中は長いページ全体、お試しはスマホの画面1つぶんの窓でスクロール
+let playScroll = 0;
+const screensOf = (P = S) => (P && P.screen && P.screens && P.screens[P.device || 'phone']) || 1;
+const pageH = () => Math.round(devOf(S).h * screensOf());
+const pxW = () => (isScreen() ? devOf(S).w : S.w * TILE), pxH = () => (isScreen() ? (mode === 'play' ? devOf(S).h : pageH()) : S.h * TILE);
+const scrollMax = () => (isScreen() ? Math.max(0, pageH() - devOf(S).h) : 0);
+const SY = () => (mode === 'play' && isScreen() ? playScroll : 0);
 function fixPage(P) {
   P.objs = (P.objs || []).filter((o) => catOf(o.id));
   if (P.screen && !P.isl) toIslandLayer(P);
@@ -511,7 +517,8 @@ function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; foamT += dt;
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = isScreen() ? S.bg || WATER : WATER; ctx.fillRect(0, 0, cv.width, cv.height);
-  const C = camOf(S), K0 = kOf(), ff = Math.floor(foamT * 8) % 16;
+  const C = camOf(S), K0 = kOf(), ff = Math.floor(foamT * 8) % 16, sy = SY();
+  ctx.save(); ctx.translate(0, -sy); // スクロール
   ctx.save(); ctx.scale(K0, K0); ctx.translate(-C.x, -C.y);
   for (let y = 0; y < S.h; y++) for (let x = 0; x < S.w; x++) {
     if (lv(x, y) < 1) continue;
@@ -528,7 +535,7 @@ function loop(now) {
     if (o.hide && (mode === 'play' || (!showHidden && o !== sel))) continue;
     if (mode === 'play' && !isOpen(o)) continue;
     const c = catOf(o.id), r = rt(o); think(o, c, r, dt);
-    items.push({ o, c, r, st: ST.get(o), L: Lof(o, c), key: c.kind === 'ui' ? 0 : r.py + (o.z || 0) });
+    items.push({ o, c, r, st: ST.get(o) + (o.fix && sy ? 1e7 : 0), L: Lof(o, c), key: c.kind === 'ui' ? 0 : r.py + (o.z || 0) }); // 画面に固定の物は、スクロール中はいちばん上
   }
   if (placing && hover && mode === 'place') { const c = catOf(placing); const gd = dims({}, c); items.push({ o: { id: placing, ghost: true, x: Math.round(hover.x - gd.w / 2), y: Math.round(hover.y - gd.h / 2) }, c, r: { px: hover.x / K0 + C.x, py: hover.y / K0 + C.y, anim: c.def, t: 0, wait: 0, state: 'idle' }, st: 1e9, L: 3, key: 0 }); }
   for (let i = FX.length - 1; i >= 0; i--) { const e = FX[i], c = catOf(e.id); e.t += dt; const f = Math.floor(e.t * c.anims.idle.fps); if (f >= c.anims.idle.n) { FX.splice(i, 1); continue; } items.push({ fx: e, c, f, st: 0, L: 1, key: e.y }); }
@@ -541,7 +548,7 @@ function loop(now) {
     if (!tinted && it.o && !it.o.ghost && /^(fire|gob-torch|goldmine-active)/.test(it.o.id)) lights.push(it);
     if (it.fx) { ctx.save(); ctx.scale(K0, K0); ctx.translate(-C.x, -C.y); drawSprite(c.anims.idle.src, c.anims.idle, it.f, Math.round(it.fx.x - c.fw / 2), Math.round(it.fx.y - c.foot), c, false, 1); ctx.restore(); continue; }
     const { o, r } = it;
-    if (c.kind === 'ui') { drawUI(o, c, o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : layerEdit === 'island' && mode !== 'play' ? 0.3 : 1); continue; }
+    if (c.kind === 'ui') { if (o.fix && sy) { ctx.save(); ctx.translate(0, sy); } drawUI(o, c, o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : layerEdit === 'island' && mode !== 'play' ? 0.3 : 1); if (o.fix && sy) ctx.restore(); continue; }
     ctx.save(); ctx.scale(K0, K0); ctx.translate(-C.x, -C.y);
     let [a, f] = o.ghost ? [animOf(c, c.def), 0] : frame(o, c, r, dt); if (!o.ghost) r.f = f;
     let src = a.src;
@@ -563,6 +570,9 @@ function loop(now) {
     ctx.restore();
   }
   if (!tinted) applyTime(tm, lights);
+  ctx.restore(); // スクロールここまで
+  if (isScreen() && mode !== 'play' && screensOf() > 1) { const H = devOf(S).h; ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.setLineDash([16, 10]); ctx.lineWidth = 3; ctx.font = '800 24px "M PLUS Rounded 1c"'; ctx.fillStyle = 'rgba(255,255,255,.9)';
+    for (let n = 1; n * H < cv.height; n++) { ctx.beginPath(); ctx.moveTo(0, n * H); ctx.lineTo(cv.width, n * H); ctx.stroke(); ctx.fillText(`↑ ${n}画面目ここまで（ここから下はスクロール）`, 16, n * H - 12); } ctx.restore(); }
   if (mode === 'place' && selection().length > 1) { const B = groupBase(selection()), g = B.box; ctx.save(); ctx.strokeStyle = 'rgba(255,207,61,.9)'; ctx.lineWidth = 2; ctx.setLineDash([3, 6]); ctx.strokeRect(g.x0 - 6, g.y0 - 6, g.x1 - g.x0 + 12, g.y1 - g.y0 + 12); ctx.setLineDash([]); ctx.fillStyle = '#ffcf3d'; ctx.strokeStyle = '#3b3346'; ctx.fillRect(g.x1 - 6, g.y1 - 6, 24, 24); ctx.strokeRect(g.x1 - 6, g.y1 - 6, 24, 24); ctx.restore(); }
   if (mode === 'place' && (sel || multi.size)) { // ペアの仲間・足した物
     const others = new Set([...multi, ...(sel ? groupOf(sel) : [])]); if (sel) others.delete(sel);
@@ -589,7 +599,7 @@ function applyTime(tm, lights) {
   if (tm === 'day') return;
   const W = cv.width, H = cv.height; ctx.save();
   const T = { morning: [['multiply', 'rgb(255,246,232)', 1], ['soft-light', 'rgba(255,214,170,0.35)', 1]], evening: [['multiply', 'rgb(240,190,186)', 0.9], ['soft-light', 'rgba(255,140,70,0.28)', 1]], night: [['multiply', 'rgb(78,92,156)', 0.92], ['screen', 'rgba(40,60,120,0.12)', 1]] }[tm] || [];
-  for (const [op, col, a] of T) { ctx.globalCompositeOperation = op; ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillRect(0, 0, W, H); }
+  for (const [op, col, a] of T) { ctx.globalCompositeOperation = op; ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillRect(0, -H, W, H * 6); }
   if (tm === 'evening' || tm === 'night') { // 火のまわりだけ明るく（ゆっくりゆらぐ）
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1;
     const C = camOf(S), k0 = kOf(); for (const it of lights) { const K = it.o.s || 1, x = (it.r.px - C.x) * k0, y = (it.r.py - C.y - 20 * K) * k0, rr = (tm === 'night' ? 150 : 100) * K * k0 * (1 + Math.sin(foamT * 2 + x) * 0.04);
@@ -688,6 +698,8 @@ function renderMemo(el) {
   $('mCopy').onclick = async () => { try { await navigator.clipboard.writeText($('mOut').value); toast('コピーしました'); } catch (e) { $('mOut').select(); toast('選んだので、Ctrl+C でコピーしてください'); } };
   $('mSend').onclick = () => openSend(true);
 }
+function fixRow(o) { return S.screen && catOf(o.id).kind === 'ui' && screensOf() > 1 ? `<div class="row"><label><input type="checkbox" onchange="window.__ise_fix(this.checked)" ${o.fix ? 'checked' : ''}> 画面に固定（スクロールしても動かない）</label></div>` : ''; }
+window.__ise_fix = (v) => { snapshot(); groupOf(sel).forEach((x) => (v ? (x.fix = 1) : delete x.fix)); save(); };
 function hideRow(o) { return S.screen ? `<div class="row"><label><input type="checkbox" onchange="window.__ise_hide(this.checked)" ${o.hide ? 'checked' : ''}> ${devOf(S).label}の画面では出さない</label></div>` : ''; }
 window.__ise_hide = (v) => { snapshot(); sel.hide = v || undefined; save(); };
 function noteLink(o) { const n = S.notes.rules.filter((r) => r.obj === o.uid).length; return `<h3>この物への指示</h3><div class="row"><button onclick="window.__ise_memo()">${n ? n + '件の指示を見る' : '指示を足す（こうしたら、こうする）'}</button></div>`; }
@@ -710,6 +722,8 @@ function renderPropsMain() {
       <h3>画面の大きさ</h3><div class="row">${Object.entries(DEVICES).map(([k, d]) => `<button data-dev2="${k}" class="${(S.device || 'phone') === k ? 'on' : ''}">${d.label}（${d.size}）</button>`).join('')}</div>
       <p>このページだけ切りかわります（上の 📱／🖥 も同じ）。物も文字も同じで、位置と大きさだけ画面ごとに覚えます。はじめて切りかえたときは自動で並べるので、あとは好きに直してください。</p><div class="row"><button onclick="window.__ise_allview('phone')" class="mini">全部のページをスマホに</button><button onclick="window.__ise_allview('pc')" class="mini">全部のページをパソコンに</button></div>
       ${S.objs.some((o) => o.hide) ? `<div class="row"><label><input type="checkbox" id="showHid" ${showHidden ? 'checked' : ''}> ${devOf(S).label}で出さない物も、うすく見せる（${S.objs.filter((o) => o.hide).length}個）</label></div>` : ''}
+      <h3>ページの長さ（スクロール）</h3>${sizeCtl('plen', screensOf(), { min: 1, max: 4, step: 0.25, unit: '画面', presets: [1, 1.5, 2, 3] })}
+      <p>1より長くすると、${devOf(S).label}でスクロールするページになります。編集中は全体が見えて、白い点線が「1画面目ここまで」です。「お試し」ではホイールかドラッグでスクロールできます。上のバーや下のボタンは、物の欄の「画面に固定」でスクロールしても動かなくなります。</p>
       <h3>島の大きさ（拡大・全部のページ共通）</h3>${zoomRow()}
       <h3>文字の種類（このページの基本）</h3><div class="row"><select id="pgFont"><option value="">アプリ共通（${esc((FONTS.find((f) => f[0] === APP.font) || FONTS[0])[1])}）</option>${FONTS.map(([f, t]) => `<option value="${f}" ${S.font === f ? 'selected' : ''}>${t}</option>`).join('')}</select><button id="pgFontAll">全部の文字をこれに</button></div>
       <h3>使い方</h3><p>左の「UI・…」の一覧から紙・リボン・ボタン・アイコンなどを置きます。<br>押すと、文字・大きさ・色を変えられます。右下の黄色い四角をドラッグで大きさを変えられます（Shift でこまかく）。<br>紙や板は、ふちをくずさずに、好きな大きさにのびます。</p>
@@ -721,6 +735,7 @@ function renderPropsMain() {
     el.querySelectorAll('[data-dev2]').forEach((b) => (b.onclick = () => setView(b.dataset.dev2)));
     if ($('showHid')) $('showHid').onchange = (e) => { showHidden = e.target.checked; };
     zoomWire(el);
+    sizeWire(el, 'plen', (v, fin) => { S.screens = S.screens || {}; S.screens[S.device || 'phone'] = Math.max(1, Math.min(4, v)); rebuildGround(); applyZoom(); if (fin) { save(); fitZoom(); } });
     $('pgFont').onchange = (e) => { snapshot(); S.font = e.target.value || undefined; afterChange(); };
     $('pgFontAll').onclick = () => { snapshot(); S.font = $('pgFont').value || undefined; S.objs.forEach((o) => delete o.font); afterChange(); toast('このページの文字を全部そろえました'); };
     el.querySelectorAll('[data-clr]').forEach((b) => (b.onclick = () => clearLayer(b.dataset.clr)));
@@ -817,7 +832,7 @@ function renderUIProps(el) {
     <h3>押したら行くページ</h3><div class="row"><select id="uLink"><option value="">なし</option>${PAGES.map((P) => `<option ${o.link === P.name ? 'selected' : ''}>${esc(P.name)}</option>`).join('')}</select></div>
     <p>「お試し」で押すと、そのページに移ります。ボタンは押したとき少し沈みます。</p>
     ${pairRow(o)}${presetRow(o)}
-    ${noteLink(o)}${hideRow(o)}
+    ${noteLink(o)}${hideRow(o)}${fixRow(o)}
     <h3>重なり</h3><div class="row"><button id="uBottom">いちばん奥</button><button id="pBack">奥へ</button><button id="pFront">手前へ</button><button id="uTop">いちばん手前</button></div>
     <p>UI部品は、あとから置いた物ほど手前に出ます（島の物より上）。</p>
     <h3>向き・ほか</h3><div class="row"><button id="pFlip" class="${o.flip ? 'on' : ''}">左右反転</button><button id="pDup">複製</button><button id="pDel" style="color:var(--acc)">削除</button></div>
@@ -946,14 +961,15 @@ function renderStageBar() {
   $('stageCount').textContent = stage.on ? `${S.objs.filter(isOpen).length}/${S.objs.length}個` : '';
   if (!sel) renderProps();
 }
-function hintText() { if (pairMode) { $('hint').textContent = `ペアにする物をクリック（${multi.size + 1}個えらんでいます）・Enter か 右クリックで決定・Esc でやめる`; return; } $('hint').textContent = isScreen() && layerEdit === 'island' && mode === 'place' && !placing ? '島レイヤー：島の物を動かす・何もない所をドラッグで見える場所を動かす' : mode === 'ground' ? 'クリック・ドラッグで地面をぬる' : mode === 'play' ? 'ボタンを押すとページを行き来できます・役割をつけた物も押せます' : placing ? `「${catOf(placing).label}」をクリックで置く（Shiftで続けて・Escでやめる）` : '物をドラッグで動かす・何もない所をドラッグで範囲を選ぶ・Ctrl+C/V でコピー'; }
+function hintText() { if (pairMode) { $('hint').textContent = `ペアにする物をクリック（${multi.size + 1}個えらんでいます）・Enter か 右クリックで決定・Esc でやめる`; return; } $('hint').textContent = isScreen() && layerEdit === 'island' && mode === 'place' && !placing ? '島レイヤー：島の物を動かす・何もない所をドラッグで見える場所を動かす' : mode === 'ground' ? 'クリック・ドラッグで地面をぬる' : mode === 'play' ? 'ボタンを押すとページを行き来できます・役割をつけた物も押せます' + (scrollMax() > 0 ? '・ホイールかドラッグでスクロール' : '') : placing ? `「${catOf(placing).label}」をクリックで置く（Shiftで続けて・Escでやめる）` : '物をドラッグで動かす・何もない所をドラッグで範囲を選ぶ・Ctrl+C/V でコピー'; }
 function setMode(m) {
   if (m === 'ground' && isScreen() && layerEdit === 'ui') setLayer('island');
   mode = m; $('modes').querySelectorAll('button').forEach((b) => b.classList.toggle('on', b.dataset.mode === m));
   $('items').hidden = m === 'ground'; $('tabs').hidden = m === 'ground'; $('colors').style.display = m === 'ground' ? 'none' : ''; $('brushes').hidden = m !== 'ground';
   $('brushes').querySelectorAll('.b').forEach((b) => b.classList.toggle('on', +b.dataset.brush === brush));
   if (m !== 'place') { placing = null; sel = null; }
-  resetRT(); hintText(); renderProps();
+  playScroll = 0; resetRT(); hintText(); renderProps();
+  if (isScreen()) { rebuildGround(); applyZoom(); }
 }
 function afterChange(ground) { setTimeout(renderStageBar); $('timeSel').value = S.time || 'day'; if (ground) rebuildGround(); document.body.classList.toggle('is-screen', isScreen()); $('mapW').value = S.w; $('mapH').value = S.h; $('tileColor').value = S.color; $('name').value = S.name; renderProps(); save(); }
 function save() { if (sel && sel.preset && S.objs.includes(sel)) pullPreset(sel); PAGES[pageI] = S; ls.set('pages', PAGES); ls.set('pageI', pageI); }
@@ -961,9 +977,9 @@ function fitZoom() { const r = $('stage').getBoundingClientRect(); zoom = Math.m
 function applyZoom() { cv.style.width = pxW() * zoom + 'px'; cv.style.height = pxH() * zoom + 'px'; $('zLabel').textContent = Math.round(zoom * 100) + '%'; }
 
 /* ---------- 操作 ---------- */
-const pos = (e) => { const r = cv.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * cv.width, y = ((e.clientY - r.top) / r.height) * cv.height; return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
+const pos = (e) => { const r = cv.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * cv.width, y = ((e.clientY - r.top) / r.height) * cv.height + SY(); return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
 const wp = (p) => { const C = camOf(S), k = kOf(), x = p.x / k + C.x, y = p.y / k + C.y; return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
-const inBox = (o, p) => { const b = box(o); if (catOf(o.id).kind === 'ui') return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.fy; const w = wp(p); return hitPixel(o, w.x, w.y); };
+const inBox = (o, p) => { if (o.fix && SY()) p = { ...p, y: p.y - SY() }; const b = box(o); if (catOf(o.id).kind === 'ui') return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.fy; const w = wp(p); return hitPixel(o, w.x, w.y); };
 // ---- そろえる補助：ドラッグ中に、画面のまんなか・はし・ほかの物のはしやまんなかに吸いつく（Ctrl を押している間は吸いつかない）----
 let GUIDES = null;
 function sbox(o) { const b = box(o); if (catOf(o.id).kind === 'ui') return { x: b.x, y: b.y, w: b.w, h: b.h }; const C = camOf(S), k = kOf(); return { x: (b.x - C.x) * k, y: (b.y + b.top - C.y) * k, w: b.w * k, h: (b.foot - b.top) * k, fx: (o.x - C.x) * k, fy: (o.y - C.y) * k }; }
@@ -1001,7 +1017,7 @@ function alignWire(el, o) {
   n('posX', 'x'); n('posY', 'y');
 }
 function hit(p) {
-  const ST = stacks(), LV = (o) => Lof(o, catOf(o.id));
+  const ST0 = stacks(), ST = { get: (o) => ST0.get(o) + (o.fix && SY() ? 1e7 : 0) }, LV = (o) => Lof(o, catOf(o.id));
   const list = S.objs.filter((o) => canEdit(o) && (mode !== 'play' || isOpen(o)) && (!o.hide || (showHidden && mode !== 'play'))).map((o) => [o, box(o)]).sort((a, b) => ST.get(b[0]) - ST.get(a[0]) || LV(b[0]) - LV(a[0]) || (b[1].fy + (b[0].z || 0)) - (a[1].fy + (a[0].z || 0)));
   const f = list.find(([o]) => inBox(o, p));
   return f ? f[0] : null;
@@ -1028,6 +1044,7 @@ cv.addEventListener('pointerdown', (e) => {
     if (ln) { const btn = [...under].reverse().find((o) => o.link === ln.link && pressedId(o.id)) || under.reverse().find((o) => o.link === ln.link && catOf(o.id).slice) || ln; PRESS = { uid: btn.uid };
       setTimeout(() => { PRESS = null; const j = PAGES.findIndex((P) => P.name === ln.link); if (j >= 0) goPage(j, true); else toast(`「${ln.link}」のページがまだありません`); }, 160); return; }
     const anyBtn = [...under].reverse().find((o) => pressedId(o.id)); if (anyBtn) { PRESS = { uid: anyBtn.uid }; setTimeout(() => (PRESS = null), 160); }
+    if (scrollMax() > 0) drag = { pscroll: true, cy: e.clientY, s0: playScroll };
     const o = hit(p); if (o && o.role) toast({ quest: '今日のクエストが開きます', rest: '休むクエストが開きます', hero: '相棒が話しかけてきます', chest: '1日1回のごほうび！', map: '地図が開きます' }[o.role]); return; }
   if (placing) { snapshot(); const o = newObj(placing, p.x, p.y); const pp = placingPreset && APP.presets.find((x) => x.pid === placingPreset); if (pp) { applyPreset(o, pp, S); o.preset = pp.pid; if (catOf(o.id).kind === 'ui') { const d = dims(o, catOf(o.id)); o.x = Math.round(p.x - d.w / 2); o.y = Math.round(p.y - d.h / 2); } } S.objs.push(o); if (!e.shiftKey) { sel = o; placing = null; placingPreset = null; renderTabs(); } afterChange(); hintText(); return; }
   // ペアにする相手を選んでいる間・Shift＋クリック：選ぶ物を足したり外したりする
@@ -1052,6 +1069,7 @@ cv.addEventListener('pointermove', (e) => {
     if (c.slice || c.virtual) { sel.w = Math.max(32, Math.round((drag.w0 + p.x - drag.px) / snap) * snap); sel.h = Math.max(c.virtual || c.slice.cy.length === 1 ? 16 : 32, Math.round((drag.h0 + p.y - drag.py) / snap) * snap); }
     else { const k = Math.max(0.25, Math.round(((drag.w0 + p.x - drag.px) / c.fw) * 4) / 4); sel.s = k; }
     drag.moved = true; }
+  else if (drag && drag.pscroll) { playScroll = Math.max(0, Math.min(scrollMax(), drag.s0 - (e.clientY - drag.cy) / zoom)); }
   else if (drag && drag.marquee) { drag.ex = p.x; drag.ey = p.y; drag.moved = true; }
   else if (drag && drag.pan) { S.cam = S.cam || {}; S.cam[S.device || 'phone'] = { x: Math.round(drag.cx - (p.x - drag.sx) / kOf()), y: Math.round(drag.cy - (p.y - drag.sy) / kOf()) }; drag.moved = true; }
   else if (drag && sel) { const q = catOf(sel.id).kind === 'ui' ? p : wp(p); sel.x = Math.round(q.x - drag.dx); sel.y = Math.round(q.y - drag.dy); snapMove(sel, e.ctrlKey || e.metaKey); RT.delete(sel.uid); const sdx = (sel.x - drag.x0) * kk(sel), sdy = (sel.y - drag.y0) * kk(sel); (drag.mates || []).forEach(([m, x0, y0]) => { m.x = Math.round(x0 + sdx / kk(m)); m.y = Math.round(y0 + sdy / kk(m)); RT.delete(m.uid); }); drag.moved = true; }
@@ -1059,7 +1077,7 @@ cv.addEventListener('pointermove', (e) => {
   const onHandle = onG || sel && mode === 'place' && catOf(sel.id).kind === 'ui' && (() => { const b = box(sel); return Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18; })();
   cv.style.cursor = mode === 'ground' ? 'crosshair' : placing ? 'copy' : onHandle ? 'nwse-resize' : hit(p) ? 'move' : isScreen() && layerEdit === 'island' && mode === 'place' ? 'grab' : 'default';
 });
-cv.addEventListener('pointerup', () => { GUIDES = null; if (painting) save();
+cv.addEventListener('pointerup', () => { GUIDES = null; if (drag && drag.pscroll) { drag = null; return; } if (painting) save();
   if (drag && drag.marquee) { const x0 = Math.min(drag.sx, drag.ex), x1 = Math.max(drag.sx, drag.ex), y0 = Math.min(drag.sy, drag.ey), y1 = Math.max(drag.sy, drag.ey);
     if (!drag.moved || (x1 - x0 < 6 && y1 - y0 < 6)) { if (!drag.add) { sel = null; multi.clear(); renderProps(); } drag = null; return; }
     const inside = S.objs.filter((o) => canEdit(o) && (!o.hide || showHidden) && (() => { const q = sbox(o); return q.x >= x0 && q.y >= y0 && q.x + q.w <= x1 && q.y + q.h <= y1; })());
@@ -1148,6 +1166,7 @@ function scaleSel(f) {
   RT.delete(o.uid);
 }
 $('stage').addEventListener('wheel', (e) => {
+  if (mode === 'play' && isScreen() && !(e.ctrlKey || e.metaKey) && scrollMax() > 0) { e.preventDefault(); playScroll = Math.max(0, Math.min(scrollMax(), playScroll + e.deltaY / zoom)); return; }
   if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault();
   const dy = e.deltaY || e.deltaX, f = Math.exp(-dy * (e.deltaMode ? 0.05 : 0.0025));
   if (e.shiftKey && (sel || (isScreen() && layerEdit === 'island'))) {
@@ -1280,8 +1299,8 @@ function encodeAll() { const keepS = S; const out = PAGES.map((P) => { S = P; re
 function pageFor(P, dev) { if (!P.screen || dev === 'both' || (P.device || 'phone') === dev) return P; const Q = deep(P); switchDevice(Q, dev); return Q; }
 function encodePage(P, dev) { const keepS = S; S = pageFor(P, dev); const out = encode(dev !== 'both'); S = keepS; return out; }
 function encode(onlyThis) {
-  const keep = ['flip', 'role', 'act', 'anim', 'tool', 'wander', 'swim', 'layer', 'z', 'pause', 'w', 'h', 's', 'text', 'ts', 'tc', 'ta', 'val', 'pad', 'fx', 'link', 'font', 'uid', 'hide', 'st', 'preset', 'grp', 'lock', 'over'];
-  return JSON.stringify({ name: S.name, ...(isScreen() ? { screen: 1, device: S.device || 'phone', bg: S.bg, size: devOf(S).size, font: S.font, cam: S.cam, island: [S.w, S.h] } : {}), time: S.time, notes: S.notes && (S.notes.memo || S.notes.rules.length) ? S.notes : undefined, w: S.w, h: S.h, color: S.color, tiles: S.tiles.map((r) => r.join('')), objs: S.objs.map((o) => {
+  const keep = ['flip', 'role', 'act', 'anim', 'tool', 'wander', 'swim', 'layer', 'z', 'pause', 'w', 'h', 's', 'text', 'ts', 'tc', 'ta', 'val', 'pad', 'fx', 'link', 'font', 'uid', 'hide', 'st', 'preset', 'grp', 'lock', 'over', 'fix'];
+  return JSON.stringify({ name: S.name, ...(isScreen() ? { screen: 1, device: S.device || 'phone', bg: S.bg, size: devOf(S).size, font: S.font, cam: S.cam, island: [S.w, S.h], screens: screensOf(), scrollHeight: pageH() / 2 } : {}), time: S.time, notes: S.notes && (S.notes.memo || S.notes.rules.length) ? S.notes : undefined, w: S.w, h: S.h, color: S.color, tiles: S.tiles.map((r) => r.join('')), objs: S.objs.map((o) => {
     const x = { id: o.id, x: Math.round(o.x), y: Math.round(o.y) }; keep.forEach((k) => { if (o[k] != null && o[k] !== false && o[k] !== '') x[k] = o[k] === true ? 1 : o[k]; });
     if (o.at && !onlyThis) { const other = Object.fromEntries(Object.entries(o.at).filter(([k]) => k !== (S.device || 'phone'))); if (Object.keys(other).length) x.at = other; }
     if (o.spd != null && o.spd !== 1) x.spd = o.spd; const u = unlockOf(o); if (u === 'lv') x.lv = o.lv || 2; if (u === 'shop') { x.price = o.price || 0; if ((o.lv || 1) > 1) x.shopLv = o.lv; } return x; }) });
