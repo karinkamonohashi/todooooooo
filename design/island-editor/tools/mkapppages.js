@@ -2,6 +2,8 @@
 // 使い方: node tools/mkapppages.js <user_pages.json>
 const fs = require('fs'), path = require('path');
 const src = JSON.parse(fs.readFileSync(process.argv[2], 'utf8'));
+// 島の拡大（送ったデータに入っていないときは、3つ目の引数で。例: 1.625）
+if (process.argv[3]) src.app.zoom = { ...(src.app.zoom || {}), phone: +process.argv[3] };
 global.window = {}; require(path.join(__dirname, '..', 'pages.js'));
 let n = 0; const uid = () => 'k' + (n++).toString(36);
 const clear = window.ISE_ALL_SAMPLES(uid).find((p) => p.name === 'お手本：クエストクリア');
