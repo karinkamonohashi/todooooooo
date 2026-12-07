@@ -281,6 +281,7 @@ function bootApp() {
     go(name, keepScroll) { const j = PAGES.findIndex((P) => P.name === name); if (j < 0) return false; pageI = j; S = PAGES[j]; resetRT(); if (!keepScroll) playScroll = 0; rebuildGround(); fitZoom(); return true; },
     setPages(list) { PAGES = list.map(fixPage); const j = PAGES.findIndex((P) => P.name === S.name); pageI = Math.max(0, j); S = PAGES[pageI]; },
     press(o) { PRESS = o ? { uid: o.uid } : null; },
+    w2s(x, y) { const C = camOf(S), K = kOf(); return { x: (x - C.x) * K, y: (y - C.y) * K }; }, // 島の上の位置 → 画面の位置
   };
   APPMODE.ready(api);
 }
