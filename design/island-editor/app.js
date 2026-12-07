@@ -113,7 +113,6 @@ const FACE = { normal: 'ui-face-normal', smile: 'ui-face-smile', calm: 'ui-face-
 const L = (t, f = 'normal') => ({ t, f });
 function greet() {
   const h = hourNow(), t = st.today, open = boardList('today').length;
-  if (st.restDays[t]) return [L('今日はおやすみの日。\nなにもしなくていいよ。', 'calm'), L('島でのんびりしてよっか。', 'calm')];
   const a = h >= 4 && h < 10 ? [L('おはよう。よく眠れたかな？', 'smile')] : h < 17 ? [L('やあ。ひと息つこう。', 'smile')] : h < 22 ? [L('おかえり。今日もおつかれさま。', 'smile')] : [L('夜ふかしさんだね。\nむりしないでね。', 'calm')];
   if (open) a.push(L(`掲示板に${open}枚あるよ。\nできそうなのからでいいよ。`)); else if (logsOn(t).length) a.push(L('今日のぶんは、ぜんぶ片づいたね。\nえらい。', 'shy')); else a.push(L('今日はなにしよっか。'));
   return a;
@@ -162,14 +161,33 @@ const PH = 1688;
 function setScreens(name, bottom) { const P = E.PAGES.find((p) => p.name === name); P.screens = { phone: Math.max(1, Math.ceil(((bottom + 60) / PH) * 100) / 100) }; }
 
 // ---- ホーム ----
-let homeLines = [], homeI = 0, tapCount = [];
-function homeDialog() {
-  if (!homeLines.length) {
-    const ib = st.inbox.shift();
-    if (ib) { save(); homeLines = inboxLines(ib); } else homeLines = greet();
-    homeI = 0;
-  }
-  return homeLines[Math.min(homeI, homeLines.length - 1)];
+// 会話の窓は、相棒（島の上のポーン）をタップしたときだけ出す。知らせがあるときは頭の上に「！」
+let homeLines = [], homeI = 0, tapCount = [], homeOpen = false, homeT = 0;
+const resting = () => !!st.restDays[st.today];
+const hasNews = () => st.inbox.length > 0 || st.greeted !== st.today;
+function openTalk(lines) { homeLines = lines; homeI = 0; homeOpen = true; keepOpen(); }
+function keepOpen() { clearTimeout(homeT); homeT = setTimeout(() => { homeOpen = false; if (E.S.name === 'ホーム') refresh(); }, 15000); }
+function closeTalk() { clearTimeout(homeT); homeOpen = false; homeLines = []; }
+function nextLines() {
+  const ib = st.inbox.shift(); if (ib) { save(); return inboxLines(ib); }
+  if (st.greeted !== st.today) { st.greeted = st.today; save(); return greet(); }
+  return [pick(chatter())];
+}
+// 「！」は歩きまわる相棒の頭の上についていく
+function followNews() {
+  if (E.S.name !== 'ホーム') return; const n = E.S.objs.find((x) => x.uid === 'news'), pw = E.S.objs.find((x) => x.id === 'u-pawn-blue'); if (!n || !pw) return;
+  const r = E.rt(pw), pb = E.box(pw), p = E.w2s(r.px, r.py - (pb.fy - pb.y) * 0.62); n.x = Math.round(p.x - 2); n.y = Math.round(p.y - 26);
+  requestAnimationFrame(followNews);
+}
+// おやすみの日：相棒は家にこもっている。話しかけても、へんな返事
+function homeAwayLine() {
+  return pick([
+    L('……\n（返事がない。寝ているみたい）', 'calm'), L('（家の中から、\nギターの音がきこえる）', 'calm'),
+    L('「いま、いいところなの。\nあとでね〜」', 'smile'), L('「……むにゃ。\nあと5ふん……」', 'calm'),
+    L('（ドアに「おやすみ中」の\n札がかかっている）', 'calm'), L('「今日はおやすみの日でしょ。\nきみも休んで〜」', 'calm'),
+    L('（パンを焼く、\nいいにおいがする）', 'calm'), L('「ちょっといま、\n編みものしてるから」', 'smile'),
+    L('（コトコト……\nなにか作っているみたい）', 'calm'), L('「るすです」\n（声がした）', 'shy'),
+  ]);
 }
 function inboxLines(ib) {
   if (ib.k === 'souvenir') { const r = pick(RKEYS); st.res[r] += 1; save(); return [L('きのうは静かな日だったね。', 'calm'), L(`散歩してたら、${RES[r].name}を拾ったよ。\nはい、おみやげ。`, 'smile')]; }
@@ -180,10 +198,11 @@ function inboxLines(ib) {
   return greet();
 }
 function buildHome() {
-  const o = from('ホーム'), d = homeDialog();
-  const dlg = byU(o, 'rigruat'); dlg.text = ''; // 文字は顔の右の広さのまんなかに、いつも同じ大きさで（長いときは折り返す）
-  o.splice(o.indexOf(dlg) + 1, 0, setOn(TXT(dlg.x + 104, dlg.y + 12, dlg.w - 150, dlg.h - 24, fold(d.t, DLG_CH), { ts: DLG_TS, tc: dlg.tc || '#f3e7c4', font: dlg.font || 'umeboshi', uid: 'dlgT' }), 'talk')); setOn(dlg, 'talk');
-  const av = byU(o, 'ebdx93h'); av.id = FACE[d.f] || FACE.normal; setOn(av, 'talk');
+  let o = from('ホーム'); const d = homeOpen ? homeLines[Math.min(homeI, homeLines.length - 1)] : null;
+  const dlg = byU(o, 'rigruat'); dlg.text = '';
+  if (!d) o = o.filter((x) => !['rigruat', 'ebdx93h'].includes(x.uid)); // 文字は顔の右の広さのまんなかに、いつも同じ大きさで（長いときは折り返す）
+  if (d) o.splice(o.indexOf(dlg) + 1, 0, setOn(TXT(dlg.x + 104, dlg.y + 12, dlg.w - 150, dlg.h - 24, fold(d.t, DLG_CH), { ts: DLG_TS, tc: dlg.tc || '#f3e7c4', font: dlg.font || 'umeboshi', uid: 'dlgT' }), 'talk')); setOn(dlg, 'talk');
+  const av = byU(o, 'ebdx93h'); if (av) { av.id = FACE[d.f] || FACE.normal; setOn(av, 'talk'); }
   byU(o, 'zsukbrw').text = `${st.days.length}日目`;
   // 下のボタン：クエスト・日誌・ショップ（文字も入れる）
   [['q53b7gt', '2b19cc6', '掲示板', 'クエスト'], ['drr6lw6', 'rf4189u', '冒険日誌', '日誌'], ['jkuuejg', 'lb1oynx', 'ショップ', 'ショップ']].forEach(([b, ic, page, label], i) => {
@@ -195,8 +214,16 @@ function buildHome() {
   const gold = byU(o, '83qje6u'); if (st.gold && st.gold <= st.today) { setOn(gold, 'gold'); gold.anim = 'shine'; } else gold.hide = 1;
   // 買った飾り
   st.deco.forEach((dd) => o.push(mk(dd.id, dd.x, dd.y, { uid: 'deco-' + dd.uid, act: /sheep|duck/.test(dd.id) ? 'wander' : undefined, wander: 50 })));
-  // 相棒（島の上のポーン）をタップしても話す
-  const pawn = o.find((x) => x.id === 'u-pawn-blue'); if (pawn) setOn(pawn, 'talk');
+  // 相棒（島の上のポーン）をタップすると話す。おやすみの日は家にこもる
+  const pawn = o.find((x) => x.id === 'u-pawn-blue'), house = byU(o, 'jxmlh8v');
+  if (resting()) {
+    o = o.filter((x) => x !== pawn); setOn(house, 'house');
+    const hb = E.box(house), p = E.w2s(hb.x + hb.w * 0.62, hb.y + hb.h * 0.12);
+    o.push(setOn(mk('ui-paper', p.x - 90, p.y - 10, { w: 130, h: 80, text: 'Zzz', st: 'body', ts: 34, uid: 'zzz' }), 'house'));
+  } else if (pawn) {
+    setOn(pawn, 'talk');
+    if (!homeOpen && hasNews()) { o.push(setOn(mk('ui-tbtn-round-red', -200, -200, { s: 0.75, text: '!', pad: 0, uid: 'news' }), 'talk')); requestAnimationFrame(followNews); }
+  }
   return o;
 }
 
@@ -230,7 +257,9 @@ function buildBoard() {
   const list = boardList(tab), slots = tab === 'later' ? list.length : list.length + 1, rows = Math.ceil(slots / 2);
   const wood = byU(keep, 'lajova2'), boardH = Math.max(1258, 75 + rows * 532 + 40); wood.h = boardH;
   const out = keep.filter((o) => o.uid !== 'uno2lxj');
-  list.forEach((q, i) => { const x = i % 2 ? 383 : 44, y = 424 + Math.floor(i / 2) * 532; out.push(...cardObjs(tpl, q, x, y, q.id)); });
+  const off = resting && tab !== 'later'; // おやすみの日は、クエストもおやすみ（紙はうすく、押してもできない）
+  list.forEach((q, i) => { const x = i % 2 ? 383 : 44, y = 424 + Math.floor(i / 2) * 532, c = cardObjs(tpl, q, x, y, q.id); if (off) c.forEach((o) => { o.alpha = 0.35; setOn(o, 'locked'); }); out.push(...c); });
+  if (off) { out.push(setOn(mk('ui-paper', 90, 470, { w: 600, h: 230, text: '', uid: 'restSign' }), 'locked'), setOn(mk(FACE.calm, 110, 500, { s: 0.55, uid: 'restSignF' }), 'locked'), setOn(TXT(250, 490, 410, 190, '今日はおやすみの日。\nクエストもおやすみ。\n相棒は家でのんびり中。', { st: 'body', uid: 'restSignT' }), 'locked')); }
   if (tab !== 'later') { const i = list.length, x = i % 2 ? 358 : 19, y = 424 + Math.floor(i / 2) * 532 + 22; out.push(setOn(mk('ui-slots', x, y, { w: 402, h: 522, text: '＋\nクエストを書く', st: 'h2', uid: 'write' }), 'write')); }
   if (tab === 'later' && !list.length) out.push(TXT(60, 560, 660, 200, 'また今度の箱は、からっぽ。\nできなかったクエストは、\nここでのんびり待っています。', { st: 'body', tc: '#f3e7c4', uid: 'empty' }));
   const foot = byU(tpl, 'uno2lxj'); foot.y = 349 + boardH + 4;
@@ -490,12 +519,19 @@ function go(name, opts = {}) { hideInput(); OV = []; BUB = []; clearTimeout(bubT
 
 /* ================= 押したとき ================= */
 function topOn(under) { for (let i = under.length - 1; i >= 0; i--) if (under[i].on) return under[i]; return null; }
-function talk() {
+// 相棒をタップ：窓をひらく／つぎのことば。窓をタップ：つぎ、最後まで読んだら閉じる
+function talk(_, o) {
+  if (resting()) { closeTalk(); return refresh(); }
+  const fromPawn = o && (o.id === 'u-pawn-blue' || o.uid === 'news');
   const now = Date.now(); tapCount = tapCount.filter((t) => now - t < 4000); tapCount.push(now);
-  if (tapCount.length >= 6) { tapCount = []; homeLines = [L('さっきからつんつんしてる？\nくすぐったいよ。', 'shy')]; homeI = 0; return refresh(); }
-  if (homeI < homeLines.length - 1) homeI++; else { homeLines = [pick(chatter())]; homeI = 0; }
+  if (fromPawn && tapCount.length >= 6) { tapCount = []; openTalk([L('さっきからつんつんしてる？\nくすぐったいよ。', 'shy')]); return refresh(); }
+  if (!homeOpen) openTalk(nextLines());
+  else if (homeI < homeLines.length - 1) { homeI++; keepOpen(); }
+  else if (fromPawn) openTalk(nextLines());
+  else closeTalk();
   refresh();
 }
+function houseTalk(_, o) { if (homeOpen && o && o.uid !== 'zzz' && o.id !== 'b-house2-blue') { closeTalk(); return refresh(); } openTalk([homeAwayLine()]); refresh(); }
 function clearQuest() {
   const q = st.quests.find((x) => x.id === cur); if (!q) return;
   // ハンコ → クエストクリアの画面
@@ -568,27 +604,32 @@ function placeDeco(id) {
   }
   return null;
 }
+function unrest() { delete st.restDays[st.today]; closeTalk(); save(); refresh(); say('よーし、ちょっとだけ動こっか。\nむりはしないでね。', 'smile', 2400); }
 const ACT = {
   noop() {},
   go(p) { if (p === 'クエストを書く') newDraft(); go(p); },
-  talk, music() { st.music = !st.music; save(); Music.set(st.music); refresh(); say(st.music ? '♪ 小さく流すね。' : '音を止めたよ。', 'calm', 1600); },
+  talk, house: houseTalk, music() { st.music = !st.music; save(); Music.set(st.music); refresh(); say(st.music ? '♪ 小さく流すね。' : '音を止めたよ。', 'calm', 1600); },
   settings() { openSettings(); },
-  gold() { const r = pick(RKEYS), n = 2 + Math.floor(Math.random() * 2); st.res[r] += n; st.gold = addDays(st.today, 2 + Math.floor(Math.random() * 3)); save(); homeLines = [L(`あ、光ってる石！\n${RES[r].name}が${n}つとれたよ。`, 'wow'), L('また何日かしたら、\n見つかるかも。', 'smile')]; homeI = 0; refresh(); },
+  gold() { const r = pick(RKEYS), n = 2 + Math.floor(Math.random() * 2); st.res[r] += n; st.gold = addDays(st.today, 2 + Math.floor(Math.random() * 3)); save(); openTalk(resting() ? [L(`（光る石から、${RES[r].name}が${n}つ出てきた）`, 'calm')] : [L(`あ、光ってる石！\n${RES[r].name}が${n}つとれたよ。`, 'wow'), L('また何日かしたら、\n見つかるかも。', 'smile')]); refresh(); },
   tab(k) { st.tab = k; E.scroll = 0; refresh(); },
   card(id) { cur = id; go('クエストの紙'); E.S.objs.filter((o) => o.zx != null).forEach((o) => anim(o.uid, { zs: [0.55, 1], alpha: [0.2, 1] }, 280)); },
   write() { newDraft(); go('クエストを書く'); },
   // おやすみは、掲示板の「今日は休む」ひとつから（券もここで使う）。印はどこでも相棒の寝顔
+  locked() {
+    modal({ title: 'おやすみ中', face: 'calm', text: '今日はおやすみの日だから、\nクエストはできないよ。', buttons: [{ text: 'このまま休む', yellow: true, wide: true }, { text: 'やっぱり少し動く', wide: true }] });
+    modal.cur.done = (i) => { closeModal(); if (i === 1) unrest(); };
+  },
   rest() {
     const t = st.today, resting = !!st.restDays[t], tk = st.tickets > 0 && !st.nextRest;
     const btns = resting ? [{ text: 'このまま休む', yellow: true, wide: true }, { text: 'やっぱり少し動く', wide: true }] : [{ text: '今日を休みの日にする', yellow: true, wide: true }];
     if (tk) btns.push({ text: `おやすみ券で、明日を休みに（${st.tickets}枚）`, wide: true });
     btns.push({ text: 'やめる', wide: true });
-    const text = resting ? 'いまはおやすみ中。\nゆっくりしてね。' : '今日は休みの日にする？\n休んでも、1日に数えるよ。' + (st.nextRest ? '\n（明日はおやすみ券の日）' : '');
+    const text = resting ? 'いまはおやすみ中。\n相棒は家でのんびりしてるよ。' : '今日は休みの日にする？\nクエストもおやすみになって、\n相棒は家にこもるよ。' + (st.nextRest ? '\n（明日はおやすみ券の日）' : '');
     modal({ title: 'おやすみ', face: 'calm', text, buttons: btns });
     modal.cur.done = (i) => {
       const b = btns[i].text; closeModal();
-      if (b === '今日を休みの日にする') { st.restDays[t] = true; st.res.m += 1; save(); refresh(); say('いいね、ゆっくりしよ。\n（肉をひとつ置いておくね）', 'calm', 3000); }
-      else if (b === 'やっぱり少し動く') { delete st.restDays[t]; save(); refresh(); }
+      if (b === '今日を休みの日にする') { st.restDays[t] = true; if (st.restGift !== t) { st.res.m += 1; st.restGift = t; } closeTalk(); save(); refresh(); say('いいね、ゆっくりしよ。家にいるね。\n（肉をひとつ置いておくね）', 'calm', 3000); }
+      else if (b === 'やっぱり少し動く') unrest();
       else if (b.startsWith('おやすみ券')) { st.tickets--; st.nextRest = addDays(t, 1); save(); refresh(); say('明日はおやすみね。\nたのしみ。', 'shy'); }
     };
   },
