@@ -62,6 +62,20 @@ const starsTxt = (n) => '★'.repeat(n) + '☆'.repeat(8 - n);
 const priceList = (p) => RKEYS.filter((k) => p[k] > 0).map((k) => [k, p[k]]);
 const canPay = (p) => RKEYS.every((k) => (st.res[k] || 0) >= (p[k] || 0));
 const pay = (p) => RKEYS.forEach((k) => (st.res[k] -= p[k] || 0));
+// 会話の折り返し：1行 n 文字まで。区切りやすい所（、。ね よ）で折る
+const DLG_TS = 34, DLG_CH = 14;
+function fold(text, n) {
+  const out = [];
+  String(text).split('\n').forEach((ln) => {
+    while (ln.length > n) {
+      const k = Math.ceil(ln.length / n), target = Math.ceil(ln.length / k); let cut = -1; // 行の長さがそろうように、まんなかに近い区切りで折る
+      for (let i = Math.max(2, target - 6); i <= Math.min(n, ln.length - 1); i++) if ('、。！？!?'.includes(ln[i - 1]) && (cut < 0 || Math.abs(i - target) < Math.abs(cut - target))) cut = i;
+      if (cut < 0) cut = Math.min(n, target); out.push(ln.slice(0, cut)); ln = ln.slice(cut);
+    }
+    if (ln) out.push(ln);
+  });
+  return out.slice(0, 3).join('\n');
+}
 function wrap(s, n, max) { const out = []; let t = String(s); while (t.length && out.length < max) { out.push(t.slice(0, n)); t = t.slice(n); } if (t.length) out[max - 1] = out[max - 1].slice(0, n - 1) + '…'; return out.join('\n'); }
 
 /* ================= 日付が変わったとき ================= */
@@ -103,12 +117,25 @@ function greet() {
 }
 function chatter() {
   const a = [L('島の空気、きもちいいね。', 'calm'), L('ひつじって、ずっと草食べてるよね。', 'smile'), L('ゴブリンくん、あれでもやさしいんだよ。'), L('無理な日は、休むのも冒険のうち。', 'calm')];
+  if (Math.random() < 0.35) a.push(pick(meta()));
   if (bondLv() >= 2) a.push(L('きみと冒険するの、けっこう好きだよ。', 'shy'));
   if (bondLv() >= 3) a.push(L('ねえ、今日のきみ、ちょっといい顔してる。', 'smile'));
   if (st.deco.length >= 3) a.push(L('この島、ちょっとずつ\nにぎやかになってきたね。', 'smile'));
   if (st.job === 'study') a.push(L('勉強って、見えないところで\nちゃんと積もってるよ。'));
   if (st.job === 'work') a.push(L('はたらくの、おつかれさま。\nここでは肩の力ぬいてね。', 'calm'));
   if (st.job === 'home') a.push(L('家のことって、終わりがないよね。\nだから少しでも、えらい。'));
+  return a;
+}
+// ときどきのメタ発言（画面の向こうのきみに気づいている相棒）
+function meta() {
+  const h = hourNow(), a = [
+    L('この島、画面の外にも\n続いてるのかな。', 'calm'), L('ねえ、いま画面の前で\nどんな顔してる？', 'smile'),
+    L('タップされると、ちょっとだけ\nくすぐったいんだよ。', 'shy'), L('アプリを閉じても、\nちゃんとここで待ってるね。', 'calm'),
+    L('通知でせかしたりしないから、\n安心してね。', 'smile'), L('ボクのセリフ、だれかが\n考えてるらしいよ。', 'wow'),
+    L('スマホばっかり見てない？\n…ここはいいけど。', 'shy'), L('きみの指、けっこう\nあったかいね。', 'shy'),
+  ];
+  if (h >= 0 && h < 4) a.push(L('こんな時間にアプリ開くなんて。\n眠れないの？', 'worry'));
+  if ((st.opens || 0) >= 4) a.push(L(`今日これで${st.opens}回目だね。\n会いに来てくれたの？`, 'shy'));
   return a;
 }
 function reaction(star, q) {
@@ -151,7 +178,8 @@ function inboxLines(ib) {
 }
 function buildHome() {
   const o = from('ホーム'), d = homeDialog();
-  const dlg = byU(o, 'rigruat'); dlg.text = d.t; dlg.ta = 'left'; dlg.pad = 170; // 相棒の顔に文字がかからないよう、顔の右から書く setOn(dlg, 'talk');
+  const dlg = byU(o, 'rigruat'); dlg.text = ''; // 文字は顔の右の広さのまんなかに、いつも同じ大きさで（長いときは折り返す）
+  o.splice(o.indexOf(dlg) + 1, 0, setOn(TXT(dlg.x + 160, dlg.y + 12, dlg.w - 190, dlg.h - 24, fold(d.t, DLG_CH), { ts: DLG_TS, tc: dlg.tc || '#f3e7c4', font: dlg.font || 'umeboshi', uid: 'dlgT' }), 'talk')); setOn(dlg, 'talk');
   const av = byU(o, 'ebdx93h'); av.id = FACE[d.f] || FACE.normal; setOn(av, 'talk');
   byU(o, 'zsukbrw').text = `${st.days.length}日目`;
   // 下のボタン：クエスト・日誌・ショップ（文字も入れる）
@@ -562,13 +590,19 @@ function openLetter(ym) {
   const text = !any ? `${M}月は、まだこれから。\nゆっくりいこうね。` : `${M}月は「${GENRES[top[0]].name}」に\nいちばん力を使ったね。\n${rests ? 'ちゃんと休んだ日もあった。\nそれも大事な冒険だよ。' : '休むのも、わすれないでね。'}`;
   modal({ title: `${M}月のふりかえり`, face: 'smile', text, buttons: [{ text: 'ありがとう', yellow: true }], h: 600 });
 }
+function openMusic() {
+  const cur = st.music ? (st.track == null ? 'auto' : st.track) : 'off';
+  const list = [{ k: 'auto', text: '時間帯でかわる' }, ...TRACKS.map((t, i) => ({ k: i, text: t.name })), { k: 'off', text: '音なし' }];
+  modal({ title: '音楽', face: 'calm', text: 'どれにする？\n（いまは仮の音。曲はあとで入れかえるよ）', buttons: list.map((x) => ({ text: (x.k === cur ? '♪ ' : '') + x.text, wide: true, yellow: x.k === cur })) });
+  modal.cur.done = (i) => { const x = list[i]; if (x.k === 'off') st.music = false; else { st.music = true; st.track = x.k; } save(); Music.set(st.music); closeModal(); if (st.music) say(`「${x.text}」にしたよ。`, 'calm', 1600); };
+}
 function openSettings() {
   const lv = bondLv(), hearts = '♥'.repeat(lv) + '♡'.repeat(Math.max(0, BOND.length - lv));
   modal({ title: '設定', text: `なかよし度　${hearts}\n日付は朝${DAY_START}時に変わります。`, buttons: [
-    { text: st.music ? '音楽：オン' : '音楽：オフ', wide: true }, { text: 'ふだんのことを答えなおす', wide: true },
+    { text: '音楽をえらぶ', wide: true }, { text: 'ふだんのことを答えなおす', wide: true },
     { text: '次の日にすすめる（お試し）', wide: true }, { text: 'お試しの記録を入れる', wide: true }, { text: 'はじめからにする', wide: true, red: true }, { text: '閉じる', wide: true, yellow: true }], h: 1000 });
   modal.cur.done = (i) => {
-    if (i === 0) { closeModal(); return ACT.music(); }
+    if (i === 0) { closeModal(); return openMusic(); }
     if (i === 1) { closeModal(); return askJob(); }
     if (i === 2) { st.dayOff = (st.dayOff || 0) + 1; rollover(); homeLines = []; closeModal(); return go('ホーム'); }
     if (i === 3) { sampleData(); closeModal(); return say('先月と今月に、お試しの記録を入れたよ。\n日誌で見てみて。', 'smile', 3000); }
@@ -583,15 +617,24 @@ function sampleData() {
 }
 
 /* ================= 音（まだ決まっていないので、おだやかな仮の音） ================= */
+// 曲：あとで送ってもらう音楽ファイルは src に入れれば、そのまま選べるようになる（src がないものは仮の音）
+const TRACKS = [
+  { name: 'ぽろん（あさ）', scale: [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3], gap: 1400, len: 2.4 },
+  { name: 'ゆうぐれ', scale: [220, 261.6, 293.7, 329.6, 392, 440], gap: 1900, len: 3.2 },
+  { name: 'よる（しずか）', scale: [196, 220, 261.6, 293.7, 329.6], gap: 2600, len: 4 },
+];
 const Music = (() => {
-  let ac = null, timer = 0, on = false; const scale = [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3];
+  let ac = null, timer = 0, on = false, scale = TRACKS[0].scale, T = TRACKS[0], audio = null;
   function note(f, t, d, v) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.1); }
-  function step() { if (!on) return; const t = ac.currentTime; note(pick(scale), t, 2.4, 0.035); if (Math.random() < 0.4) note(pick(scale) / 2, t + 0.6, 3, 0.025); timer = setTimeout(step, 1400 + Math.random() * 1600); }
-  return { set(v) { on = v; clearTimeout(timer); if (!v) return; try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); step(); } catch (e) {} } };
+  function step() { if (!on) return; const t = ac.currentTime; note(pick(scale), t, T.len, 0.035); if (Math.random() < 0.4) note(pick(scale) / 2, t + 0.6, 3, 0.025); timer = setTimeout(step, T.gap + Math.random() * T.gap); }
+  function pickTrack() { const i = st.track == null ? 'auto' : st.track; if (i !== 'auto') return TRACKS[i] || TRACKS[0]; const h = hourNow(); return h >= 4 && h < 16 ? TRACKS[0] : h < 20 ? TRACKS[1] : TRACKS[2]; }
+  return { set(v) { on = v; clearTimeout(timer); if (audio) { audio.pause(); audio = null; } if (!v) return; T = pickTrack(); scale = T.scale || scale;
+    if (T.src) { try { audio = new Audio(T.src); audio.loop = true; audio.volume = 0.4; audio.play().catch(() => {}); } catch (e) {} return; }
+    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); step(); } catch (e) {} } };
 })();
 
 /* ================= つなぐ ================= */
-load(); rollover();
+load(); rollover(); st.opens = st.openDay === st.today ? (st.opens || 0) + 1 : 1; st.openDay = st.today; save();
 window.ISE_APP = {
   pages: deep(TPL.pages), app: TPL.app,
   need: new Set([...TPL.pages.flatMap((P) => P.objs.map((o) => o.id)), ...DECOS.map((d) => d.id), 'dead', 'res-m', 'res-w', 'res-g']),
@@ -600,5 +643,5 @@ window.ISE_APP = {
   down(under) { const o = topOn(under); if (o && /btn|tbtn/.test(o.id)) E.press(o); },
   up(tap) { setTimeout(() => E.press(null), 110); if (!tap) return; const under = OV.length ? tap.under.filter((o) => OV.includes(o) || o.fix) : tap.under, o = topOn(under); if (!o) return; const f = ACT[o.on]; if (f) f(o.arg, o, tap.p); },
 };
-window.__todo = { get st() { return st; }, ACT, refresh, go, rollover, get E() { return E; } };
+window.__todo = { get st() { return st; }, ACT, refresh, go, rollover, say, openMusic, get E() { return E; } };
 })();
