@@ -384,7 +384,7 @@ function think(o, c, r, dt) {
       if (Math.hypot(o.x - r.px, o.y - r.py) > 80 && clearLine(r.px, r.py, o.x, o.y, L, o.swim, o)) r.target = [o.x, o.y];
       for (let k = 0; k < 20 && !r.target; k++) { const an = Math.random() * 6.28, dd = 90 + Math.random() * 90, tx = r.px + Math.cos(an) * dd, ty = r.py + Math.sin(an) * dd * 0.7; if (walkable(tx, ty, L, o.swim, o) && clearLine(r.px, r.py, tx, ty, L, o.swim, o)) r.target = [tx, ty]; }
       if (!r.target) r.target = [r.px, r.py + 1]; } else if (r.fightT < dieDur()) setAnim(r, idleAnim(o, c, r)); return; }
-  if (c.worker && !r.carry && (r.state === 'walk' || r.state === 'idle')) {
+  if (c.worker && !(APPMODE && APPMODE.peace) && !r.carry && (r.state === 'walk' || r.state === 'idle')) { // アプリでは、ゴブリンをたおさない
     const g = S.objs.find((b) => b !== o && /^gob-/.test(b.id) && isOpen(b) && !b.hide && (() => { const q = RT.get(b.uid); return q && !['hit', 'dying', 'gone'].includes(q.state) && Math.hypot(q.px - r.px, (q.py - r.py) * 1.4) < 60; })());
     if (g) { const q = RT.get(g.uid); r.state = 'fight'; r.job = null; r.fightT = 0.9 + dieDur(); r.flip = q.px < r.px; setAnim(r, c.anims.work_knife ? 'work_knife' : c.def);
       q.state = 'hit'; q.hitWait = 0.9; q.flip = r.px < q.px; FX.push({ id: 'fx-dust-01', x: (r.px + q.px) / 2, y: q.py + 4, t: 0 }); return; }

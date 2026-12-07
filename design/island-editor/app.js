@@ -109,7 +109,7 @@ function rollover() {
 }
 
 /* ================= 相棒のことば ================= */
-const FACE = { normal: 'ui-face-normal', smile: 'ui-face-smile', calm: 'ui-face-calm', wow: 'ui-face-wow', worry: 'ui-face-worry', shy: 'ui-face-shy' };
+const FACE = { goblin: 'ui-face-goblin', normal: 'ui-face-normal', smile: 'ui-face-smile', calm: 'ui-face-calm', wow: 'ui-face-wow', worry: 'ui-face-worry', shy: 'ui-face-shy' };
 const L = (t, f = 'normal') => ({ t, f });
 function greet() {
   const h = hourNow(), t = st.today, open = boardList('today').length;
@@ -118,7 +118,7 @@ function greet() {
   return a;
 }
 function chatter() {
-  const a = [L('島の空気、きもちいいね。', 'calm'), L('ひつじって、ずっと草食べてるよね。', 'smile'), L('ゴブリンくん、あれでもやさしいんだよ。'), L('無理な日は、休むのも冒険のうち。', 'calm')];
+  const a = [L('島の空気、きもちいいね。', 'calm'), L('ひつじって、ずっと草食べてるよね。', 'smile'), L('ゴブリンくん、いちおう敵なんだけどね。\nなんか、にくめないんだよね。', 'smile'), L('無理な日は、休むのも冒険のうち。', 'calm')];
   if (Math.random() < 0.35) a.push(pick(meta()));
   if (bondLv() >= 2) a.push(L('きみと冒険するの、けっこう好きだよ。', 'shy'));
   if (bondLv() >= 3) a.push(L('ねえ、今日のきみ、ちょっといい顔してる。', 'smile'));
@@ -163,10 +163,9 @@ const PH = 1688;
 function setScreens(name, bottom) { const P = E.PAGES.find((p) => p.name === name); P.screens = { phone: Math.max(1, Math.ceil(((bottom + 60) / PH) * 100) / 100) }; }
 
 // ---- ホーム ----
-// 会話の窓は、相棒（島の上のポーン）をタップしたときだけ出す。知らせがあるときは頭の上に「！」
+// 会話の窓は、相棒（島の上のポーン）かゴブリンをタップしたときだけ出す
 let homeLines = [], homeI = 0, tapCount = [], homeOpen = false, homeT = 0;
 const resting = () => !!st.restDays[st.today];
-const hasNews = () => st.inbox.length > 0 || st.greeted !== st.today;
 function openTalk(lines) { homeLines = lines; homeI = 0; homeOpen = true; keepOpen(); }
 function keepOpen() { clearTimeout(homeT); homeT = setTimeout(() => { homeOpen = false; if (E.S.name === 'ホーム') refresh(); }, 15000); }
 function closeTalk() { clearTimeout(homeT); homeOpen = false; homeLines = []; }
@@ -175,11 +174,29 @@ function nextLines() {
   if (st.greeted !== st.today) { st.greeted = st.today; save(); return greet(); }
   return [pick(chatter())];
 }
-// 「！」は歩きまわる相棒の頭の上についていく
-function followNews() {
-  if (E.S.name !== 'ホーム') return; const n = E.S.objs.find((x) => x.uid === 'news'), pw = E.S.objs.find((x) => x.id === 'u-pawn-blue'); if (!n || !pw) return;
-  const r = E.rt(pw), pb = E.box(pw), p = E.w2s(r.px, r.py - (pb.fy - pb.y) * 0.62); n.x = Math.round(p.x - 2); n.y = Math.round(p.y - 26);
-  requestAnimationFrame(followNews);
+// ゴブリン：ほんとうは相棒の敵。無口だけど、ひょうきんでにくめない。たまに相棒がつっこむ
+const G = (t) => L(t, 'goblin');
+function gobLines() {
+  const h = hourNow(), away = resting(), a = [
+    [G('……。')], [G('……。')], [G('……ギッ。')],
+    [G('……見るな。\n……いや、見てもいい。')],
+    [G('……この島は、\nいずれオレのものだ。'), L('はいはい。\nまずは草むしりからね。', 'smile')],
+    [G('……たいまつ、あったかい。\n……あたるか？'), L('……あ、ほんとだ。あったかい。\n敵なのに。', 'calm')],
+    [G('……クエスト？\n……オレは、やらない。'), L('ゴブリンくんは、\n見てるだけだもんね。', 'smile')],
+    [G('……ひつじ、数えてた。\n……ねむくなった。')],
+    [G('……あいつには、\nないしょだぞ。'), L('きこえてるよー。', 'smile')],
+    [G('……今日の作戦。\n……ひるね。')],
+    [G('……フッ。\n（決めポーズをしている）'), L('……いまの、なに？', 'wow')],
+    [G('……べつに、\nなかよくしにきたわけじゃない。')],
+  ];
+  if (logsOn(st.today).length) a.push([G('……きみ、がんばってるな。\n……敵ながら。'), L('でしょ？\nボクの自慢なんだから。', 'shy')]);
+  if (st.deco.length >= 2) a.push([G('……島、にぎやかになった。\n……きらいじゃない。')]);
+  if (h >= 21 || h < 4) a.push([G('……夜は、オレの時間。\n……でも、ねむい。')]);
+  // おやすみの日は相棒が家にいるので、ふだんのつっこみはなし（家の中からの声だけ）
+  if (away) { a.forEach((x, i) => { if (x[1] && x[1].f !== 'goblin') a[i] = [x[0]]; }); a.push([G('……あいつ、いない。\n……チャンス。'), G('……なにも、しないけど。')], [G('……しずか。\n……ちょっと、さみしい。'), L('（家の中から）\n「きこえてるよー」', 'smile')]); }
+  const pickA = pick(a);
+  // 相棒のつっこみは、ときどき（いつもだとうるさい）
+  return pickA.length > 1 && pickA[1].f !== 'goblin' && Math.random() < 0.4 ? [pickA[0]] : pickA;
 }
 // おやすみの日：相棒は家にこもっている。話しかけても、へんな返事
 function homeAwayLine() {
@@ -224,8 +241,8 @@ function buildHome() {
     o.push(setOn(mk('ui-paper', p.x - 90, p.y - 10, { w: 130, h: 80, text: 'Zzz', st: 'body', ts: 34, uid: 'zzz' }), 'house'));
   } else if (pawn) {
     setOn(pawn, 'talk');
-    if (!homeOpen && hasNews()) { o.push(setOn(mk('ui-tbtn-round-red', -200, -200, { ...BANG, uid: 'news' }), 'talk')); requestAnimationFrame(followNews); }
   }
+  const gob = byU(o, 'bc44le4'); if (gob) setOn(gob, 'gob');
   return o;
 }
 
@@ -523,17 +540,16 @@ function go(name, opts = {}) { hideInput(); OV = []; BUB = []; clearTimeout(bubT
 function topOn(under) { for (let i = under.length - 1; i >= 0; i--) if (under[i].on) return under[i]; return null; }
 // 相棒をタップ：窓をひらく／つぎのことば。窓をタップ：つぎ、最後まで読んだら閉じる
 function talk(_, o) {
-  if (resting()) { closeTalk(); return refresh(); }
-  const fromPawn = o && (o.id === 'u-pawn-blue' || o.uid === 'news');
+  const fromPawn = o && o.id === 'u-pawn-blue';
+  if (!fromPawn) { if (homeOpen && homeI < homeLines.length - 1) { homeI++; keepOpen(); } else closeTalk(); return refresh(); } // 窓をタップ：つぎ／閉じる
   const now = Date.now(); tapCount = tapCount.filter((t) => now - t < 4000); tapCount.push(now);
   if (fromPawn && tapCount.length >= 6) { tapCount = []; openTalk([L('さっきからつんつんしてる？\nくすぐったいよ。', 'shy')]); return refresh(); }
-  if (!homeOpen) openTalk(nextLines());
-  else if (homeI < homeLines.length - 1) { homeI++; keepOpen(); }
-  else if (fromPawn) openTalk(nextLines());
-  else closeTalk();
+  if (homeOpen && homeLines[homeI] && homeLines[homeI].f !== 'goblin' && homeI < homeLines.length - 1) { homeI++; keepOpen(); }
+  else openTalk(nextLines());
   refresh();
 }
-function houseTalk(_, o) { if (homeOpen && o && o.uid !== 'zzz' && o.id !== 'b-house2-blue') { closeTalk(); return refresh(); } openTalk([homeAwayLine()]); refresh(); }
+function houseTalk() { openTalk([homeAwayLine()]); refresh(); }
+function gobTalk() { openTalk(gobLines()); refresh(); }
 function clearQuest() {
   const q = st.quests.find((x) => x.id === cur); if (!q) return;
   // ハンコ → クエストクリアの画面
@@ -610,7 +626,7 @@ function unrest() { delete st.restDays[st.today]; closeTalk(); save(); refresh()
 const ACT = {
   noop() {},
   go(p) { if (p === 'クエストを書く') newDraft(); go(p); },
-  talk, house: houseTalk, music() { st.music = !st.music; save(); Music.set(st.music); refresh(); say(st.music ? '♪ 小さく流すね。' : '音を止めたよ。', 'calm', 1600); },
+  talk, house: houseTalk, gob: gobTalk, music() { st.music = !st.music; save(); Music.set(st.music); refresh(); say(st.music ? '♪ 小さく流すね。' : '音を止めたよ。', 'calm', 1600); },
   settings() { openSettings(); },
   gold() { const r = pick(RKEYS), n = 2 + Math.floor(Math.random() * 2); st.res[r] += n; st.gold = addDays(st.today, 2 + Math.floor(Math.random() * 3)); save(); openTalk(resting() ? [L(`（光る石から、${RES[r].name}が${n}つ出てきた）`, 'calm')] : [L(`あ、光ってる石！\n${RES[r].name}が${n}つとれたよ。`, 'wow'), L('また何日かしたら、\n見つかるかも。', 'smile')]); refresh(); },
   tab(k) { st.tab = k; E.scroll = 0; refresh(); },
@@ -715,6 +731,7 @@ const Music = (() => {
 /* ================= つなぐ ================= */
 load(); rollover(); st.quests.forEach((q) => { if (!q.created) q.created = st.today; }); st.opens = st.openDay === st.today ? (st.opens || 0) + 1 : 1; st.openDay = st.today; save();
 window.ISE_APP = {
+  peace: true, // 村人がゴブリンをたおして肉にする動きはなし（ゴブリンも島の住人）
   pages: deep(TPL.pages), app: TPL.app,
   need: new Set([...TPL.pages.flatMap((P) => P.objs.map((o) => o.id)), ...DECOS.map((d) => d.id), 'dead', 'res-m', 'res-w', 'res-g']),
   ready(api) { E = api; go('ホーム'); requestAnimationFrame(applyAnims); if (st.music) document.addEventListener('pointerdown', () => Music.set(true), { once: true });
