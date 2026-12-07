@@ -594,6 +594,7 @@ const Music = (() => {
 load(); rollover();
 window.ISE_APP = {
   pages: deep(TPL.pages), app: TPL.app,
+  need: new Set([...TPL.pages.flatMap((P) => P.objs.map((o) => o.id)), ...DECOS.map((d) => d.id), 'dead', 'res-m', 'res-w', 'res-g']),
   ready(api) { E = api; go('ホーム'); requestAnimationFrame(applyAnims); if (st.music) document.addEventListener('pointerdown', () => Music.set(true), { once: true });
     setInterval(() => { if (rollover()) { homeLines = []; if (E.S.name === 'ホーム') refresh(); } }, 60e3); },
   down(under) { const o = topOn(under); if (o && /btn|tbtn/.test(o.id)) E.press(o); },
