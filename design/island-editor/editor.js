@@ -1345,7 +1345,17 @@ $('sendGo').onclick = async () => {
     const note = $('sendNote').value.trim();
     const list = PAGES.filter((P) => sendSel.has(P.name)); if (!list.length) { $('sendStatus').textContent = '送るページを1つ以上えらんでください'; b.disabled = false; return; }
     const devTxt = { phone: 'スマホの画面だけ', pc: 'パソコンの画面だけ', both: 'スマホとパソコンの両方' }[sendDev], views = list.map((P) => pageFor(P, sendDev));
-    const text = `【島づくりエディタ】${list.length}ページ（${list.map((P) => P.name).join('・')}）・${devTxt}${note ? '\n→ ' + note : ''}\n\n${views.map(rulesText).join('\n\n')}\n\n共通スタイル・マイ部品：${encodeApp()}\n\n[${list.map((P) => encodePage(P, sendDev)).join(',\n')}]`;
+    // Claude へ送れる文章は 4KB まで。ページのデータは JSON ファイルにしてエディタのファイル置き場（assets）に置き、文章ではその場所を伝える
+    const full = `{"tool":"island-editor","sent":${JSON.stringify(new Date().toISOString())},"device":${JSON.stringify(sendDev)},"note":${JSON.stringify(note)},"rules":${JSON.stringify(views.map(rulesText))},"app":${encodeApp()},"pages":[${list.map((P) => encodePage(P, sendDev)).join(',')}]}`;
+    let where = '';
+    const AS = window.claude && window.claude.use ? await window.claude.use('assets').catch(() => null) : null;
+    if (AS) { $('sendStatus').textContent = 'ページのデータを置いています…'; const up = await AS.upload(new Blob([full], { type: 'application/json' }), { type: 'application/json' }); where = `\nページのデータ（JSON・${Math.round(up.sizeBytes / 1024)}KB）：アセット ${up.id}\nこのファイルに、ページの見た目・置いた物・動き・メモと指示・共通スタイルが全部入っています。`; }
+    else { $('sendStatus').textContent = 'ここではファイルを置けません。「💾 保存」→「全部をファイルに書き出す」で書き出して、チャットに添付してください'; b.disabled = false; return; }
+    const enc = new TextEncoder(), cut = (t, n) => { n = Math.max(120, n); while (enc.encode(t).length > n && t.length > 8) t = t.slice(0, Math.floor(t.length * 0.9)) + '…'; return t; };
+    const head = cut(`【島づくりエディタ】${list.length}ページ（${list.map((P) => P.name).join('・')}）・${devTxt}${note ? '\n→ ' + note : ''}${where}`, 2200);
+    const memo = views.map(rulesText).join('\n\n');
+    const text = head + (memo ? '\n\n' + cut(memo, 3900 - enc.encode(head).length) : '');
+    $('sendStatus').textContent = '送信中…';
     await CM.sendToClaude({ anchor: await CM.anchorFor($('stage')), text });
     $('sendBox').hidden = true; toast('Claude に送りました');
   } catch (e) { $('sendStatus').textContent = '送れませんでした（' + ((e && e.code) || 'error') + '）'; }
