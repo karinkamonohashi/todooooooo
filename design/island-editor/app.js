@@ -149,6 +149,8 @@ function reaction(star, q) {
 /* ================= 部品を作る小道具 ================= */
 let UID = 0;
 function mk(id, x, y, more = {}) { return { uid: more.uid || 'a' + (UID++).toString(36), id, x: Math.round(x), y: Math.round(y), flip: false, ...more }; }
+// 「！」はどこでも同じ見た目（赤い丸に白い！。日誌のふりかえりの印にそろえる）
+const BANG = { s: 0.75, text: '!', ts: 30, tc: '#fff', pad: 0 };
 const TXT = (x, y, w, h, text, more = {}) => mk('ui-text', x, y, { w, h, text, ...more });
 function from(name) { return deep(tplOf(name).objs); }
 const byU = (objs, uid) => objs.find((o) => o.uid === uid);
@@ -222,7 +224,7 @@ function buildHome() {
     o.push(setOn(mk('ui-paper', p.x - 90, p.y - 10, { w: 130, h: 80, text: 'Zzz', st: 'body', ts: 34, uid: 'zzz' }), 'house'));
   } else if (pawn) {
     setOn(pawn, 'talk');
-    if (!homeOpen && hasNews()) { o.push(setOn(mk('ui-tbtn-round-cream', -200, -200, { s: 0.75, text: '!', tc: '#6b4a32', pad: 0, uid: 'news' }), 'talk')); requestAnimationFrame(followNews); }
+    if (!homeOpen && hasNews()) { o.push(setOn(mk('ui-tbtn-round-red', -200, -200, { ...BANG, uid: 'news' }), 'talk')); requestAnimationFrame(followNews); }
   }
   return o;
 }
@@ -244,7 +246,7 @@ function cardObjs(tpl, q, x, y, tag) {
   g('j271x5c').text = '×1〜';
   g('vgipp5n').text = q.later ? `${(q.laterFrom || '').slice(5).replace('-', '/')}から` : q.repeat ? (q.due === 'week' ? '毎週' : '毎日') : DUE[q.due].name;
   list.forEach((o) => setOn(o, 'card', q.id));
-  if (dark) list.push(setOn(mk('ui-tbtn-round-red', x + 260, y + 444, { s: 0.75, text: '!', pad: 0, uid: 'bang-' + tag }), 'card', q.id));
+  if (dark) list.push(setOn(mk('ui-tbtn-round-red', x + 260, y + 444, { ...BANG, uid: 'bang-' + tag }), 'card', q.id));
   return list;
 }
 function buildBoard() {
@@ -294,7 +296,7 @@ function buildPaper() {
   add(TXT(X + 360, Y + 744, 236, 40, '依頼人', { st: 'small', ts: 26, tc: ink, uid: 'pavn' }));
   add(TXT(X + 30, Y + 784, W - 60, 30, '- - - - - - - - - - - - - - - - - - - -', { tc: ink, ts: 26, uid: 'pds' }));
   rows.forEach(([k, v, ic], i) => { const y = Y + 830 + i * 58; add(TXT(X + 60, y, 180, 48, k, { st: 'small', ts: 32, tc: red, ta: 'left', uid: 'prk' + i })); if (ic) add(mk(ic, X + 236, y - 2, { s: 0.75, uid: 'pri' + i })); add(TXT(X + (ic ? 290 : 240), y, W - 300, 48, v, { st: 'small', ts: 30, tc: ink, ta: 'left', uid: 'prv' + i })); });
-  if (dark) add(mk('ui-tbtn-round-red', X + W - 110, Y + H - 110, { s: 1.1, text: '!', pad: 0, ts: 44, uid: 'pbang' }));
+  if (dark) add(mk('ui-tbtn-round-red', X + W - 110, Y + H - 110, { ...BANG, s: 1.1, ts: 44, uid: 'pbang' }));
   const by = Y + H + 30;
   o.push(setOn(mk('ui2-btn9-blue', 230, by, { w: 320, h: 116, text: 'クリア！', st: 'btn', ts: 44, uid: 'pclear' }), 'clear'));
   o.push(setOn(mk(q.later ? 'ui2-btn3-blue' : 'ui2-btn3-red', 150, by + 134, { w: 230, h: 76, text: q.later ? '今日にもどす' : '書き直す', st: 'btn', uid: 'pedit' }), q.later ? 'back' : 'edit'));
