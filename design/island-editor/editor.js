@@ -1331,7 +1331,7 @@ $('pngBtn').onclick = async () => {
 
 /* ---------- Claude へ送る ---------- */
 let CM = null; if (window.claude && window.claude.use) window.claude.use('comments').then((c) => (CM = c)).catch(() => {});
-function encodeApp() { return JSON.stringify({ grid: APP.grid, font: APP.font, styles: APP.styles, presets: APP.presets.map((p) => ({ pid: p.pid, name: p.name, ...p })) }); }
+function encodeApp() { return JSON.stringify({ grid: APP.grid, zoom: APP.zoom, font: APP.font, styles: APP.styles, presets: APP.presets.map((p) => ({ pid: p.pid, name: p.name, ...p })) }); }
 function encodeAll() { const keepS = S; const out = PAGES.map((P) => { S = P; return encode(); }); S = keepS; return '[' + out.join(',\n') + ']'; }
 // 送るとき：dev が 'phone' か 'pc' なら、その画面の並びにして、もう片方の並びは入れない
 function pageFor(P, dev) { if (!P.screen || dev === 'both' || (P.device || 'phone') === dev) return P; const Q = deep(P); switchDevice(Q, dev); return Q; }
