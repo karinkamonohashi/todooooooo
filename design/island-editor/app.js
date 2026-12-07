@@ -151,12 +151,13 @@ function inboxLines(ib) {
 }
 function buildHome() {
   const o = from('ホーム'), d = homeDialog();
-  const dlg = byU(o, 'rigruat'); dlg.text = d.t; setOn(dlg, 'talk');
+  const dlg = byU(o, 'rigruat'); dlg.text = d.t; dlg.ta = 'left'; dlg.pad = 170; // 相棒の顔に文字がかからないよう、顔の右から書く setOn(dlg, 'talk');
   const av = byU(o, 'ebdx93h'); av.id = FACE[d.f] || FACE.normal; setOn(av, 'talk');
   byU(o, 'zsukbrw').text = `${st.days.length}日目`;
   // 下のボタン：クエスト・日誌・ショップ（文字も入れる）
   [['q53b7gt', '2b19cc6', '掲示板', 'クエスト'], ['drr6lw6', 'rf4189u', '冒険日誌', '日誌'], ['jkuuejg', 'lb1oynx', 'ショップ', 'ショップ']].forEach(([b, ic, page, label], i) => {
-    setOn(byU(o, b), 'go', page); setOn(byU(o, ic), 'go', page);
+    setOn(byU(o, b), 'go', page); const icon = byU(o, ic); icon.y = 1440; setOn(icon, 'go', page);
+    o.push(setOn(TXT(byU(o, b).x, 1502, 224, 40, label, { st: 'btn', ts: 26, uid: 'hl' + i }), 'go', page));
   });
   const mu = byU(o, 'tmpjda1'); setOn(mu, 'music'); mu.alpha = st.music ? 1 : 0.45;
   setOn(byU(o, '5ws5qbc'), 'settings');
