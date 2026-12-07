@@ -297,7 +297,7 @@ function buildPaper() {
   if (dark) add(mk('ui-tbtn-round-red', X + W - 110, Y + H - 110, { s: 1.1, text: '!', pad: 0, ts: 44, uid: 'pbang' }));
   const by = Y + H + 30;
   o.push(setOn(mk('ui2-btn9-blue', 230, by, { w: 320, h: 116, text: 'クリア！', st: 'btn', ts: 44, uid: 'pclear' }), 'clear'));
-  o.push(setOn(mk(q.later ? 'ui2-btn3-yellow' : 'ui2-btn3-red', 150, by + 134, { w: 230, h: 76, text: q.later ? '今日にもどす' : '書き直す', st: q.later ? 'body' : 'btn', uid: 'pedit' }), q.later ? 'back' : 'edit'));
+  o.push(setOn(mk(q.later ? 'ui2-btn3-blue' : 'ui2-btn3-red', 150, by + 134, { w: 230, h: 76, text: q.later ? '今日にもどす' : '書き直す', st: 'btn', uid: 'pedit' }), q.later ? 'back' : 'edit'));
   o.push(setOn(mk('ui2-btn3-blue', 400, by + 134, { w: 230, h: 76, text: '消す', st: 'btn', uid: 'del' }), 'del'));
   setScreens('クエストの紙', by + 240);
   return o;
@@ -442,7 +442,7 @@ function buildShop() {
     y += 150;
   });
   out.push(...rows);
-  if (st.shopTab === 'reward') { out.push(setOn(mk('ui2-btn3-yellow', 234, y + 10, { w: 320, h: 96, text: '＋ ごほうびを足す', st: 'body', uid: 'addR' }), 'addReward')); y += 130; }
+  if (st.shopTab === 'reward') { out.push(setOn(mk('ui2-btn3-blue', 234, y + 10, { w: 320, h: 96, text: '＋ ごほうびを足す', st: 'btn', uid: 'addR' }), 'addReward')); y += 130; }
   const note = deep(byU(tpl, 'okke4so')), nt = deep(byU(tpl, 'aesumq8')); note.y = y + 20; nt.y = note.y + 55;
   nt.text = st.shopTab === 'reward' ? 'ごほうびと値段は、自分で決められます。\n名前をタップすると直せます。' : '飾りを買うと、島のどこかに置かれます。'; nt.h = 80; nt.y = note.y + 35;
   out.push(note, nt);
@@ -469,7 +469,7 @@ function modal({ title, text, face, buttons, input, h }) {
   if (face) { OV.push(mk(FACE[face], 70, y - 20, { s: 0.55, fix: 1, uid: 'ovF' })); }
   if (text) { const n = text.split('\n').length; OV.push(TXT(face ? 220 : 90, y, face ? 470 : 600, Math.max(80, n * 44), text, { st: 'body', ts: 30, ta: face ? 'left' : undefined, fix: 1, uid: 'ovX' })); y += Math.max(face ? 120 : 80, n * 44) + 24; }
   if (input) { input.forEach((f, i) => { OV.push(TXT(90, y, 600, 40, f.label, { st: 'small', ta: 'left', fix: 1, uid: 'ovL' + i })); y += 46; if (f.kind === 'text') { OV.push(mk('ui-paper', 80, y, { w: 620, h: 84, text: f.value || '', st: 'body', fix: 1, uid: 'ovI' + i, on: 'ovInput', arg: i })); y += 100; } if (f.kind === 'price') { RKEYS.forEach((k) => { OV.push(mk(RES[k].icon, 150, y + 4, { s: 0.9, fix: 1, uid: 'ovR' + k })); OV.push(TXT(220, y + 4, 80, 58, RES[k].name, { st: 'body', ta: 'left', fix: 1, uid: 'ovN' + k })); OV.push(mk('ui2-btn-blue', 330, y, { s: 1, text: '－', st: 'btn', ts: 36, pad: 0, fix: 1, uid: 'ovm' + k, on: 'ovPrice', arg: [k, -1] })); OV.push(TXT(400, y, 90, 64, String(f.value[k] || 0), { st: 'h2', ts: 40, fix: 1, uid: 'ovv' + k })); OV.push(mk('ui2-btn-blue', 496, y, { s: 1, text: '＋', st: 'btn', ts: 36, pad: 0, fix: 1, uid: 'ovp' + k, on: 'ovPrice', arg: [k, 1] })); y += 78; }); y += 10; } }); }
-  (buttons || []).forEach((b, i) => { const w = b.wide ? 520 : 250, x = b.wide ? 130 : buttons.length === 1 ? 265 : i % 2 ? 400 : 130; if (b.wide || i % 2 === 0) y += i ? 96 : 10; OV.push(mk(b.yellow ? 'ui2-btn3-yellow' : b.red ? 'ui2-btn3-red' : 'ui2-btn3-blue', x, y, { w, h: 80, text: b.text, st: b.yellow ? 'body' : 'btn', fix: 1, uid: 'ovB' + i, on: 'ovBtn', arg: i })); });
+  (buttons || []).forEach((b, i) => { const w = b.wide ? 520 : 250, x = b.wide ? 130 : buttons.length === 1 ? 265 : i % 2 ? 400 : 130; if (b.wide || i % 2 === 0) y += i ? 96 : 10; OV.push(mk(b.sel ? 'ui2-btn3-yellow' : b.red ? 'ui2-btn3-red' : 'ui2-btn3-blue', x, y, { w, h: 80, text: b.text, st: b.sel ? 'body' : 'btn', fix: 1, uid: 'ovB' + i, on: 'ovBtn', arg: i })); });
   // 中身に合わせて紙の高さを決め、画面のまんなかに置く
   const bottom = Math.max(...OV.filter((o) => o.uid !== 'ovDim' && o.uid !== 'ovP').map((o) => o.y + (o.h || 64 * (o.s || 1)))), P = OV[1], ph = bottom - y0 + 56, dy = Math.round((PH - ph) / 2 - 40) - y0;
   P.h = ph; OV.forEach((o) => { if (o.uid !== 'ovDim') o.y += dy; });
@@ -670,7 +670,7 @@ function openLetter(ym) {
 function openMusic() {
   const cur = st.music ? (st.track == null ? 'auto' : st.track) : 'off';
   const list = [{ k: 'auto', text: '時間帯でかわる' }, ...TRACKS.map((t, i) => ({ k: i, text: t.name })), { k: 'off', text: '音なし' }];
-  modal({ title: '音楽', face: 'calm', text: 'どれにする？\n（いまは仮の音。曲はあとで入れかえるよ）', buttons: list.map((x) => ({ text: (x.k === cur ? '♪ ' : '') + x.text, wide: true, yellow: x.k === cur })) });
+  modal({ title: '音楽', face: 'calm', text: 'どれにする？\n（いまは仮の音。曲はあとで入れかえるよ）', buttons: list.map((x) => ({ text: (x.k === cur ? '♪ ' : '') + x.text, wide: true, sel: x.k === cur })) });
   modal.cur.done = (i) => { const x = list[i]; if (x.k === 'off') st.music = false; else { st.music = true; st.track = x.k; } save(); Music.set(st.music); closeModal(); if (st.music) say(`「${x.text}」にしたよ。`, 'calm', 1600); };
 }
 function openSettings() {
