@@ -222,7 +222,7 @@ function buildHome() {
     o.push(setOn(mk('ui-paper', p.x - 90, p.y - 10, { w: 130, h: 80, text: 'Zzz', st: 'body', ts: 34, uid: 'zzz' }), 'house'));
   } else if (pawn) {
     setOn(pawn, 'talk');
-    if (!homeOpen && hasNews()) { o.push(setOn(mk('ui-tbtn-round-red', -200, -200, { s: 0.75, text: '!', pad: 0, uid: 'news' }), 'talk')); requestAnimationFrame(followNews); }
+    if (!homeOpen && hasNews()) { o.push(setOn(mk('ui-tbtn-round-cream', -200, -200, { s: 0.75, text: '!', tc: '#6b4a32', pad: 0, uid: 'news' }), 'talk')); requestAnimationFrame(followNews); }
   }
   return o;
 }
