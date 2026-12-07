@@ -914,19 +914,34 @@ function copySel(cut) {
 function pasteClip(at) {
   if (!CLIP || !CLIP.objs || !CLIP.objs.length) return toast('コピーした物がありません');
   snapshot(); const dev = curDev(), k = kOf(), gmap = {}, list = deep(CLIP.objs);
+  const isUI = (o) => catOf(o.id).kind === 'ui', ui = list.filter(isUI), cross = CLIP.dev !== dev && !!S.screen;
+  // 画面の大きさが違うページへ：全部がその画面の並びを覚えていれば、それを使う。覚えていなければ、画面に収まるように縮めて置く
+  const known = cross && ui.length && ui.every((o) => o.at && o.at[dev] && o.at[dev].x != null);
+  let fitted = false;
   list.forEach((o) => {
     o.uid = uid(); if (o.grp) o.grp = gmap[o.grp] = gmap[o.grp] || uid(); delete o.lock;
-    // 画面の大きさが違うページへ：その画面の並びを覚えていれば、それを使う
-    if (catOf(o.id).kind === 'ui' && CLIP.dev !== dev && o.at && o.at[dev] && o.at[dev].x != null) { o.at[CLIP.dev] = Object.fromEntries(LAY.filter((x) => o[x] != null).map((x) => [x, o[x]])); LAY.forEach((x) => delete o[x]); Object.assign(o, o.at[dev]); }
-    if (!S.screen && catOf(o.id).kind === 'ui') o.hide = undefined;
+    if (isUI(o) && cross) { const cur = Object.fromEntries(LAY.filter((x) => o[x] != null).map((x) => [x, o[x]])); o.at = o.at || {}; o.at[CLIP.dev] = cur; // 元の画面の並びは覚えておく
+      if (known) { LAY.forEach((x) => delete o[x]); Object.assign(o, o.at[dev]); } }
+    if (!S.screen && isUI(o)) o.hide = undefined;
   });
+  if (cross && ui.length && !known) {
+    const D = devOf(S), boxes = ui.map((o) => { const d = dims(o, catOf(o.id)); return [o.x, o.y, d.w, d.h]; });
+    const x0 = Math.min(...boxes.map((b) => b[0])), y0 = Math.min(...boxes.map((b) => b[1])), x1 = Math.max(...boxes.map((b) => b[0] + b[2])), y1 = Math.max(...boxes.map((b) => b[1] + b[3]));
+    const f = Math.min(1, (D.w - 48) / Math.max(1, x1 - x0), (D.h - 48) / Math.max(1, y1 - y0));
+    const B = { items: ui.map((o) => ({ o, c: catOf(o.id), x: o.x, y: o.y, w: o.w, h: o.h, s: o.s, ts: o.ts, pad: o.pad })), cx: (x0 + x1) / 2, cy: (y0 + y1) / 2 };
+    if (f < 1) scaleFromBase(B, f);
+    // 画面のまんなか（右クリックなら、その場所）へ
+    const tx = at ? at.x : D.w / 2, ty = at ? at.y : D.h / 2, dx = tx - (x0 + x1) / 2, dy = ty - (y0 + y1) / 2;
+    ui.forEach((o) => { o.x = Math.round(o.x + dx); o.y = Math.round(o.y + dy); });
+    fitted = true;
+  }
   // 位置：右クリックの場所に、まとまりのまんなかを合わせる。Ctrl+V は同じページなら少しずらす
-  if (at) { const bs = list.map((o) => { const c = catOf(o.id); if (c.kind === 'ui') { const d = dims(o, c); return [o.x + d.w / 2, o.y + d.h / 2]; } const C = camOf(S); return [(o.x - C.x) * k, (o.y - C.y) * k]; });
+  if (at && !fitted) { const bs = list.map((o) => { const c = catOf(o.id); if (c.kind === 'ui') { const d = dims(o, c); return [o.x + d.w / 2, o.y + d.h / 2]; } const C = camOf(S); return [(o.x - C.x) * k, (o.y - C.y) * k]; });
     const cx = bs.reduce((a, b) => a + b[0], 0) / bs.length, cy = bs.reduce((a, b) => a + b[1], 0) / bs.length;
     list.forEach((o) => { const q = kk(o); o.x = Math.round(o.x + (at.x - cx) / q); o.y = Math.round(o.y + (at.y - cy) / q); }); }
-  else if (CLIP.from === S.name) list.forEach((o) => { const q = kk(o); o.x += Math.round(24 / q); o.y += Math.round(24 / q); });
+  else if (!fitted && CLIP.from === S.name) list.forEach((o) => { const q = kk(o); o.x += Math.round(24 / q); o.y += Math.round(24 / q); });
   S.objs.push(...list); sel = list[0]; multi.clear(); list.slice(1).forEach((o) => multi.add(o));
-  resetRT(); afterChange(); toast(`${list.length}個を貼り付けました`);
+  resetRT(); afterChange(); toast(`${list.length}個を貼り付けました${fitted ? `（${devOf(S).label}の画面に収まるように並べました）` : ''}`);
 }
 function delSel() { const list = selection(); if (!list.length) return; snapshot(); const set = new Set(list); S.objs = S.objs.filter((x) => !set.has(x)); sel = null; multi.clear(); afterChange(); toast(`${list.length}個を消しました`); }
 function hideCtx() { const m = $('ctxMenu'); if (m) m.hidden = true; }
