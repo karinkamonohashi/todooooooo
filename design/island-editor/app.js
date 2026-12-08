@@ -345,7 +345,14 @@ function buildClear() {
   heart.id = 'ui-icon06'; bondT.text = `なかよし +${clr.bond}`;
   av.id = FACE[clr.face]; say.text = clr.line + (clr.extra ? '\n' + clr.extra : '');
   close.text = '閉じる';
-  return o;
+  // 「どれくらい大変だった？」は聞かない：質問と4つのボタンを消して、結果を上につめる
+  const drop = new Set([qq, ...btns]), DY = -340;
+  const out = o.filter((x) => !drop.has(x));
+  out.forEach((x) => { if (x.uid === 'ka0') x.h += DY + 70; else if (x.y >= 760) x.y += DY + (x.y >= 1100 ? 70 : 0); });
+  // おみやげ・なかよしは紙の内側に、1行ずつ（見つからなかった時に重ならないように）
+  [lootT, coin, coinT, heart, bondT].forEach((x) => (x.x += 30));
+  heart.x = coin.x; heart.y += 60; bondT.x = heart.x + 60; bondT.y += 60; bondT.w = 300;
+  return out;
 }
 
 // ---- クエストを書く ----
@@ -555,7 +562,7 @@ function clearQuest() {
   // ハンコ → クエストクリアの画面
   const stamp = mk('ui-tbtn-round-red', 280, 560, { s: 3.2, ts: 52, text: 'クリア', st: 'btn', uid: 'stamp', rot: -0.22, sc: 1 });
   OV = [stamp]; anim('stamp', { sc: [2.4, 1], alpha: [0, 1] }, 220); refresh();
-  setTimeout(() => { clr = { qid: q.id, title: q.title, genre: q.genre, star: q.star, chosen: false }; go('クエストクリア'); }, 900);
+  setTimeout(() => { clr = { qid: q.id, title: q.title, genre: q.genre, star: q.star, chosen: false }; feel(q.star); go('クエストクリア'); }, 900); // 大変さは聞かない：書いたときの★でクリア（結果の★をタップで直せる）
 }
 function feel(s) {
   if (!clr) return;
