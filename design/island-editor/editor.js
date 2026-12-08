@@ -514,6 +514,7 @@ function drawUIInner(o, c, alpha) {
     if (c.bar) { const v = Math.max(0, Math.min(100, o.val ?? 60)) / 100, x0 = b.x + c.bar.x0, x1 = b.x + W - c.bar.x1, fy = b.y + (c.bar.y / 64) * H, fh = (c.bar.h / 64) * H; if (v > 0) ctx.drawImage(IMG[c.bar.src], c.bar.ox || 0, (c.bar.oy || 0) + c.bar.y, 64, c.bar.h, x0, fy, (x1 - x0) * v, fh); }
   } else if (!c.virtual) { const a = c.anims.idle; ctx.drawImage(IMG[a.src], a.ox || 0, a.oy || 0, c.fw, c.fh, b.x, b.y, b.w, b.h); }
   if (o.dim) { ctx.fillStyle = o.dim; ctx.fillRect(b.x, b.y, b.w, b.h); }
+  if (o.dash) { ctx.strokeStyle = o.dash; ctx.lineWidth = 3; ctx.setLineDash([10, 8]); ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x + 2, b.y + 2, b.w - 4, b.h - 4, 14) : ctx.rect(b.x + 2, b.y + 2, b.w - 4, b.h - 4); ctx.stroke(); ctx.setLineDash([]); }
   if (c.virtual && mode === 'place' && o === sel) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.setLineDash([4, 4]); ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); }
   ctx.restore();
   if (o.text) {
