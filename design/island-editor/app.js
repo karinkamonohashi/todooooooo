@@ -89,6 +89,7 @@ function rollover() {
   if (!st.start) st.start = t;
   if (prev) {
     const newWeek = weekOf(prev) !== weekOf(t);
+    if (newWeek && weekUsed(weekOf(prev))) st.inbox.push({ k: 'weekLetter' });
     st.quests.forEach((q) => {
       if (q.later) return;
       if (q.repeat && q.done && (q.due !== 'week' || newWeek)) q.done = false; // くり返すものは、また貼り出す
@@ -105,7 +106,7 @@ function rollover() {
   st.mood[t] = pick(Object.keys(MOODS));
   if (st.nextRest === t) { st.restDays[t] = true; st.nextRest = null; st.inbox.push({ k: 'ticketRest' }); }
   if (!st.gold) st.gold = t; // はじめての日は、すぐ見つかる
-  if (st.days.length >= 3 && !st.asked) st.inbox.push({ k: 'askJob' });
+  if (st.days.length >= 3 && !st.asked && !st.inbox.some((x) => x.k === 'askJob')) st.inbox.push({ k: 'askJob' });
   save(); return true;
 }
 
@@ -306,6 +307,7 @@ function homeAwayLine() {
 function inboxLines(ib) {
   if (ib.k === 'souvenir') { const r = pick(RKEYS); st.res[r] += 1; save(); return [L('きのうは静かな日だったね。', 'calm'), L(`散歩してたら、${RES[r].name}を拾ったよ。\nはい、おみやげ。`, 'smile')]; }
   if (ib.k === 'worry') return [L('最近ずっと大変そうだね。\nだいじょうぶ？', 'worry'), L('ちゃんとやってるの、知ってるよ。\n今日は少しゆるめにしよ。', 'calm')];
+  if (ib.k === 'weekLetter') return [L('1週間おつかれさま。\nふりかえりの手紙、\n日誌に置いといたよ。', 'smile')];
   if (ib.k === 'ticketRest') return [L('今日はおやすみ券の日。\nゆっくりしよ。', 'calm')];
   if (ib.k === 'askJob') { setTimeout(askJob, 600); return [L('ねえ、ちょっと聞いてもいい？', 'shy')]; }
   if (ib.k === 'gold') return [L(ib.t, 'wow')];
@@ -492,12 +494,12 @@ function buildJournal() {
   setOn(byU(out, 'i7en0g2'), 'go', 'ホーム'); setOn(byU(out, '229wk6w'), 'go', 'ホーム');
   byU(out, '21ca5a0').text = `${Y}年 ${M}月`;
   ['p5kcvcs', '5me9o0a'].forEach((u) => setOn(byU(out, u), 'month', -1)); ['xgum9x5', '0uqsm9p'].forEach((u) => setOn(byU(out, u), 'month', 1));
-  out.push(TXT(668, 340, 84, 44, '休', { tc: '#3f7ea6', st: 'small', ts: 26, uid: 'wkh' }));
+  out.push(mk('ui-letter', 678, 338, { s: 0.75, uid: 'wkh' })); // 右の列：毎週のふりかえり（週が終わると手紙が届く）
   const rows = Math.ceil((first + nd) / 7), banner = byU(out, 'g0t0xxp'); banner.h = Math.max(880, 300 + rows * 104 + 60);
-  for (let r = 0; r < rows; r++) { // 週の「休」：その週に休んだら、休みの印
-    const y = 404 + r * 104; out.push(mk('ui-banner-slot', 668, y, { s: 0.42, uid: 'wk' + r }));
-    let rested = false, restG = false; for (let c = 0; c < 7; c++) { const d = r * 7 + c - first + 1; if (d < 1 || d > nd) continue; const k = `${Y}-${p2(M)}-${p2(d)}`; if (st.restDays[k]) rested = true; if (logsOn(k).some((l) => l.genre === 'rest')) restG = true; }
-    if (rested) out.push(mk(FACE.calm, 666, y + 4, { s: 0.33, uid: 'wki' + r })); else if (restG) out.push(mk('ui-icon12', 686, y + 18, { s: 0.6875, uid: 'wki' + r }));
+  for (let r = 0; r < rows; r++) { // 週のふりかえり：終わった週には手紙（まだ読んでいないものには赤い点）
+    const y = 404 + r * 104, d0 = Math.max(1, r * 7 - first + 1), wk = weekOf(`${Y}-${p2(M)}-${p2(d0)}`);
+    out.push(mk('ui-banner-slot', 668, y, { s: 0.42, uid: 'wk' + r }));
+    if (weekReady(wk)) { const seen = (st.weekSeen || []).includes(wk); out.push(setOn(mk('ui-letter', 678, y + 22, { s: 0.75, alpha: seen ? 0.6 : 1, uid: 'wki' + r }), 'week', wk)); setOn(byU(out, 'wk' + r), 'week', wk); if (!seen) out.push(setOn(mk('ui-tbtn-round-red', 670, y + 2, { s: 0.25, uid: 'wkn' + r }), 'week', wk)); }
   }
   for (let d = 1; d <= nd; d++) {
     const i = first + d - 1, c = i % 7, r = Math.floor(i / 7), x = 82 + c * 84, y = 404 + r * 104, k = `${Y}-${p2(M)}-${p2(d)}`, fut = k > st.today;
@@ -769,6 +771,7 @@ const ACT = {
   // 日誌
   month(d) { const [y, m] = st.jm.split('-').map(Number), x = new Date(y, m - 1 + d, 1); st.jm = `${x.getFullYear()}-${p2(x.getMonth() + 1)}`; st.jsel = st.jm === st.today.slice(0, 7) ? st.today : `${st.jm}-01`; refresh(); },
   day(k) { st.jsel = k; refresh(); },
+  week(wk) { openWeek(wk); },
   letter(ym) { st.monthSeen = ym === st.today.slice(0, 7) ? st.monthSeen : ym; save(); openLetter(ym); },
   // ショップ
   shopTab(k) { st.shopTab = k; E.scroll = 0; refresh(); },
@@ -780,6 +783,21 @@ const ACT = {
   ovInput(i, o) { modal.cur && modal.cur.text && modal.cur.text(i, o); },
   ovPrice(a) { modal.cur && modal.cur.price && modal.cur.price(a); },
 };
+// 週のふりかえり：週が終わっていて、その週にアプリを使っていたら届く
+function weekUsed(wk) { const e = addDays(wk, 7), in7 = (d) => d >= wk && d < e; return st.days.some(in7) || st.log.some((l) => in7(l.date)) || Object.keys(st.restDays).some(in7); }
+const weekReady = (wk) => addDays(wk, 7) <= st.today && weekUsed(wk);
+function openWeek(wk) {
+  const days = Array.from({ length: 7 }, (_, i) => addDays(wk, i)), logs = st.log.filter((l) => days.includes(l.date)), rests = days.filter((d) => st.restDays[d]).length;
+  const s0 = parse(wk), s1 = parse(addDays(wk, 6)), range = `${s0.getMonth() + 1}/${s0.getDate()}～${s1.getMonth() + 1}/${s1.getDate()}`;
+  const by = {}; logs.forEach((l) => (by[l.genre] = (by[l.genre] || 0) + l.star)); const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
+  const best = logs.slice().sort((a, b) => b.star - a.star)[0], total = logs.reduce((a, l) => a + l.star, 0);
+  let text;
+  if (!logs.length && !rests) text = `${range}の週は、\nしずかな1週間だったね。\nそういう週も、ちゃんと冒険だよ。`;
+  else if (!logs.length) text = `${range}の週は、\nしっかり休んだ1週間。\nえらい。からだが喜んでるよ。`;
+  else text = `${range}の週は、\n「${GENRES[top[0]].name}」に力を使ったね。\nいちばんの大仕事は\n「${wrap(best.title, 10, 1)}」（★${best.star}）。\n` + (rests ? `休んだ日も${rests}日。いい週だったね。` : total >= 40 ? 'がんばりすぎてない？\n来週は少しゆるめでいこ。' : '来週も、きみのペースでね。');
+  st.weekSeen = st.weekSeen || []; if (!st.weekSeen.includes(wk)) { st.weekSeen.push(wk); save(); }
+  modal({ title: '週のふりかえり', face: logs.length ? 'smile' : 'calm', text, buttons: [{ text: 'ありがとう' }], h: 720 }); refresh();
+}
 function openLetter(ym) {
   const [Y, M] = ym.split('-').map(Number), share = monthShare(ym), top = share.slice().sort((a, b) => b[1] - a[1])[0], rests = Object.keys(st.restDays).filter((d) => d.startsWith(ym)).length;
   const any = share.some((s) => s[1] > 0);
