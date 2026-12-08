@@ -397,24 +397,32 @@ function buildBoard() {
 
 // 今週の表：くり返すクエストと今週のクエストを、曜日ごとに一覧（クリアした日にジャンルの印）
 function weekTable() {
-  const wk = weekOf(st.today), days = Array.from({ length: 7 }, (_, i) => addDays(wk, i)), wl = st.log.filter((l) => days.includes(l.date));
+  const now = weekOf(st.today), off = st.wkOff || 0, wk = addDays(now, off * 7), end = addDays(wk, 6), days = Array.from({ length: 7 }, (_, i) => addDays(wk, i)), wl = st.log.filter((l) => days.includes(l.date));
   const rows = [], seen = new Set();
-  st.quests.filter((q) => !q.later && (q.repeat || q.due === 'week')).forEach((q) => { seen.add(q.id); rows.push({ id: q.id, title: q.title, genre: q.genre, live: true, days: q.due === 'week' ? q.days || [] : [0, 1, 2, 3, 4, 5, 6] }); });
+  // その週にあったもの：くり返すものは書いた週から、1回きりの今週のクエストは今の週だけ
+  st.quests.filter((q) => !q.later && (q.repeat ? (q.created || '') <= end : q.due === 'week' && off === 0)).forEach((q) => { seen.add(q.id); rows.push({ id: q.id, title: q.title, genre: q.genre, live: true, days: q.due === 'week' ? q.days || [] : [0, 1, 2, 3, 4, 5, 6] }); });
   wl.filter((l) => !seen.has(l.qid) && (l.rep || l.due === 'week')).forEach((l) => { seen.add(l.qid); rows.push({ id: l.qid, title: l.title, genre: l.genre, live: false, days: [] }); });
-  const X = 44, Y = 430, W = 684, RH = 78, C0 = 266, CW = 64, H = 120 + Math.max(1, rows.length) * RH + 30, o = [];
+  const X = 44, Y = 430, W = 684, RH = 78, C0 = 266, CW = 64, HD = 92, H = HD + 120 + Math.max(1, rows.length) * RH + 30, o = [];
   o.push(mk('ui-paper', X, Y, { w: W, h: H, uid: 'wtP' }));
-  o.push(TXT(X + 34, Y + 30, 240, 56, '今週の表', { st: 'h2', ts: 34, ta: 'left', uid: 'wtT' }));
+  // 週を行き来する（日誌の月の切りかえと同じボタン）
+  const s0 = parse(wk), s1 = parse(end), name = off === 0 ? '今週の表' : off === -1 ? '先週の表' : off === 1 ? '来週の表' : `${s0.getMonth() + 1}/${s0.getDate()}～${s1.getMonth() + 1}/${s1.getDate()}`;
+  o.push(setOn(mk('ui2-btn-blue', X + 40, Y + 26, { s: 0.85, uid: 'wtPv' }), 'wkMove', -1), setOn(mk('ui-icon08', X + 50, Y + 35, { s: 0.53, uid: 'wtPvI' }), 'wkMove', -1));
+  o.push(setOn(mk('ui2-btn-blue', X + W - 94, Y + 26, { s: 0.85, uid: 'wtNx' }), 'wkMove', 1), setOn(mk('ui-icon07', X + W - 84, Y + 35, { s: 0.53, uid: 'wtNxI' }), 'wkMove', 1));
+  o.push(setOn(TXT(X + 110, Y + 26, W - 220, 56, name, { st: 'h2', ts: 34, uid: 'wtT' }), 'wkMove', 0));
+  if (off !== 0) o.push(setOn(TXT(X + 110, Y + 74, W - 220, 30, '（さわると今週にもどる）', { st: 'small', ts: 20, tc: '#a8957c', uid: 'wtBack' }), 'wkMove', 0));
+  const Yh = Y + HD;
   days.forEach((d, i) => { const cx = C0 + i * CW, dd = parse(d), today = d === st.today;
-    if (today) o.push(mk('ui-wood-slot', cx - 4, Y + 22, { s: 0.37, uid: 'wtTd' })); // 今日は日誌の選んだ日と同じ、こげ茶のマス
-    o.push(TXT(cx, Y + 26, CW, 36, String(dd.getDate()), { st: 'small', ts: 24, tc: today ? '#fff4dc' : '#4a3527', uid: 'wtD' + i }));
-    o.push(TXT(cx, Y + 58, CW, 36, WD[dd.getDay()], { st: 'small', ts: 24, tc: today ? '#fff4dc' : i === 0 ? '#b83a2e' : i === 6 ? '#3f7ea6' : '#4a3527', uid: 'wtW' + i })); });
-  if (!rows.length) o.push(TXT(X + 34, Y + 120, W - 68, 60, 'くり返すクエストや今週のクエストが、ここに並びます。', { st: 'small', ts: 24, uid: 'wtE' }));
-  rows.forEach((r, j) => { const y = Y + 112 + j * RH, on = (x) => (r.live ? setOn(x, 'card', r.id) : x);
+    if (today) o.push(mk('ui-wood-slot', cx - 4, Yh + 22, { s: 0.37, uid: 'wtTd' })); // 今日は日誌の選んだ日と同じ、こげ茶のマス
+    o.push(TXT(cx, Yh + 26, CW, 36, String(dd.getDate()), { st: 'small', ts: 24, tc: today ? '#fff4dc' : '#4a3527', uid: 'wtD' + i }));
+    o.push(TXT(cx, Yh + 58, CW, 36, WD[dd.getDay()], { st: 'small', ts: 24, tc: today ? '#fff4dc' : i === 0 ? '#b83a2e' : i === 6 ? '#3f7ea6' : '#4a3527', uid: 'wtW' + i })); });
+  if (!rows.length) o.push(TXT(X + 34, Yh + 120, W - 68, 60, off > 0 ? 'くり返すクエストが、ここに並びます。' : 'この週の記録は、まだありません。', { st: 'small', ts: 24, uid: 'wtE' }));
+  rows.forEach((r, j) => { const y = Yh + 112 + j * RH, on = (x) => (r.live ? setOn(x, 'card', r.id) : x);
     o.push(on(mk(GENRES[r.genre].icon, X + 24, y + 8, { s: 0.75, uid: 'wtI' + j })));
     o.push(on(TXT(X + 80, y, C0 - X - 90, RH - 8, wrap(r.title, 6, 2), { st: 'body', ts: 24, ta: 'left', uid: 'wtN' + j })));
-    days.forEach((d, i) => { const cx = C0 + i * CW, done = wl.some((l) => l.qid === r.id && l.date === d);
-      const plan = r.days.includes(i); // やる予定の曜日は、うすい丸（できなくても×は出さない）
-      o.push(done ? mk(GENRES[r.genre].icon, cx + (CW - 44) / 2, y + 12, { s: 0.6875, uid: `wtC${j}_${i}` }) : plan ? mk('ui-tbtn-round-cream', cx + (CW - 38) / 2, y + 15, { s: 0.6, alpha: 0.55, uid: `wtC${j}_${i}` }) : TXT(cx, y + 8, CW, RH - 16, '・', { tc: 'rgba(74,53,39,.35)', ts: 26, uid: `wtC${j}_${i}` })); });
+    days.forEach((d, i) => { const cx = C0 + i * CW, done = wl.some((l) => l.qid === r.id && l.date === d), id = `wtC${j}_${i}`;
+      // クリアした日はジャンルの印。これからやる予定の日は、同じ印をうすく（過ぎた日は点だけ。×は出さない）
+      const plan = r.days.includes(i) && d >= st.today;
+      o.push(done ? mk(GENRES[r.genre].icon, cx + (CW - 44) / 2, y + 12, { s: 0.6875, uid: id }) : plan ? mk(GENRES[r.genre].icon, cx + (CW - 44) / 2, y + 12, { s: 0.6875, alpha: 0.22, uid: id }) : TXT(cx, y + 8, CW, RH - 16, '・', { tc: 'rgba(74,53,39,.35)', ts: 26, uid: id })); });
   });
   return { h: H, objs: o };
 }
@@ -839,7 +847,8 @@ const ACT = {
   talk, house: houseTalk, gob: gobTalk, music() { st.music = !st.music; save(); Music.set(st.music); refresh(); say(st.music ? '♪ 小さく流すね。' : '音を止めたよ。', 'calm', 1600); },
   settings() { openSettings(); },
   gold() { const r = pick(RKEYS), n = 2 + Math.floor(Math.random() * 2); st.res[r] += n; st.gold = addDays(st.today, 2 + Math.floor(Math.random() * 3)); save(); openTalk(resting() ? [L(`（光る石から、${RES[r].name}が${n}つ出てきた）`, 'calm')] : [L(`あ、光ってる石！\n${RES[r].name}が${n}つとれたよ。`, 'wow'), L('また何日かしたら、\n見つかるかも。', 'smile')]); refresh(); },
-  tab(k) { st.tab = k; E.scroll = 0; refresh(); },
+  tab(k) { st.tab = k; st.wkOff = 0; E.scroll = 0; refresh(); },
+  wkMove(d) { st.wkOff = d ? (st.wkOff || 0) + d : 0; refresh(); },
   card(id) { cur = id; pe = null; go('クエストの紙'); E.S.objs.filter((o) => o.zx != null).forEach((o) => anim(o.uid, { zs: [0.55, 1], alpha: [0.2, 1] }, 280)); },
   write() { newDraft(); go('クエストを書く'); },
   // おやすみは、掲示板の「今日は休む」ひとつから（券もここで使う）。印はどこでも相棒の寝顔
