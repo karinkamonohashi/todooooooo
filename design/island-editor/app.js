@@ -357,7 +357,7 @@ function cardObjs(tpl, q, x, y, tag) {
   const base = CARD.map((u) => byU(tpl, u)), p0 = base[0], list = shift(base, x - p0.x, y - p0.y, tag), g = (u) => list[CARD.indexOf(u)];
   const dark = q.due === 'today' && !q.later;
   if (dark) { g('16ouz6a').id = 'ui-paper-sp'; ['6lc5hhq', 'ypj5nj5', 'vgipp5n', 'j271x5c', 'q7vjc81', 'ly4echu'].forEach((u) => (g(u).tc = '#f3e7c4')); g('tkdh01s').tc = '#ef9a7a'; g('f07t87e').tc = '#ef9a7a'; }
-  g('f07t87e').text = q.genre === 'rest' ? 'のんびりでいい' : starsTxt(q.star); if (q.genre === 'rest') g('f07t87e').ts = 26; g('q7vjc81').text = DIV;
+  g('f07t87e').text = q.genre === 'rest' ? '' : starsTxt(q.star); g('q7vjc81').text = DIV;
   g('hr6ixco').text = `${q.later ? 'また今度' : DUE[q.due].card}・${GENRES[q.genre].name}`;
   if (q.later) g('hr6ixco').id = 'ui-sribbon1-yellow';
   const t = g('6lc5hhq'); t.text = wrap(q.title, 8, 2); if (t.text.includes('\n')) { t.ts = 24; t.h = 62; t.y -= 2; }
@@ -411,7 +411,7 @@ function buildPaper() {
   add(mk(dark ? 'ui-paper-sp' : 'ui-paper', X, Y, { w: W, h: H, uid: 'pp' }));
   add(mk('ui-tbtn-round-red', X + 30, Y + 26, { s: 0.75, uid: 'pin1' })); add(mk('ui-tbtn-round-red', X + W - 78, Y + 26, { s: 0.75, uid: 'pin2' }));
   const dash = ed ? { hl: dark ? 'rgba(243,231,196,.13)' : 'rgba(214,160,72,.2)' } : {}; // 直せるところに、うすいマーカー
-  add(TXT(X + 40, Y + 84, W - 80, 76, q.genre === 'rest' ? 'のんびりでいい' : starsTxt(q.star), { tc: red, ts: q.genre === 'rest' ? 44 : 62, uid: 'pst', ...(q.genre === 'rest' ? {} : dash) }));
+  add(TXT(X + 40, Y + 84, W - 80, 76, q.genre === 'rest' ? '' : starsTxt(q.star), { tc: red, ts: 62, uid: 'pst', ...(q.genre === 'rest' ? {} : dash) }));
   if (ed) add(TXT(X + 66, Y + 166, W - 132, 104, '', { uid: 'prbE', ...dash }));
   add(mk(q.later ? 'ui-sribbon1-yellow' : 'ui-sribbon1-blue', X + 76, Y + 172, { w: W - 152, h: 92, text: `${q.later ? 'また今度' : DUE[q.due].card}・${G.name}`, tc: '#fff', st: 'small', ts: 40, uid: 'prb' }));
   add(TXT(X + 40, Y + 286, W - 80, 170, q.title ? fold(q.title, 12) : 'タップして書く', { st: 'h2', ts: 46, tc: q.title ? ink : dark ? '#9c8a6c' : '#a8957c', uid: 'pti', ...dash }));
