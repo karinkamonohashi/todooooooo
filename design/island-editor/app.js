@@ -385,11 +385,14 @@ function buildBoard() {
 
 // ---- クエストの紙（タップで大きく） ----
 let cur = null; // 見ているクエストの id
+let pe = null; // 紙の上で編集中の写し（null なら見るだけ）
 // 掲示板の紙をそのまま大きくして、細かいところ（依頼人・拾えるもの・期限・書いた日）まで見えるようにする
 function buildPaper() {
-  const tpl = from('掲示板'), back = from('クエストの紙').filter((o) => ['o152pvz', 'i3snj37'].includes(o.uid)), q = st.quests.find((x) => x.id === cur);
+  const tpl = from('掲示板'), back = from('クエストの紙').filter((o) => ['o152pvz', 'i3snj37'].includes(o.uid)), q0 = st.quests.find((x) => x.id === cur);
   const o = [mk('ui-wood', -20, 110, { w: 820, h: 1600, uid: 'pwood' }), ...back];
-  back.forEach((b) => setOn(b, 'go', '掲示板')); if (!q) return o;
+  back.forEach((b) => setOn(b, 'go', '掲示板')); if (!q0) return o;
+  if (pe && pe.id !== q0.id) pe = null;
+  const ed = !!pe, q = pe || q0; // 編集中は、写しの紙をそのまま書きかえる
   const dark = q.due === 'today' && !q.later, ink = dark ? '#f3e7c4' : '#4a3527', red = dark ? '#ef9a7a' : '#b83a2e';
   const X = 62, Y = 150, W = 656, cx = X + W / 2, G = GENRES[q.genre], R = RES[G.res];
   const due = q.later ? `また今度（${(q.laterFrom || '').slice(5).replace('-', '/')}から）` : q.repeat ? (q.due === 'week' ? '毎週くり返す' : '毎日くり返す') : DUE[q.due].name;
@@ -400,17 +403,31 @@ function buildPaper() {
   const z = { zx: cx, zy: Y + H / 2 }, add = (x) => { Object.assign(x, z); o.push(setOn(x, 'noop')); return x; };
   add(mk(dark ? 'ui-paper-sp' : 'ui-paper', X, Y, { w: W, h: H, uid: 'pp' }));
   add(mk('ui-tbtn-round-red', X + 30, Y + 26, { s: 0.75, uid: 'pin1' })); add(mk('ui-tbtn-round-red', X + W - 78, Y + 26, { s: 0.75, uid: 'pin2' }));
-  add(TXT(X + 40, Y + 84, W - 80, 76, starsTxt(q.star), { tc: red, ts: 62, uid: 'pst' }));
+  const dash = ed ? { dash: dark ? 'rgba(243,231,196,.55)' : 'rgba(74,53,39,.45)' } : {};
+  add(TXT(X + 40, Y + 84, W - 80, 76, starsTxt(q.star), { tc: red, ts: 62, uid: 'pst', ...dash }));
   add(mk(q.later ? 'ui-sribbon1-yellow' : 'ui-sribbon1-blue', X + 76, Y + 172, { w: W - 152, h: 92, text: `${q.later ? 'また今度' : DUE[q.due].card}・${G.name}`, tc: '#fff', st: 'small', ts: 40, uid: 'prb' }));
-  add(TXT(X + 40, Y + 286, W - 80, 170, fold(q.title, 12), { st: 'h2', ts: 46, tc: ink, uid: 'pti' }));
+  if (ed) add(TXT(X + 66, Y + 166, W - 132, 104, '', { uid: 'prbE', ...dash }));
+  add(TXT(X + 40, Y + 286, W - 80, 170, q.title ? fold(q.title, 12) : 'タップして書く', { st: 'h2', ts: 46, tc: q.title ? ink : dark ? '#9c8a6c' : '#a8957c', uid: 'pti', ...dash }));
   add(TXT(X + 40, Y + 462, W - 80, 50, DIV, { tc: red, ts: 40, uid: 'pdv' }));
   add(mk(G.face, cx - 128, Y + 520, { s: 1, uid: 'pav' })); add(mk(R.icon, cx + 44, Y + 652, { s: 1.4, uid: 'plo' }));
+  if (ed) add(TXT(cx - 150, Y + 512, 300, 270, '', { uid: 'pavE', ...dash }));
+  if (ed) { // さわったところを、その場で直す
+    const on = { pst: 'peStar', prb: 'peDue', prbE: 'peDue', pti: 'peTitle', pav: 'peGenre', plo: 'peGenre', pavE: 'peGenre' };
+    o.forEach((x) => { if (on[x.uid]) setOn(x, on[x.uid]); });
+  }
   add(TXT(X + 30, Y + 784, W - 60, 30, '- - - - - - - - - - - - - - - - - - - -', { tc: ink, ts: 26, uid: 'pds' }));
   rows.forEach(([k, v, ic], i) => { const y = Y + 830 + i * 58; add(TXT(X + 60, y, 180, 48, k, { st: 'small', ts: 32, tc: red, ta: 'left', uid: 'prk' + i })); if (ic) add(mk(ic, X + 236, y - 2, { s: 0.75, uid: 'pri' + i })); add(TXT(X + (ic ? 290 : 240), y, W - 300, 48, v, { st: 'small', ts: 30, tc: ink, ta: 'left', uid: 'prv' + i })); });
   if (dark) add(mk('ui-tbtn-round-red', X + W - 110, Y + H - 110, { ...BANG, s: 1.1, ts: 44, uid: 'pbang' }));
   const by = Y + H + 30;
+  if (ed) {
+    o.push(TXT(40, by - 6, 700, 50, '点線のところをさわると直せるよ', { st: 'small', ts: 28, tc: '#f3e7c4', uid: 'phint' }));
+    o.push(setOn(mk('ui2-btn9-blue', 230, by + 50, { w: 320, h: 116, text: 'できた', st: 'btn', ts: 44, uid: 'pclear' }), 'peSave'));
+    o.push(setOn(mk('ui2-btn3-blue', 275, by + 184, { w: 230, h: 76, text: 'やめる', st: 'btn', uid: 'pedit' }), 'peCancel'));
+    setScreens('クエストの紙', by + 290);
+    return o;
+  }
   o.push(setOn(mk('ui2-btn9-blue', 230, by, { w: 320, h: 116, text: 'クリア！', st: 'btn', ts: 44, uid: 'pclear' }), 'clear'));
-  o.push(setOn(mk(q.later ? 'ui2-btn3-blue' : 'ui2-btn3-red', 150, by + 134, { w: 230, h: 76, text: q.later ? '今日にもどす' : '書き直す', st: 'btn', uid: 'pedit' }), q.later ? 'back' : 'edit'));
+  o.push(setOn(mk(q.later ? 'ui2-btn3-blue' : 'ui2-btn3-red', 150, by + 134, { w: 230, h: 76, text: q.later ? '今日にもどす' : '編集', st: 'btn', uid: 'pedit' }), q.later ? 'back' : 'edit'));
   o.push(setOn(mk('ui2-btn3-blue', 400, by + 134, { w: 230, h: 76, text: '消す', st: 'btn', uid: 'del' }), 'del'));
   setScreens('クエストの紙', by + 240);
   return o;
@@ -455,7 +472,7 @@ function newDraft(q) { draft = q ? { ...deep(q), edit: true } : { title: '', due
 function buildWrite() {
   const o = from('クエストを書く'); if (!draft) newDraft();
   setOn(byU(o, 'vuzvcrc'), 'go', '掲示板'); setOn(byU(o, 'gonfhk9'), 'go', '掲示板');
-  byU(o, 'vegg0bx').text = draft.edit ? '書き直す' : 'クエストを書く';
+  byU(o, 'vegg0bx').text = draft.edit ? '編集' : 'クエストを書く';
   const t = byU(o, '7u9x4w5'); t.text = draft.title ? wrap(draft.title, 16, 1) : 'タップして書く'; t.tc = draft.title ? '#4a3527' : '#a8957c'; setOn(t, 'input'); t.uid = 'titleBox';
   [['pqqrqhe', 'today'], ['4bxiewg', 'daily'], ['q3pzusc', 'week']].forEach(([u, k]) => { const b = byU(o, u); SEL(b, draft.due === k); setOn(b, 'due', k); });
   // ジャンル：ひな形の1つ目のボタンの形で、2段×3つ。下のものは1段ぶん下げる
@@ -615,6 +632,7 @@ function hideInput() { const el = inp(); if (el && !el.hidden) el.blur(); }
 const ANIMS = [];
 const ease = (t) => 1 - Math.pow(1 - t, 3);
 function anim(uid, props, dur, delay = 0) { const a = { uid, props, dur, t0: performance.now() + delay }; ANIMS.push(a); return a; }
+const pulse = (uid) => anim(uid, { sc: [1.06, 1] }, 220); // 変わったところを、そっと知らせる
 function applyAnims(now) {
   const map = new Map(E.S.objs.map((o) => [o.uid, o]));
   for (let i = ANIMS.length - 1; i >= 0; i--) {
@@ -733,7 +751,7 @@ const ACT = {
   settings() { openSettings(); },
   gold() { const r = pick(RKEYS), n = 2 + Math.floor(Math.random() * 2); st.res[r] += n; st.gold = addDays(st.today, 2 + Math.floor(Math.random() * 3)); save(); openTalk(resting() ? [L(`（光る石から、${RES[r].name}が${n}つ出てきた）`, 'calm')] : [L(`あ、光ってる石！\n${RES[r].name}が${n}つとれたよ。`, 'wow'), L('また何日かしたら、\n見つかるかも。', 'smile')]); refresh(); },
   tab(k) { st.tab = k; E.scroll = 0; refresh(); },
-  card(id) { cur = id; go('クエストの紙'); E.S.objs.filter((o) => o.zx != null).forEach((o) => anim(o.uid, { zs: [0.55, 1], alpha: [0.2, 1] }, 280)); },
+  card(id) { cur = id; pe = null; go('クエストの紙'); E.S.objs.filter((o) => o.zx != null).forEach((o) => anim(o.uid, { zs: [0.55, 1], alpha: [0.2, 1] }, 280)); },
   write() { newDraft(); go('クエストを書く'); },
   // おやすみは、掲示板の「今日は休む」ひとつから（券もここで使う）。印はどこでも相棒の寝顔
   locked() {
@@ -756,7 +774,23 @@ const ACT = {
   },
   useTicket() { if (st.tickets < 1) return; modal({ title: 'おやすみ券', face: 'calm', text: '明日を「おやすみの日」に\nする？', buttons: [{ text: 'する', yellow: true }, { text: 'やめる' }], h: 520 }); modal.cur.done = (i) => { if (i === 0) { st.tickets--; st.nextRest = addDays(st.today, 1); save(); closeModal(); say('明日はおやすみね。\nたのしみ。', 'shy'); } else closeModal(); }; },
   clear: clearQuest,
-  edit() { newDraft(st.quests.find((x) => x.id === cur)); go('クエストを書く'); },
+  edit() { pe = deep(st.quests.find((x) => x.id === cur)); refresh(); E.S.objs.filter((o) => o.dash).forEach((o) => anim(o.uid, { alpha: [0, 1] }, 260)); },
+  peStar(_, o, p) { pe.star = Math.max(1, Math.min(8, Math.ceil(((p.x - o.x) / o.w) * 8))); refresh(); pulse('pst'); },
+  peTitle() { const b = E.S.objs.find((x) => x.uid === 'pti'); showInput({ x: b.x, y: b.y + 40, w: b.w, h: 96 }, pe.title, (v) => { if (v) pe.title = v; refresh(); pulse('pti'); }); },
+  peDue() {
+    const opts = [['今日中', 'today', false], ['毎日', 'daily', true], ['今週', 'week', false], ['毎週', 'week', true]], now = opts.findIndex(([, d, r]) => d === pe.due && !!pe.repeat === r);
+    modal({ title: 'いつまで？', buttons: opts.map(([t], i) => ({ text: t, sel: i === now })), h: 420 });
+    modal.cur.done = (i) => { const [, d, r] = opts[i]; pe.due = d; pe.repeat = r; closeModal(); pulse('prb'); };
+  },
+  peGenre() {
+    modal({ title: 'ジャンル', buttons: GKEYS.map((k) => ({ text: GENRES[k].name, sel: k === pe.genre })), h: 520 });
+    modal.cur.done = (i) => { pe.genre = GKEYS[i]; closeModal(); pulse('pav'); pulse('plo'); pulse('prb'); };
+  },
+  peSave() {
+    if (!pe.title) { say('なにをするか、ひとことだけ書いてね。', 'smile', 2200); return; }
+    const q = st.quests.find((x) => x.id === pe.id); Object.assign(q, pe); st.lastGenre = pe.genre; pe = null; save(); refresh(); pulse('pp'); say('書きかえたよ。', 'smile', 1600);
+  },
+  peCancel() { pe = null; hideInput(); refresh(); },
   back() { const q = st.quests.find((x) => x.id === cur); if (q) { q.later = false; q.due = 'today'; delete q.laterFrom; } st.tab = 'today'; save(); go('掲示板'); say('おかえり、クエスト。', 'smile', 1800); },
   del() { modal({ title: '消す？', face: 'normal', text: 'この紙をはがすね。\n（記録には何も残らないよ）', buttons: [{ text: 'はがす', red: true }, { text: 'やめる' }], h: 500 }); modal.cur.done = (i) => { if (i === 0) { st.quests = st.quests.filter((x) => x.id !== cur); save(); go('掲示板'); } else closeModal(); }; },
   feel, fine(_, o, p) { if (!clr || !clr.chosen) return; const n = Math.max(1, Math.min(8, Math.ceil(((p.x - o.x) / o.w) * 8))); feel(n); },
