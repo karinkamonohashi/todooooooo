@@ -57,7 +57,7 @@ function load() { try { st = JSON.parse(localStorage.getItem(LS)); } catch (e) {
 function save() { try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) {} }
 
 const usualStar = () => { const a = st.starsUsed.slice(-12); if (!a.length) return 4; const c = {}; a.forEach((s) => (c[s] = (c[s] || 0) + 1)); return +Object.entries(c).sort((x, y) => y[1] - x[1] || y[0] - x[0])[0][0]; };
-const bondLv = () => BOND.filter((b) => st.bond >= b).length; // 1〜
+const bondLv = () => BOND.filter((b) => st.bond >= b).length; // 1～
 const logsOn = (k) => st.log.filter((l) => l.date === k);
 const dayTotal = (k) => logsOn(k).reduce((a, l) => a + l.star, 0);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -203,8 +203,8 @@ function gobLines() {
 function homeAwayLine() {
   return pick([
     L('……\n（返事がない。寝ているみたい）', 'calm'), L('（家の中から、\nギターの音がきこえる）', 'calm'),
-    L('「いま、いいところなの。\nあとでね〜」', 'smile'), L('「……むにゃ。\nあと5ふん……」', 'calm'),
-    L('（ドアに「おやすみ中」の\n札がかかっている）', 'calm'), L('「今日はおやすみの日でしょ。\nきみも休んで〜」', 'calm'),
+    L('「いま、いいところなの。\nあとでね～」', 'smile'), L('「……むにゃ。\nあと5ふん……」', 'calm'),
+    L('（ドアに「おやすみ中」の\n札がかかっている）', 'calm'), L('「今日はおやすみの日でしょ。\nきみも休んで～」', 'calm'),
     L('（パンを焼く、\nいいにおいがする）', 'calm'), L('「ちょっといま、\n編みものしてるから」', 'smile'),
     L('（コトコト……\nなにか作っているみたい）', 'calm'), L('「るすです」\n（声がした）', 'shy'),
   ]);
@@ -260,7 +260,7 @@ function cardObjs(tpl, q, x, y, tag) {
   const t = g('6lc5hhq'); t.text = wrap(q.title, 8, 2); if (t.text.includes('\n')) { t.ts = 24; t.h = 62; t.y -= 2; }
   const sl = g('8gegj51'), gi = g('rcrool5'); sl.hide = 1; gi.id = GENRES[q.genre].face; gi.s = 0.6; gi.x = x + 345 / 2 - 77; gi.y = y + 230; // 依頼人の顔をまんなかに
   g('86to8f4').id = RES[GENRES[q.genre].res].icon;
-  g('j271x5c').text = '×1〜';
+  g('j271x5c').text = '×1～';
   g('vgipp5n').text = q.later ? `${(q.laterFrom || '').slice(5).replace('-', '/')}から` : q.repeat ? (q.due === 'week' ? '毎週' : '毎日') : DUE[q.due].name;
   list.forEach((o) => setOn(o, 'card', q.id));
   if (dark) list.push(setOn(mk('ui-tbtn-round-red', x + 260, y + 444, { ...BANG, uid: 'bang-' + tag }), 'card', q.id));
@@ -298,7 +298,7 @@ function buildPaper() {
   const X = 62, Y = 150, W = 656, cx = X + W / 2, G = GENRES[q.genre], R = RES[G.res];
   const due = q.later ? `また今度（${(q.laterFrom || '').slice(5).replace('-', '/')}から）` : q.repeat ? (q.due === 'week' ? '毎週くり返す' : '毎日くり返す') : DUE[q.due].name;
   const clears = st.log.filter((l) => l.qid === q.id).length;
-  const rows = [['拾えるもの', `${R.name} ×1〜（相棒の気分しだい）`, R.icon], ['期限', due], ['書いた日', q.created ? `${+q.created.slice(5, 7)}月${+q.created.slice(8)}日` : '—']];
+  const rows = [['拾えるもの', `${R.name} ×1～（相棒の気分しだい）`, R.icon], ['期限', due], ['書いた日', q.created ? `${+q.created.slice(5, 7)}月${+q.created.slice(8)}日` : '—']];
   if (clears) rows.push(['これまで', `${clears}回クリア`]);
   const H = 810 + rows.length * 58 + 40;
   const z = { zx: cx, zy: Y + H / 2 }, add = (x) => { Object.assign(x, z); o.push(setOn(x, 'noop')); return x; };
@@ -694,7 +694,7 @@ function openLetter(ym) {
 function openMusic() {
   const cur = st.music ? (st.track == null ? 'auto' : st.track) : 'off';
   const list = [{ k: 'auto', text: '時間帯でかわる' }, ...TRACKS.map((t, i) => ({ k: i, text: t.name })), { k: 'off', text: '音なし' }];
-  modal({ title: '音楽', face: 'calm', text: 'どれにする？\n（いまは仮の音。曲はあとで入れかえるよ）', buttons: list.map((x) => ({ text: (x.k === cur ? '♪ ' : '') + x.text, wide: true, sel: x.k === cur })) });
+  modal({ title: '音楽', face: 'calm', text: 'どれにする？\n（「時間帯でかわる」は朝～昼が街、夕方が会話、夜が幻）', buttons: list.map((x) => ({ text: (x.k === cur ? '♪ ' : '') + x.text, wide: true, sel: x.k === cur })) });
   modal.cur.done = (i) => { const x = list[i]; if (x.k === 'off') st.music = false; else { st.music = true; st.track = x.k; } save(); Music.set(st.music); closeModal(); if (st.music) say(`「${x.text}」にしたよ。`, 'calm', 1600); };
 }
 function openSettings() {
@@ -717,21 +717,25 @@ function sampleData() {
   st.log.sort((a, b) => (a.date < b.date ? -1 : 1)); save();
 }
 
-/* ================= 音（まだ決まっていないので、おだやかな仮の音） ================= */
-// 曲：あとで送ってもらう音楽ファイルは src に入れれば、そのまま選べるようになる（src がないものは仮の音）
+/* ================= 音楽 ================= */
+// Springin' Sound Stock の曲（music/ に置く。公開しないので git には入れない）
 const TRACKS = [
-  { name: 'ぽろん（あさ）', scale: [261.6, 293.7, 329.6, 392, 440, 523.3, 587.3], gap: 1400, len: 2.4 },
-  { name: 'ゆうぐれ', scale: [220, 261.6, 293.7, 329.6, 392, 440], gap: 1900, len: 3.2 },
-  { name: 'よる（しずか）', scale: [196, 220, 261.6, 293.7, 329.6], gap: 2600, len: 4 },
+  { name: '街', src: 'music/fantasy7-machi.mp3' },
+  { name: '会話', src: 'music/fantasy5-kaiwa.mp3' },
+  { name: '幻', src: 'music/fantasy6-maboroshi.mp3' },
 ];
+const VOL = 0.3; // 小さめ。ふっと入って、ふっと消える
 const Music = (() => {
-  let ac = null, timer = 0, on = false, scale = TRACKS[0].scale, T = TRACKS[0], audio = null;
-  function note(f, t, d, v) { const o = ac.createOscillator(), g = ac.createGain(); o.type = 'sine'; o.frequency.value = f; g.gain.setValueAtTime(0, t); g.gain.linearRampToValueAtTime(v, t + 0.08); g.gain.exponentialRampToValueAtTime(0.0001, t + d); o.connect(g).connect(ac.destination); o.start(t); o.stop(t + d + 0.1); }
-  function step() { if (!on) return; const t = ac.currentTime; note(pick(scale), t, T.len, 0.035); if (Math.random() < 0.4) note(pick(scale) / 2, t + 0.6, 3, 0.025); timer = setTimeout(step, T.gap + Math.random() * T.gap); }
+  let audio = null, cur = null, fadeT = 0;
+  // 「時間帯でかわる」：朝～昼は街、夕方は会話、夜は幻
   function pickTrack() { const i = st.track == null ? 'auto' : st.track; if (i !== 'auto') return TRACKS[i] || TRACKS[0]; const h = hourNow(); return h >= 4 && h < 16 ? TRACKS[0] : h < 20 ? TRACKS[1] : TRACKS[2]; }
-  return { set(v) { on = v; clearTimeout(timer); if (audio) { audio.pause(); audio = null; } if (!v) return; T = pickTrack(); scale = T.scale || scale;
-    if (T.src) { try { audio = new Audio(T.src); audio.loop = true; audio.volume = 0.4; audio.play().catch(() => {}); } catch (e) {} return; }
-    try { ac = ac || new (window.AudioContext || window.webkitAudioContext)(); ac.resume(); step(); } catch (e) {} } };
+  function fade(a, to, ms, done) { clearInterval(fadeT); const from = a.volume, t0 = performance.now(); fadeT = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); a.volume = from + (to - from) * k; if (k >= 1) { clearInterval(fadeT); done && done(); } }, 50); }
+  function stop(then) { const a = audio; audio = null; cur = null; if (!a) return then && then(); fade(a, 0, 600, () => { a.pause(); then && then(); }); }
+  return { set(v) {
+    if (!v) return stop();
+    const T = pickTrack(); if (audio && cur === T) return;
+    stop(() => { try { const a = new Audio(T.src); a.loop = true; a.volume = 0; audio = a; cur = T; a.play().then(() => fade(a, VOL, 1500)).catch(() => {}); } catch (e) {} });
+  } };
 })();
 
 /* ================= つなぐ ================= */
@@ -740,7 +744,7 @@ window.ISE_APP = {
   peace: true, // 村人がゴブリンをたおして肉にする動きはなし（ゴブリンも島の住人）
   pages: deep(TPL.pages), app: TPL.app,
   need: new Set([...TPL.pages.flatMap((P) => P.objs.map((o) => o.id)), ...DECOS.map((d) => d.id), 'dead', 'res-m', 'res-w', 'res-g']),
-  ready(api) { E = api; go('ホーム'); requestAnimationFrame(applyAnims); if (st.music) document.addEventListener('pointerdown', () => Music.set(true), { once: true });
+  ready(api) { E = api; go('ホーム'); requestAnimationFrame(applyAnims); if (st.music) document.addEventListener('pointerdown', () => Music.set(true), { once: true }); setInterval(() => st.music && Music.set(true), 60000); // 時間帯が変わったら曲も変わる
     setInterval(() => { if (rollover()) { homeLines = []; if (E.S.name === 'ホーム') refresh(); } }, 60e3); },
   down(under) { const o = topOn(under); if (o && /btn|tbtn/.test(o.id)) E.press(o); },
   up(tap) { setTimeout(() => E.press(null), 110); if (!tap) return; const under = OV.length ? tap.under.filter((o) => OV.includes(o) || o.fix) : tap.under, o = topOn(under); if (!o) return; const f = ACT[o.on]; if (f) f(o.arg, o, tap.p); },
