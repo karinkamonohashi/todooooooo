@@ -61,10 +61,10 @@ const usualStar = () => { const a = st.starsUsed.slice(-12); if (!a.length) retu
 const bondLv = () => BOND.filter((b) => st.bond >= b).length; // 1～
 const logsOn = (k) => st.log.filter((l) => l.date === k);
 const dayTotal = (k) => logsOn(k).reduce((a, l) => a + l.star, 0);
-// 休んだ日：力を使うクエストをクリアしていない日。過ぎた日は、何も書いてなくても自動で「休み」にする
+// 力を使うクエストをクリアしていない日。勝手に「休み」とは決めない（忙しかっただけかもしれない）
 const workOn = (k) => logsOn(k).some((l) => l.genre !== 'rest');
 const since = () => st.log.reduce((m, l) => (l.date < m ? l.date : m), st.start || st.today);
-const restOn = (k) => k <= st.today && !workOn(k) && (!!st.restDays[k] || logsOn(k).length > 0 || (k < st.today && k >= since()));
+const quietOn = (k) => k <= st.today && !workOn(k) && (!!st.restDays[k] || logsOn(k).length > 0 || (k < st.today && k >= since()));
 const hashOf = (k) => [...k].reduce((a, c) => (a * 31 + c.charCodeAt(0)) >>> 0, 7);
 const pickBy = (k, a) => a[hashOf(k) % a.length]; // 日付ごとに決まった1つ（開くたびに変わらない）
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
@@ -513,11 +513,13 @@ function monthShare(ym) {
   st.log.forEach((l) => { if (l.date.startsWith(ym) && l.genre !== 'rest') s[l.genre] += l.star; });
   const tot = WORK.reduce((a, k) => a + s[k], 0); return WORK.map((k) => [k, tot ? Math.round((s[k] / tot) * 100) : 0]);
 }
-function monthRests(ym) { const [Y, M] = ym.split('-').map(Number), nd = new Date(Y, M, 0).getDate(); let n = 0; for (let d = 1; d <= nd; d++) if (restOn(`${ym}-${p2(d)}`)) n++; return n; }
-// 日誌の「その日」のひとこと（日付ごとに決まる）
-const QUIET = ['静かな日。こういう日もいいよね。', '何も書かなかった日。\nそれで、ちゃんと回ってる。', 'ぼーっとできた日。\nたぶん、からだは喜んでる。', '島の風が、ゆっくりだった日。', '何もしない、をした日。', 'お茶がおいしかった…かもしれない日。', 'のんびり。\n記録がなくても、きみの1日はあった。', '空を見てたら終わった日。\nそういうの、好き。', 'ひと休みの日。\nまた歩きたくなったら、それでいい。', 'ねむい日だったのかも。\nよく寝た？', '静かに過ぎた日。\n相棒は、草の上で昼寝してた。', '充電の日。\nスマホも人も、たまには必要。'];
-const RESTED = ['おやすみの日。\nゆっくりできたね。', 'ちゃんと休むって決めた日。\nえらい。', 'おやすみの日。\n相棒は家でごろごろしてた。', '休むのも冒険のうち。', 'からだをいたわった日。', 'ふとんが主役の日。'];
-const restLine = (k) => (st.restDays[k] ? pickBy(k, RESTED) : pickBy(k, QUIET));
+// 日誌：何も残っていない日は、キャラたちのひとこと日記。休むと決めた日だけ、休みを肯定する言葉
+const RESTED = ['休むって決めて、ちゃんと休んだ日。\nえらい。', 'おやすみの日。\nゆっくりできたなら、それがいちばん。', '休むのも冒険のうち。\nいい1日だったね。', 'からだをいたわった日。\n明日のきみが、ありがとうって。', 'ふとんが主役の日。\nそれでいいんだよ。', '休むって言えたの、すごいこと。'];
+const DIARY = {
+  pal: ['島のはしっこで、まるい石をひろった。\nポケットに入れておく。', '雲がうさぎに見えた。\nすぐ形が変わっちゃった。', '木の実をひとつ食べた。\nすっぱかった。', '風が気持ちよかったので、\nちょっとだけ昼寝した。', '羊の数をかぞえてたら、\nわからなくなった。', '掲示板の紙を、\nまっすぐに貼りなおしておいた。', '家の前の草が、すこしのびてた。', '海の音を聞いてた。\nずっと同じで、ずっとちがう。', 'きょうはお茶を2杯のんだ。', '鳥がとまって、すぐ飛んでいった。', '日記に書くことがない日も、\nわるくない。', '夕焼けがきれいだった。\n見せたかったな。', 'ゴブリンが遠くで手をふってた。\n…たぶん。', '本を読もうとして、\n3ページで寝た。'],
+  gob: ['肉、さがした。\nなかった。', 'きのこ、ふんだ。\nごめん。', '相棒、見てた。\n見てない。', 'たき火、した。\nあったかい。', 'きょう、なにもしない。\nたのしい。', '石、なげた。\n3回はねた。すごい。', 'ねむい。\nおわり。', '島、ひろい。\nまいご、ちょっとなった。'],
+};
+function dayDiary(k) { const who = hashOf(k + 'w') % 3 === 0 ? 'gob' : 'pal'; return { who, face: who === 'gob' ? FACE.goblin : FACE.calm, name: who === 'gob' ? 'ゴブリンの日記' : '相棒の日記', text: pickBy(k, DIARY[who]) }; }
 function topGenre(k) { const s = {}; logsOn(k).filter((l) => l.genre !== 'rest').forEach((l) => (s[l.genre] = (s[l.genre] || 0) + l.star)); const e = Object.entries(s).sort((a, b) => b[1] - a[1]); return e.length ? e[0][0] : null; }
 function buildJournal() {
   const tpl = from('冒険日誌');
@@ -541,8 +543,9 @@ function buildJournal() {
     out.push(setOn(mk(k === st.jsel ? 'ui-wood-slot' : 'ui-banner-slot', x, y, { s: 0.42, uid: 'ds' + d, alpha: fut ? 0.55 : 1 }), 'day', k));
     out.push(setOn(TXT(x, y + 2, 81, 32, String(d), { st: 'small', ts: 24, tc: k === st.jsel ? '#fff4dc' : c === 0 ? '#b83a2e' : '#4a3527', uid: 'dt' + d, alpha: fut ? 0.55 : 1 }), 'day', k));
     if (k === st.today) out.push(setOn(mk('ui-tbtn-round-red', x + 2, y + 2, { s: 0.25, uid: 'dsel' }), 'day', k));
-    const g = topGenre(k) || (restOn(k) ? 'rest' : null); // 空白の日は作らない：力を使った日はそのジャンル、ほかは休みの印
-    if (g) out.push(setOn(mk(GENRES[g].icon, x + 18, y + 36, { s: 0.6875, uid: 'di' + d, alpha: g === 'rest' && !st.restDays[k] && !logsOn(k).length ? 0.7 : 1 }), 'day', k));
+    const g = topGenre(k); // 空白の日は作らない：力を使った日はそのジャンル、ほかの過ぎた日は相棒の顔（日記がある印）
+    if (g) out.push(setOn(mk(GENRES[g].icon, x + 18, y + 36, { s: 0.6875, uid: 'di' + d }), 'day', k));
+    else if (quietOn(k)) out.push(setOn(mk(FACE.calm, x - 2, y + 22, { s: 0.33, uid: 'di' + d }), 'day', k));
   }
   // その日の記録（項目が増えると紙が長くなる）
   const y0 = 149 + banner.h + 35, logs = logsOn(st.jsel), dd = parse(st.jsel);
@@ -550,7 +553,9 @@ function buildJournal() {
   out.push(mk('ui-paper', 30, y0, { w: 732, h: ph, uid: 'rec' }));
   out.push(TXT(64, y0 + 30, 400, 64, `${dd.getMonth() + 1}月${dd.getDate()}日（${WD[dd.getDay()]}）`, { st: 'h2', ta: 'left', ts: 38, uid: 'recd' }));
   if (logs.length) logs.forEach((l, i) => { const y = y0 + 110 + i * 64; out.push(mk(GENRES[l.genre].icon, 64, y, { s: 0.75, uid: 'rli' + i })); out.push(TXT(124, y, 230, 48, l.genre === 'rest' ? 'ひと休み' : starsTxt(l.star), { tc: l.genre === 'rest' ? '#3f7ea6' : '#b83a2e', ts: 26, ta: 'left', uid: 'rls' + i })); out.push(TXT(350, y, 380, 48, wrap(l.title, 12, 1), { st: 'body', ta: 'left', ts: 30, uid: 'rlt' + i })); });
-  else out.push(TXT(64, y0 + 120, 660, 120, st.jsel > st.today ? 'まだ来ていない日。' : restOn(st.jsel) ? restLine(st.jsel) : st.jsel === st.today ? 'クエストをクリアすると、ここに残るよ。' : 'まだアプリを使う前の日。', { st: 'body', uid: 'rln' }));
+  else if (st.restDays[st.jsel]) { out.push(mk(FACE.calm, 50, y0 + 96, { s: 0.42, uid: 'rlf' })); out.push(TXT(184, y0 + 100, 520, 44, 'おやすみの日', { st: 'small', ts: 26, tc: '#3f7ea6', ta: 'left', uid: 'rlk' })); out.push(TXT(184, y0 + 146, 540, 96, pickBy(st.jsel, RESTED), { st: 'body', ts: 28, ta: 'left', uid: 'rln' })); }
+  else if (st.jsel < st.today && quietOn(st.jsel)) { const D = dayDiary(st.jsel); out.push(mk(D.face, 50, y0 + 96, { s: 0.42, uid: 'rlf' })); out.push(TXT(184, y0 + 100, 520, 44, D.name, { st: 'small', ts: 26, tc: '#b83a2e', ta: 'left', uid: 'rlk' })); out.push(TXT(184, y0 + 146, 540, 96, D.text, { st: 'body', ts: 28, ta: 'left', uid: 'rln' })); }
+  else out.push(TXT(64, y0 + 120, 660, 120, st.jsel > st.today ? 'まだ来ていない日。' : st.jsel === st.today ? 'クエストをクリアすると、ここに残るよ。' : 'まだアプリを使う前の日。', { st: 'body', uid: 'rln' }));
   if (st.restDays[st.jsel] && logs.length) out.push(TXT(420, y0 + 30, 300, 64, 'おやすみの日', { st: 'small', tc: '#3f7ea6', uid: 'rlr' }));
   // 月の記録：★の割合（数は出さない）
   const my = y0 + ph + 76, dy = my - 1544, share = monthShare(st.jm);
@@ -560,12 +565,11 @@ function buildJournal() {
   const rowT = ['5zc5454', 'xuzt6vn', '13bq1o1'].map((u) => byU(out, u)), step = 86;
   ['uruxdwo', 'tb3f15v', 'y0mcw50', '4eg7of9', '5xd3461', 'du2awlo'].forEach((u) => out.splice(out.indexOf(byU(out, u)), 1));
   const y1 = rowT[0].y;
-  GKEYS.forEach((k, i) => { const [ic, tx, bar] = i ? rowT.map((o) => ({ ...deep(o), uid: o.uid + i })) : rowT; ic.y = y1 + i * step; tx.y = bar.y = y1 + 2 + i * step; ic.id = GENRES[k].icon; ic.s = 0.9; tx.text = GENRES[k].name; tx.w = 150; bar.x = 300; bar.w = 330;
-    if (k === 'rest') { tx.text = '休んだ日'; Object.assign(bar, { id: 'ui-text', text: `${monthRests(st.jm)}日`, st: 'h2', ts: 36, ta: 'left', h: 56, tc: '#3f7ea6' }); delete bar.val; } // 休みは割合ではなく、日数だけ
-    else bar.val = share.find((x) => x[0] === k)[1];
+  WORK.forEach((k, i) => { const [ic, tx, bar] = i ? rowT.map((o) => ({ ...deep(o), uid: o.uid + i })) : rowT; ic.y = y1 + i * step; tx.y = bar.y = y1 + 2 + i * step; ic.id = GENRES[k].icon; ic.s = 0.9; tx.text = GENRES[k].name; tx.w = 150; bar.x = 300; bar.w = 330;
+    bar.val = share.find((x) => x[0] === k)[1];
     if (i) out.push(ic, tx, bar); });
-  const mp = byU(out, '599azya'), extra = (GKEYS.length - 3) * step; mp.h += extra;
-  out.push(TXT(60, my + 340 + extra, 660, 40, 'バーは星の割合。休みは★をつけず、日数だけ。', { st: 'small', ts: 22, uid: 'mnote' }));
+  const mp = byU(out, '599azya'), extra = (WORK.length - 3) * step; mp.h += extra;
+  out.push(TXT(60, my + 340 + extra, 660, 40, 'バーは星の割合。回数ではなく、どこに力を使ったか。', { st: 'small', ts: 22, uid: 'mnote' }));
   // ふりかえり
   const prevM = (() => { const d = new Date(Y, M - 2, 1); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; })();
   const unread = st.jm === st.today.slice(0, 7) && st.monthSeen !== prevM && st.log.some((l) => l.date.startsWith(prevM));
@@ -843,19 +847,19 @@ const ACT = {
 function weekUsed(wk) { const e = addDays(wk, 7), in7 = (d) => d >= wk && d < e; return st.days.some(in7) || st.log.some((l) => in7(l.date)) || Object.keys(st.restDays).some(in7); }
 const weekReady = (wk) => addDays(wk, 7) <= st.today && weekUsed(wk);
 function openWeek(wk) {
-  const days = Array.from({ length: 7 }, (_, i) => addDays(wk, i)), logs = st.log.filter((l) => days.includes(l.date) && l.genre !== 'rest'), rests = days.filter(restOn).length;
+  const days = Array.from({ length: 7 }, (_, i) => addDays(wk, i)), logs = st.log.filter((l) => days.includes(l.date) && l.genre !== 'rest'), rests = days.filter((d) => st.restDays[d]).length;
   const s0 = parse(wk), s1 = parse(addDays(wk, 6)), range = `${s0.getMonth() + 1}/${s0.getDate()}～${s1.getMonth() + 1}/${s1.getDate()}`;
   const by = {}; logs.forEach((l) => (by[l.genre] = (by[l.genre] || 0) + l.star)); const top = Object.entries(by).sort((a, b) => b[1] - a[1])[0];
   const best = logs.slice().sort((a, b) => b.star - a.star)[0], total = logs.reduce((a, l) => a + l.star, 0);
   let text;
   if (!logs.length && !rests) text = `${range}の週は、\nしずかな1週間だったね。\nそういう週も、ちゃんと冒険だよ。`;
   else if (!logs.length) text = `${range}の週は、\nしっかり休んだ1週間。\nえらい。からだが喜んでるよ。`;
-  else text = `${range}の週は、\n「${GENRES[top[0]].name}」に力を使ったね。\nいちばんの大仕事は\n「${wrap(best.title, 10, 1)}」（★${best.star}）。\n` + (rests ? `休んだ日も${rests}日。いい週だったね。` : total >= 40 ? 'がんばりすぎてない？\n来週は少しゆるめでいこ。' : '来週も、きみのペースでね。');
+  else text = `${range}の週は、\n「${GENRES[top[0]].name}」に力を使ったね。\nいちばんの大仕事は\n「${wrap(best.title, 10, 1)}」（★${best.star}）。\n` + (rests ? '休む日もちゃんとあった。いい週だったね。' : total >= 40 ? 'がんばりすぎてない？\n来週は少しゆるめでいこ。' : '来週も、きみのペースでね。');
   st.weekSeen = st.weekSeen || []; if (!st.weekSeen.includes(wk)) { st.weekSeen.push(wk); save(); }
   modal({ title: '週のふりかえり', face: logs.length ? 'smile' : 'calm', text, buttons: [{ text: 'ありがとう' }], h: 720 }); refresh();
 }
 function openLetter(ym) {
-  const [Y, M] = ym.split('-').map(Number), share = monthShare(ym), top = share.slice().sort((a, b) => b[1] - a[1])[0], rests = monthRests(ym);
+  const [Y, M] = ym.split('-').map(Number), share = monthShare(ym), top = share.slice().sort((a, b) => b[1] - a[1])[0], rests = Object.keys(st.restDays).some((d) => d.startsWith(ym) && st.restDays[d]);
   const any = share.some((s) => s[1] > 0);
   const text = !any ? `${M}月は、まだこれから。\nゆっくりいこうね。` : `${M}月は「${GENRES[top[0]].name}」に\nいちばん力を使ったね。\n${rests ? 'ちゃんと休んだ日もあった。\nそれも大事な冒険だよ。' : '休むのも、わすれないでね。'}`;
   modal({ title: `${M}月のふりかえり`, face: 'smile', text, buttons: [{ text: 'ありがとう', yellow: true }], h: 600 });
