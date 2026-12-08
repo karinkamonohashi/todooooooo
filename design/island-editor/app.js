@@ -61,7 +61,7 @@ const bondLv = () => BOND.filter((b) => st.bond >= b).length; // 1〜
 const logsOn = (k) => st.log.filter((l) => l.date === k);
 const dayTotal = (k) => logsOn(k).reduce((a, l) => a + l.star, 0);
 const pick = (a) => a[Math.floor(Math.random() * a.length)];
-const DIV = '～～～ ★ ～～～'; // 紙の区切り（星と同じ手書きの字で）
+const DIV = '━━━ ◆ ━━━'; // 紙の区切り（星と同じ手書きの字で）
 const starsTxt = (n) => '★'.repeat(n) + '☆'.repeat(8 - n);
 const priceList = (p) => RKEYS.filter((k) => p[k] > 0).map((k) => [k, p[k]]);
 const canPay = (p) => RKEYS.every((k) => (st.res[k] || 0) >= (p[k] || 0));
@@ -254,7 +254,6 @@ function cardObjs(tpl, q, x, y, tag) {
   const base = CARD.map((u) => byU(tpl, u)), p0 = base[0], list = shift(base, x - p0.x, y - p0.y, tag), g = (u) => list[CARD.indexOf(u)];
   const dark = q.due === 'today' && !q.later;
   if (dark) { g('16ouz6a').id = 'ui-paper-sp'; ['6lc5hhq', 'ypj5nj5', 'vgipp5n', 'j271x5c', 'q7vjc81', 'ly4echu'].forEach((u) => (g(u).tc = '#f3e7c4')); g('tkdh01s').tc = '#ef9a7a'; g('f07t87e').tc = '#ef9a7a'; }
-  else if (q.due === 'week' || q.later) { g('16ouz6a').id = 'ui-scroll2'; }
   g('f07t87e').text = starsTxt(q.star); g('q7vjc81').text = DIV;
   g('hr6ixco').text = `${q.later ? 'また今度' : DUE[q.due].card}・${GENRES[q.genre].name}`;
   if (q.later) g('hr6ixco').id = 'ui-sribbon1-yellow';
@@ -303,7 +302,7 @@ function buildPaper() {
   if (clears) rows.push(['これまで', `${clears}回クリア`]);
   const H = 810 + rows.length * 58 + 40;
   const z = { zx: cx, zy: Y + H / 2 }, add = (x) => { Object.assign(x, z); o.push(setOn(x, 'noop')); return x; };
-  add(mk(dark ? 'ui-paper-sp' : q.due === 'week' || q.later ? 'ui-scroll2' : 'ui-paper', X, Y, { w: W, h: H, uid: 'pp' }));
+  add(mk(dark ? 'ui-paper-sp' : 'ui-paper', X, Y, { w: W, h: H, uid: 'pp' }));
   add(mk('ui-tbtn-round-red', X + 30, Y + 26, { s: 0.75, uid: 'pin1' })); add(mk('ui-tbtn-round-red', X + W - 78, Y + 26, { s: 0.75, uid: 'pin2' }));
   add(TXT(X + 40, Y + 84, W - 80, 76, starsTxt(q.star), { tc: red, ts: 62, uid: 'pst' }));
   add(mk(q.later ? 'ui-sribbon1-yellow' : 'ui-sribbon1-blue', X + 76, Y + 172, { w: W - 152, h: 92, text: `${q.later ? 'また今度' : DUE[q.due].card}・${G.name}`, tc: '#fff', st: 'small', ts: 40, uid: 'prb' }));
