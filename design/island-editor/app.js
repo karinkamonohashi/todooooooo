@@ -457,7 +457,7 @@ function buildClear() {
   [line, lootT, qq].forEach((x) => x && (x.ts = 26));
   const res = [stars, line, lootT, coin, coinT, heart, bondT];
   if (!clr.chosen) { res.forEach((x) => (x.hide = 1)); av.id = FACE.smile; say.text = 'おつかれさま！\nどれくらい大変だった？'; close.text = 'あとで'; return o; }
-  if (clr.genre === 'rest') { stars.text = 'ひと休み'; stars.tc = '#3f7ea6'; stars.ts = 48; line.text = '休みには、★をつけないよ。'; }
+  if (clr.genre === 'rest') { stars.hide = 1; line.hide = 1; }
   else { stars.text = starsTxt(clr.star); stars.tc = '#b83a2e'; setOn(stars, 'fine'); line.text = '★は、タップで1つずつ変えられるよ。'; }
   lootT.text = `相棒のおみやげ（今日は${MOODS[clr.mood].name}）`;
   if (clr.loot) { coin.id = RES[clr.loot.r].icon; coinT.text = `${RES[clr.loot.r].name} ×${clr.loot.n}`; } else { coin.hide = 1; coinT.text = '今日は見つからなかった'; coinT.x = 110; coinT.w = 280; coinT.st = 'small'; }
@@ -471,6 +471,10 @@ function buildClear() {
   // おみやげ・なかよしは紙の内側に、1行ずつ（見つからなかった時に重ならないように）
   [lootT, coin, coinT, heart, bondT].forEach((x) => (x.x += 30));
   heart.x = coin.x; heart.y += 60; bondT.x = heart.x + 60; bondT.y += 60; bondT.w = 300;
+  if (clr.genre === 'rest') { // 休みは★の行がないので、つめる
+    const P = out.find((x) => x.uid === 'ka0'), lim = P.y + P.h, CUT = 110, inP = new Set([lootT, coin, coinT, heart, bondT]);
+    out.forEach((x) => { if (inP.has(x)) x.y -= CUT; else if (x.y >= lim) x.y -= CUT; }); P.h -= CUT;
+  }
   return out;
 }
 
@@ -552,11 +556,10 @@ function buildJournal() {
   const lines = logs.length ? logs.length : 1, ph = Math.max(300, 150 + lines * 64 + 30);
   out.push(mk('ui-paper', 30, y0, { w: 732, h: ph, uid: 'rec' }));
   out.push(TXT(64, y0 + 30, 400, 64, `${dd.getMonth() + 1}月${dd.getDate()}日（${WD[dd.getDay()]}）`, { st: 'h2', ta: 'left', ts: 38, uid: 'recd' }));
-  if (logs.length) logs.forEach((l, i) => { const y = y0 + 110 + i * 64; out.push(mk(GENRES[l.genre].icon, 64, y, { s: 0.75, uid: 'rli' + i })); out.push(TXT(124, y, 230, 48, l.genre === 'rest' ? 'ひと休み' : starsTxt(l.star), { tc: l.genre === 'rest' ? '#3f7ea6' : '#b83a2e', ts: 26, ta: 'left', uid: 'rls' + i })); out.push(TXT(350, y, 380, 48, wrap(l.title, 12, 1), { st: 'body', ta: 'left', ts: 30, uid: 'rlt' + i })); });
-  else if (st.restDays[st.jsel]) { out.push(mk(FACE.calm, 50, y0 + 96, { s: 0.42, uid: 'rlf' })); out.push(TXT(184, y0 + 100, 520, 44, 'おやすみの日', { st: 'small', ts: 26, tc: '#3f7ea6', ta: 'left', uid: 'rlk' })); out.push(TXT(184, y0 + 146, 540, 96, pickBy(st.jsel, RESTED), { st: 'body', ts: 28, ta: 'left', uid: 'rln' })); }
-  else if (st.jsel < st.today && quietOn(st.jsel)) { const D = dayDiary(st.jsel); out.push(mk(D.face, 50, y0 + 96, { s: 0.42, uid: 'rlf' })); out.push(TXT(184, y0 + 100, 520, 44, D.name, { st: 'small', ts: 26, tc: '#b83a2e', ta: 'left', uid: 'rlk' })); out.push(TXT(184, y0 + 146, 540, 96, D.text, { st: 'body', ts: 28, ta: 'left', uid: 'rln' })); }
+  if (logs.length) logs.forEach((l, i) => { const y = y0 + 110 + i * 64; out.push(mk(GENRES[l.genre].icon, 64, y, { s: 0.75, uid: 'rli' + i })); if (l.genre !== 'rest') out.push(TXT(124, y, 230, 48, starsTxt(l.star), { tc: '#b83a2e', ts: 26, ta: 'left', uid: 'rls' + i })); out.push(TXT(l.genre === 'rest' ? 124 : 350, y, l.genre === 'rest' ? 600 : 380, 48, wrap(l.title, l.genre === 'rest' ? 18 : 12, 1), { st: 'body', ta: 'left', ts: 30, uid: 'rlt' + i })); });
+  else if (st.restDays[st.jsel]) { out.push(mk(FACE.calm, 50, y0 + 96, { s: 0.42, uid: 'rlf' })); out.push(TXT(184, y0 + 112, 540, 96, pickBy(st.jsel, RESTED), { st: 'body', ts: 28, ta: 'left', uid: 'rln' })); }
+  else if (st.jsel < st.today && quietOn(st.jsel)) { const D = dayDiary(st.jsel); out.push(mk(D.face, 50, y0 + 96, { s: 0.42, uid: 'rlf' })); out.push(TXT(184, y0 + 112, 540, 96, D.text, { st: 'body', ts: 28, ta: 'left', uid: 'rln' })); }
   else out.push(TXT(64, y0 + 120, 660, 120, st.jsel > st.today ? 'まだ来ていない日。' : st.jsel === st.today ? 'クエストをクリアすると、ここに残るよ。' : 'まだアプリを使う前の日。', { st: 'body', uid: 'rln' }));
-  if (st.restDays[st.jsel] && logs.length) out.push(TXT(420, y0 + 30, 300, 64, 'おやすみの日', { st: 'small', tc: '#3f7ea6', uid: 'rlr' }));
   // 月の記録：★の割合（数は出さない）
   const my = y0 + ph + 76, dy = my - 1544, share = monthShare(st.jm);
   month.forEach((o) => { const c = deep(o); c.y += dy; out.push(c); });
