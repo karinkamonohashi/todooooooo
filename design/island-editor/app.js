@@ -491,7 +491,7 @@ function buildPaper() {
 }
 
 // ---- メモ帳：クエストとは関係ない、ただのメモ ----
-let noteCur = null;
+let noteCur = null, noteWriting = false; // 書いているあいだは、紙の上の字を消して入力欄の字だけ見せる（紙にじかに書いている見た目）
 const notes = () => st.notes || (st.notes = []);
 function buildNotes() {
   const back = from('クエストの紙').filter((o) => ['o152pvz', 'i3snj37'].includes(o.uid)), o = [mk('ui-wood', -20, 150, { w: 820, h: 1600, uid: 'nwood' }), ...back];
@@ -511,9 +511,9 @@ function buildNotes() {
     return o;
   }
   back.forEach((b) => setOn(b, 'noteClose'));
-  const lines = n.text ? fold(n.text, 21, 999, true).split('\n') : [], H = Math.max(900, 120 + lines.length * 44);
+  const lines = n.text ? fold(n.text, 20, 999, true).split('\n') : [], H = Math.max(900, 120 + lines.length * 41);
   o.push(setOn(mk('ui-paper', 44, 220, { w: 692, h: H, uid: 'nPaper' }), 'noteEdit')); o[0].h = Math.max(1600, H + 260);
-  o.push(setOn(TXT(84, 260, 612, Math.max(60, lines.length * 44 + 20), lines.length ? lines.join('\n') : 'さわって書く', { st: 'body', ts: 30, ta: 'left', tc: lines.length ? '#4a3527' : '#a8957c', uid: 'nText' }), 'noteEdit'));
+  if (!noteWriting) o.push(setOn(TXT(84, 256, 612, Math.max(1, lines.length) * 40.5, lines.length ? lines.join('\n') : 'さわって書く', { st: 'body', ts: 30, ta: 'left', pad: 0, tc: lines.length ? '#4a3527' : '#a8957c', uid: 'nText' }), 'noteEdit'));
   o.push(setOn(mk('ui2-btn3-blue', 150, 220 + H + 30, { w: 230, h: 76, text: 'もどる', st: 'btn', uid: 'nBack' }), 'noteClose'));
   o.push(setOn(mk('ui2-btn3-blue', 400, 220 + H + 30, { w: 230, h: 76, text: '消す', st: 'btn', uid: 'nDel' }), 'noteDel'));
   setScreens('メモ帳', 220 + H + 140);
@@ -751,9 +751,10 @@ function showInput(boxObj, value, onDone) {
 }
 function hideInput() { const el = inp(); if (el && !el.hidden) el.blur(); const m = document.getElementById('appMemo'); if (m && !m.hidden) m.blur(); }
 // メモ：何行でも書ける。ほかの所をさわると閉じて保存
-function showMemo(boxObj, value, onDone, max = 300) {
-  const el = document.getElementById('appMemo'); el.maxLength = max; const r = E.cv.getBoundingClientRect(), z = r.width / 780, sy = boxObj.fix ? 0 : E.scroll;
-  Object.assign(el.style, { left: r.left + (boxObj.x + 10) * z + 'px', top: r.top + (boxObj.y - sy + 8) * z + 'px', width: (boxObj.w - 20) * z + 'px', height: Math.max(boxObj.h - 16, 220) * z + 'px', fontSize: 28 * z + 'px' });
+function showMemo(boxObj, value, onDone, max = 300, plain = false) {
+  const el = document.getElementById('appMemo'); el.maxLength = max; el.classList.toggle('plain', plain); const r = E.cv.getBoundingClientRect(), z = r.width / 780, sy = boxObj.fix ? 0 : E.scroll;
+  Object.assign(el.style, plain ? { left: r.left + boxObj.x * z + 'px', top: r.top + (boxObj.y - sy) * z + 'px', width: boxObj.w * z + 'px', height: boxObj.h * z + 'px', fontSize: 30 * z + 'px', lineHeight: 40.5 * z + 'px' }
+    : { left: r.left + (boxObj.x + 10) * z + 'px', top: r.top + (boxObj.y - sy + 8) * z + 'px', width: (boxObj.w - 20) * z + 'px', height: Math.max(boxObj.h - 16, 220) * z + 'px', fontSize: 28 * z + 'px', lineHeight: 1.4 });
   el.value = value || ''; el.hidden = false; el.focus();
   el.onblur = () => { if (el.hidden) return; const v = el.value.replace(/\s+$/, ''); el.hidden = true; el.onblur = null; onDone(v); };
 }
@@ -890,7 +891,8 @@ const ACT = {
   noteNew() { const n = { id: rid(), text: '', upd: st.today + ' ' + Date.now() }; notes().push(n); noteCur = n.id; refresh(); E.scroll = 0; ACT.noteEdit(); },
   noteOpen(id) { noteCur = id; E.scroll = 0; refresh(); },
   noteEdit() { const n = notes().find((x) => x.id === noteCur), P = E.S.objs.find((x) => x.uid === 'nPaper'); if (!n || !P) return;
-    showMemo({ x: P.x + 20, y: P.y + 20, w: P.w - 40, h: Math.min(P.h - 40, 1100) }, n.text, (v) => { if (v !== n.text) { n.text = v; n.upd = st.today + ' ' + Date.now(); save(); } refresh(); }, 3000); },
+    noteWriting = true; refresh();
+    showMemo({ x: 84, y: 256, w: 612, h: Math.min(P.h - 60, 1100) }, n.text, (v) => { noteWriting = false; if (v !== n.text) { n.text = v; n.upd = st.today + ' ' + Date.now(); save(); } refresh(); }, 3000, true); },
   noteClose() { hideInput(); st.notes = notes().filter((x) => x.text.trim()); save(); noteCur = null; E.scroll = 0; refresh(); },
   noteDel() { modal({ title: '消す？', face: 'normal', text: 'このメモを消すね。', buttons: [{ text: '消す', red: true }, { text: 'やめる' }], h: 460 }); modal.cur.done = (i) => { if (i === 0) { st.notes = notes().filter((x) => x.id !== noteCur); noteCur = null; save(); } closeModal(); }; },
   // おやすみは、掲示板の「今日は休む」ひとつから（券もここで使う）。印はどこでも相棒の寝顔
