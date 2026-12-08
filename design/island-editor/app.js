@@ -545,17 +545,18 @@ function go(name, opts = {}) { hideInput(); OV = []; BUB = []; clearTimeout(bubT
 /* ================= 押したとき ================= */
 function topOn(under) { for (let i = under.length - 1; i >= 0; i--) if (under[i].on) return under[i]; return null; }
 // 相棒をタップ：窓をひらく／つぎのことば。窓をタップ：つぎ、最後まで読んだら閉じる
+function talkStep() { if (homeI < homeLines.length - 1) { homeI++; keepOpen(); } else closeTalk(); refresh(); }
 function talk(_, o) {
+  if (homeOpen) return talkStep();
   const fromPawn = o && o.id === 'u-pawn-blue';
-  if (!fromPawn) { if (homeOpen && homeI < homeLines.length - 1) { homeI++; keepOpen(); } else closeTalk(); return refresh(); } // 窓をタップ：つぎ／閉じる
+  if (!fromPawn) return;
   const now = Date.now(); tapCount = tapCount.filter((t) => now - t < 4000); tapCount.push(now);
   if (fromPawn && tapCount.length >= 6) { tapCount = []; openTalk([L('さっきからつんつんしてる？\nくすぐったいよ。', 'shy')]); return refresh(); }
-  if (homeOpen && homeLines[homeI] && homeLines[homeI].f !== 'goblin' && homeI < homeLines.length - 1) { homeI++; keepOpen(); }
-  else openTalk(nextLines());
+  openTalk(nextLines());
   refresh();
 }
-function houseTalk() { openTalk([homeAwayLine()]); refresh(); }
-function gobTalk() { openTalk(gobLines()); refresh(); }
+function houseTalk() { if (homeOpen) return talkStep(); openTalk([homeAwayLine()]); refresh(); }
+function gobTalk() { if (homeOpen) return talkStep(); openTalk(gobLines()); refresh(); }
 function clearQuest() {
   const q = st.quests.find((x) => x.id === cur); if (!q) return;
   // ハンコ → クエストクリアの画面
@@ -700,10 +701,12 @@ function openMusic() {
 function openSettings() {
   const lv = bondLv(), hearts = '♥'.repeat(lv) + '♡'.repeat(Math.max(0, BOND.length - lv));
   modal({ title: '設定', text: `なかよし度　${hearts}\n日付は朝${DAY_START}時に変わります。`, buttons: [
-    { text: '音楽をえらぶ', wide: true }, { text: 'ふだんのことを答えなおす', wide: true },
+    { text: '音楽をえらぶ', wide: true }, { text: `押したときの音：${st.sfx === false ? 'なし' : 'あり'}`, wide: true }, { text: 'ふだんのことを答えなおす', wide: true },
     { text: '次の日にすすめる（お試し）', wide: true }, { text: 'お試しの記録を入れる', wide: true }, { text: 'はじめからにする', wide: true, red: true }, { text: '閉じる', wide: true, yellow: true }], h: 1000 });
   modal.cur.done = (i) => {
     if (i === 0) { closeModal(); return openMusic(); }
+    if (i === 1) { st.sfx = st.sfx === false; save(); closeModal(); return openSettings(); }
+    i--;
     if (i === 1) { closeModal(); return askJob(); }
     if (i === 2) { st.dayOff = (st.dayOff || 0) + 1; rollover(); homeLines = []; closeModal(); return go('ホーム'); }
     if (i === 3) { sampleData(); closeModal(); return say('先月と今月に、お試しの記録を入れたよ。\n日誌で見てみて。', 'smile', 3000); }
@@ -716,6 +719,13 @@ function sampleData() {
   for (let i = 40; i >= 1; i--) { const k = addDays(st.today, -i); if (Math.random() < 0.18) { st.restDays[k] = true; continue; } const n = Math.floor(Math.random() * 4); for (let j = 0; j < n; j++) { const g = pick(GKEYS); st.log.push({ id: rid(), date: k, title: pick(titles[g]), genre: g, star: 1 + Math.floor(Math.random() * 8), sample: true }); } }
   st.log.sort((a, b) => (a.date < b.date ? -1 : 1)); save();
 }
+
+/* ================= 押したときの音 ================= */
+const Click = (() => {
+  let ac = null, buf = null, loading = false;
+  function load() { if (loading) return; loading = true; try { ac = new (window.AudioContext || window.webkitAudioContext)(); fetch('sfx/click.mp3').then((r) => r.arrayBuffer()).then((b) => ac.decodeAudioData(b)).then((d) => (buf = d)).catch(() => {}); } catch (e) {} }
+  return { play() { if (st.sfx === false) return; if (!ac) return load(); if (ac.state === 'suspended') ac.resume(); if (!buf) return; const s = ac.createBufferSource(), g = ac.createGain(); g.gain.value = 0.5; s.buffer = buf; s.connect(g).connect(ac.destination); s.start(); }, load };
+})();
 
 /* ================= 音楽 ================= */
 // Springin' Sound Stock の曲（music/ に置く。公開しないので git には入れない）
@@ -752,7 +762,9 @@ window.ISE_APP = {
   ready(api) { E = api; go('ホーム'); requestAnimationFrame(applyAnims); if (st.music) document.addEventListener('pointerdown', () => Music.set(true), { once: true }); setInterval(() => st.music && Music.set(true), 60000); // 時間帯が変わったら曲も変わる
     setInterval(() => { if (rollover()) { homeLines = []; if (E.S.name === 'ホーム') refresh(); } }, 60e3); },
   down(under) { const o = topOn(under); if (o && /btn|tbtn/.test(o.id)) E.press(o); },
-  up(tap) { setTimeout(() => E.press(null), 110); if (!tap) return; const under = OV.length ? tap.under.filter((o) => OV.includes(o) || o.fix) : tap.under, o = topOn(under); if (!o) return; const f = ACT[o.on]; if (f) f(o.arg, o, tap.p); },
+  up(tap) { setTimeout(() => E.press(null), 110); if (!tap) return; Click.load();
+    if (homeOpen && !OV.length && E.S.name === 'ホーム') { Click.play(); return talkStep(); } // 会話中は、どこを押しても次へ
+    const under = OV.length ? tap.under.filter((o) => OV.includes(o) || o.fix) : tap.under, o = topOn(under); if (!o) return; const f = ACT[o.on]; if (f) { if (o.on !== 'noop') Click.play(); f(o.arg, o, tap.p); } },
 };
 window.__todo = { get st() { return st; }, ACT, refresh, go, rollover, say, openMusic, get E() { return E; } };
 })();
