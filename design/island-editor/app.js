@@ -381,7 +381,7 @@ function buildBoard() {
   const rest = byU(keep, 'vfvevm8'), resting = !!st.restDays[st.today]; rest.text = resting ? '　おやすみ中' : '今日は休む'; if (resting) keep.push(setOn(mk(FACE.calm, rest.x + 4, rest.y - 4, { s: 0.3, uid: 'restFace' }), 'rest')); setOn(rest, 'rest');
   const list = boardList(tab), slots = tab === 'later' ? list.length : list.length + 1, rows = Math.ceil(slots / 2);
   const wt = tab === 'week' ? weekTable() : null, GY = wt ? wt.h + 40 : 0; // 1週間のタブ：上に「今週の表」
-  const wood = byU(keep, 'lajova2'), boardH = Math.max(1258, 75 + rows * 532 + 110 + GY); // 下の縁に紙が重ならないように余白をとる wood.h = boardH;
+  const wood = byU(keep, 'lajova2'), boardH = Math.max(1258, 75 + rows * 532 + 110 + GY); wood.h = boardH; // 下の縁に紙が重ならないように余白をとる
   const out = keep.filter((o) => o.uid !== 'uno2lxj');
   if (wt) out.push(...wt.objs);
   const off = resting && tab !== 'later'; // おやすみの日は、クエストもおやすみ（紙はうすく、押してもできない）
@@ -557,7 +557,7 @@ function buildWrite() {
   const tb = byU(o, 'titleBox'), ml = draft.memo ? memoLines(draft.memo, 18) : [], MH = Math.max(110, 30 + ml.length * 40), MEMO = 56 + MH + 20;
   o.forEach((x) => { if (x.uid === 'wotzo18') x.h += MEMO; else if (x.y > tb.y + 40) x.y += MEMO; });
   o.push(TXT(80, tb.y + 126, 640, 44, 'メモ（なくてもOK）', { st: 'small', ta: 'left', uid: 'memoL' }));
-  o.push(setOn(mk('ui-paper', 70, tb.y + 176, { w: 640, h: MH, text: draft.memo ? ml.join('\n') : '持ち物・手順・気持ちなど', st: 'body', ts: 28, ta: 'left', tc: draft.memo ? '#4a3527' : '#a8957c', uid: 'memoBox' }), 'memo'));
+  o.push(setOn(mk('ui-paper', 70, tb.y + 176, { w: 640, h: MH, text: draft.memo ? ml.join('\n') : '', st: 'body', ts: 28, ta: 'left', tc: '#4a3527', uid: 'memoBox' }), 'memo'));
   const P = E.PAGES.find((p) => p.name === 'クエストを書く'); setScreens('クエストを書く', (P.screens.phone * PH - 60) + MEMO);
   return o;
 }
