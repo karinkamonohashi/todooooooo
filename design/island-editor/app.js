@@ -725,10 +725,11 @@ const TRACKS = [
   { name: '幻', src: 'music/fantasy6-maboroshi.mp3' },
   { name: 'やすらぎ', src: 'music/fantasy3-yasuragi.mp3' },
   { name: '日常', src: 'music/fantasy-nichijo.mp3' },
+  { name: '冬', src: 'music/winter01.mp3' },
 ];
 // 「時間帯でかわる」：朝＝日常、昼＝街、夕方＝会話、夜＝やすらぎ、深夜＝幻（番号は TRACKS の順）
 const BY_HOUR = (h) => (h < 4 ? 2 : h < 10 ? 4 : h < 16 ? 0 : h < 20 ? 1 : 3);
-const SHOW = [4, 0, 1, 3, 2]; // えらぶ窓に出す順（1日の流れの順）
+const SHOW = [4, 0, 1, 3, 2, 5]; // えらぶ窓に出す順（1日の流れの順）
 const VOL = 0.3; // 小さめ。ふっと入って、ふっと消える
 const Music = (() => {
   let audio = null, cur = null, fadeT = 0;
