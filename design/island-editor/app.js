@@ -430,8 +430,11 @@ function weekTable() {
     clears.forEach((ci) => { const free = plans.filter((x) => !doneAt.has(x)); const at = free.includes(ci) ? ci : free.find((x) => x >= ci) ?? free[0]; doneAt.add(at ?? ci); });
     days.forEach((d, i) => { const cx = C0 + i * CW, done = doneAt.has(i), id = `wtC${j}_${i}`;
       // クリアした日はジャンルの印。これからやる予定の日は、同じ印をうすく（過ぎた日は点だけ。×は出さない）
-      const plan = !done && r.days.includes(i) && d >= st.today;
-      o.push(done ? mk('ui-tbtn-round-red', cx + (CW - 40) / 2, y + 14, { s: 0.625, text: '✓', ts: 26, tc: '#fff', pad: 0, uid: id }) : plan ? mk(GENRES[r.genre].icon, cx + (CW - 44) / 2, y + 12, { s: 0.6875, alpha: 0.22, uid: id }) : TXT(cx, y + 8, CW, RH - 16, '・', { tc: 'rgba(74,53,39,.35)', ts: 26, uid: id })); });
+      // 予定の日は、日誌のカレンダーと同じくぼんだマス。できたら、そこに青い丸の✓
+      const sched = r.days.includes(i);
+      if (sched) o.push(mk('ui-banner-slot', cx + 4, y + 9, { s: 0.29, alpha: d < st.today && !done ? 0.5 : 1, uid: id + 's' }));
+      if (done) o.push(mk('ui-tbtn-round-blue', cx + (CW - 40) / 2, y + 14, { s: 0.625, text: '✓', ts: 26, tc: '#fff', pad: 0, uid: id }));
+      else if (!sched) o.push(TXT(cx, y + 8, CW, RH - 16, '・', { tc: 'rgba(74,53,39,.35)', ts: 26, uid: id })); });
   });
   return { h: H, objs: o };
 }
