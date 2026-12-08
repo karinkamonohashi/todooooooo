@@ -693,8 +693,8 @@ function openLetter(ym) {
 }
 function openMusic() {
   const cur = st.music ? (st.track == null ? 'auto' : st.track) : 'off';
-  const list = [{ k: 'auto', text: '時間帯でかわる' }, ...TRACKS.map((t, i) => ({ k: i, text: t.name })), { k: 'off', text: '音なし' }];
-  modal({ title: '音楽', face: 'calm', text: 'どれにする？\n（「時間帯でかわる」は朝～昼が街、夕方が会話、夜が幻）', buttons: list.map((x) => ({ text: (x.k === cur ? '♪ ' : '') + x.text, wide: true, sel: x.k === cur })) });
+  const list = [{ k: 'auto', text: '時間帯でかわる' }, ...SHOW.map((i) => ({ k: i, text: TRACKS[i].name })), { k: 'off', text: '音なし' }];
+  modal({ title: '音楽', face: 'calm', text: 'どれにする？\n（時間帯でかわる：朝 日常・昼 街・\n夕方 会話・夜 やすらぎ・深夜 幻）', buttons: list.map((x) => ({ text: (x.k === cur ? '♪ ' : '') + x.text, wide: true, sel: x.k === cur })) });
   modal.cur.done = (i) => { const x = list[i]; if (x.k === 'off') st.music = false; else { st.music = true; st.track = x.k; } save(); Music.set(st.music); closeModal(); if (st.music) say(`「${x.text}」にしたよ。`, 'calm', 1600); };
 }
 function openSettings() {
@@ -723,12 +723,16 @@ const TRACKS = [
   { name: '街', src: 'music/fantasy7-machi.mp3' },
   { name: '会話', src: 'music/fantasy5-kaiwa.mp3' },
   { name: '幻', src: 'music/fantasy6-maboroshi.mp3' },
+  { name: 'やすらぎ', src: 'music/fantasy3-yasuragi.mp3' },
+  { name: '日常', src: 'music/fantasy-nichijo.mp3' },
 ];
+// 「時間帯でかわる」：朝＝日常、昼＝街、夕方＝会話、夜＝やすらぎ、深夜＝幻（番号は TRACKS の順）
+const BY_HOUR = (h) => (h < 4 ? 2 : h < 10 ? 4 : h < 16 ? 0 : h < 20 ? 1 : 3);
+const SHOW = [4, 0, 1, 3, 2]; // えらぶ窓に出す順（1日の流れの順）
 const VOL = 0.3; // 小さめ。ふっと入って、ふっと消える
 const Music = (() => {
   let audio = null, cur = null, fadeT = 0;
-  // 「時間帯でかわる」：朝～昼は街、夕方は会話、夜は幻
-  function pickTrack() { const i = st.track == null ? 'auto' : st.track; if (i !== 'auto') return TRACKS[i] || TRACKS[0]; const h = hourNow(); return h >= 4 && h < 16 ? TRACKS[0] : h < 20 ? TRACKS[1] : TRACKS[2]; }
+  function pickTrack() { const i = st.track == null ? 'auto' : st.track; if (i !== 'auto') return TRACKS[i] || TRACKS[0]; return TRACKS[BY_HOUR(hourNow())]; }
   function fade(a, to, ms, done) { clearInterval(fadeT); const from = a.volume, t0 = performance.now(); fadeT = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); a.volume = from + (to - from) * k; if (k >= 1) { clearInterval(fadeT); done && done(); } }, 50); }
   function stop(then) { const a = audio; audio = null; cur = null; if (!a) return then && then(); fade(a, 0, 600, () => { a.pause(); then && then(); }); }
   return { set(v) {
