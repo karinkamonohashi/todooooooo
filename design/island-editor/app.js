@@ -425,10 +425,13 @@ function weekTable() {
   rows.forEach((r, j) => { const y = Yh + 112 + j * RH, on = (x) => (r.live ? setOn(x, 'card', r.id) : x);
     o.push(on(mk(GENRES[r.genre].icon, X + 24, y + 8, { s: 0.75, uid: 'wtI' + j })));
     o.push(on(TXT(X + 80, y, C0 - X - 90, RH - 8, wrap(r.title, 6, 2), { st: 'body', ts: 24, ta: 'left', uid: 'wtN' + j })));
-    days.forEach((d, i) => { const cx = C0 + i * CW, done = wl.some((l) => l.qid === r.id && l.date === d), id = `wtC${j}_${i}`;
+    // クリアは、予定していた曜日のマスに付ける（ちがう日にやっても、予定の場所で「できた」にする）。予定より多い分は、やった日に
+    const doneAt = new Set(), clears = wl.filter((l) => l.qid === r.id).map((l) => days.indexOf(l.date)).sort((a, b) => a - b), plans = r.days.slice().sort((a, b) => a - b);
+    clears.forEach((ci) => { const free = plans.filter((x) => !doneAt.has(x)); const at = free.includes(ci) ? ci : free.find((x) => x >= ci) ?? free[0]; doneAt.add(at ?? ci); });
+    days.forEach((d, i) => { const cx = C0 + i * CW, done = doneAt.has(i), id = `wtC${j}_${i}`;
       // クリアした日はジャンルの印。これからやる予定の日は、同じ印をうすく（過ぎた日は点だけ。×は出さない）
-      const plan = r.days.includes(i) && d >= st.today;
-      o.push(done ? mk(GENRES[r.genre].icon, cx + (CW - 44) / 2, y + 12, { s: 0.6875, uid: id }) : plan ? mk(GENRES[r.genre].icon, cx + (CW - 44) / 2, y + 12, { s: 0.6875, alpha: 0.22, uid: id }) : TXT(cx, y + 8, CW, RH - 16, '・', { tc: 'rgba(74,53,39,.35)', ts: 26, uid: id })); });
+      const plan = !done && r.days.includes(i) && d >= st.today;
+      o.push(done ? mk('ui-tbtn-round-red', cx + (CW - 40) / 2, y + 14, { s: 0.625, text: '✓', ts: 26, tc: '#fff', pad: 0, uid: id }) : plan ? mk(GENRES[r.genre].icon, cx + (CW - 44) / 2, y + 12, { s: 0.6875, alpha: 0.22, uid: id }) : TXT(cx, y + 8, CW, RH - 16, '・', { tc: 'rgba(74,53,39,.35)', ts: 26, uid: id })); });
   });
   return { h: H, objs: o };
 }
