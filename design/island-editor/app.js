@@ -11,7 +11,7 @@ let E = null; // 描画エンジン（editor.js が渡してくれる）
 const DAY_START = 4; // 朝4時で日付が変わる
 const GENRES = {
   work: { name: '仕事', icon: 'ui-icon05', res: 'g', face: 'ui-avatar06' }, study: { name: '勉強', icon: 'ui-gicon-sprout', res: 'g', face: 'ui-avatar14' }, life: { name: '暮らし', icon: 'ui-icon01', res: 'w', face: 'ui-avatar07' },
-  body: { name: 'からだ', icon: 'ui-gicon-pumpkin', res: 'w', face: 'ui-avatar03' }, people: { name: '人づきあい', icon: 'ui-icon06', res: 'm', face: 'ui-avatar20' }, rest: { name: '休み', icon: 'ui-icon12', res: 'm', face: 'ui-avatar12' },
+  body: { name: 'からだ', icon: 'ui-gicon-pumpkin', res: 'w', face: 'ui-avatar03' }, people: { name: '交流', icon: 'ui-icon06', res: 'm', face: 'ui-avatar20' }, rest: { name: '休み', icon: 'ui-icon12', res: 'm', face: 'ui-avatar12' },
 };
 const GKEYS = Object.keys(GENRES);
 const RES = { g: { name: '金', icon: 'ui-icon03' }, w: { name: '木', icon: 'ui-icon02' }, m: { name: '肉', icon: 'ui-icon04' } };
@@ -354,8 +354,8 @@ function cardObjs(tpl, q, x, y, tag) {
   g('hr6ixco').text = `${q.later ? 'また今度' : DUE[q.due].card}・${GENRES[q.genre].name}`;
   if (q.later) g('hr6ixco').id = 'ui-sribbon1-yellow';
   const t = g('6lc5hhq'); t.text = wrap(q.title, 8, 2); if (t.text.includes('\n')) { t.ts = 24; t.h = 62; t.y -= 2; }
-  const sl = g('8gegj51'), gi = g('rcrool5'); sl.hide = 1; gi.id = GENRES[q.genre].face; gi.s = 0.6; gi.x = x + 345 / 2 - 77; gi.y = y + 230; // 依頼人の顔をまんなかに
-  g('86to8f4').id = RES[GENRES[q.genre].res].icon;
+  const sl = g('8gegj51'), gi = g('rcrool5'); sl.hide = 1; gi.id = GENRES[q.genre].face; gi.s = 0.72; gi.x = x + 345 / 2 - 92; gi.y = y + 222; // 依頼人の顔をまんなかに
+  const li = g('86to8f4'); li.id = RES[GENRES[q.genre].res].icon; li.s = 0.62; li.y -= 4; g('j271x5c').x += 8;
   g('j271x5c').text = '×1～';
   g('vgipp5n').text = q.later ? `${(q.laterFrom || '').slice(5).replace('-', '/')}から` : q.repeat ? (q.due === 'week' ? '毎週' : '毎日') : DUE[q.due].name;
   list.forEach((o) => setOn(o, 'card', q.id));
@@ -403,14 +403,14 @@ function buildPaper() {
   const z = { zx: cx, zy: Y + H / 2 }, add = (x) => { Object.assign(x, z); o.push(setOn(x, 'noop')); return x; };
   add(mk(dark ? 'ui-paper-sp' : 'ui-paper', X, Y, { w: W, h: H, uid: 'pp' }));
   add(mk('ui-tbtn-round-red', X + 30, Y + 26, { s: 0.75, uid: 'pin1' })); add(mk('ui-tbtn-round-red', X + W - 78, Y + 26, { s: 0.75, uid: 'pin2' }));
-  const dash = ed ? { dash: dark ? 'rgba(243,231,196,.55)' : 'rgba(74,53,39,.45)' } : {};
+  const dash = ed ? { hl: dark ? 'rgba(243,231,196,.13)' : 'rgba(214,160,72,.2)' } : {}; // 直せるところに、うすいマーカー
   add(TXT(X + 40, Y + 84, W - 80, 76, starsTxt(q.star), { tc: red, ts: 62, uid: 'pst', ...dash }));
-  add(mk(q.later ? 'ui-sribbon1-yellow' : 'ui-sribbon1-blue', X + 76, Y + 172, { w: W - 152, h: 92, text: `${q.later ? 'また今度' : DUE[q.due].card}・${G.name}`, tc: '#fff', st: 'small', ts: 40, uid: 'prb' }));
   if (ed) add(TXT(X + 66, Y + 166, W - 132, 104, '', { uid: 'prbE', ...dash }));
+  add(mk(q.later ? 'ui-sribbon1-yellow' : 'ui-sribbon1-blue', X + 76, Y + 172, { w: W - 152, h: 92, text: `${q.later ? 'また今度' : DUE[q.due].card}・${G.name}`, tc: '#fff', st: 'small', ts: 40, uid: 'prb' }));
   add(TXT(X + 40, Y + 286, W - 80, 170, q.title ? fold(q.title, 12) : 'タップして書く', { st: 'h2', ts: 46, tc: q.title ? ink : dark ? '#9c8a6c' : '#a8957c', uid: 'pti', ...dash }));
   add(TXT(X + 40, Y + 462, W - 80, 50, DIV, { tc: red, ts: 40, uid: 'pdv' }));
-  add(mk(G.face, cx - 128, Y + 520, { s: 1, uid: 'pav' })); add(mk(R.icon, cx + 44, Y + 652, { s: 1.4, uid: 'plo' }));
-  if (ed) add(TXT(cx - 150, Y + 512, 300, 270, '', { uid: 'pavE', ...dash }));
+  if (ed) add(TXT(cx - 170, Y + 514, 340, 262, '', { uid: 'pavE', ...dash }));
+  add(mk(G.face, cx - 154, Y + 500, { s: 1.2, uid: 'pav' })); add(mk(R.icon, cx + 50, Y + 636, { s: 1.7, uid: 'plo' }));
   if (ed) { // さわったところを、その場で直す
     const on = { pst: 'peStar', prb: 'peDue', prbE: 'peDue', pti: 'peTitle', pav: 'peGenre', plo: 'peGenre', pavE: 'peGenre' };
     o.forEach((x) => { if (on[x.uid]) setOn(x, on[x.uid]); });
@@ -420,7 +420,7 @@ function buildPaper() {
   if (dark) add(mk('ui-tbtn-round-red', X + W - 110, Y + H - 110, { ...BANG, s: 1.1, ts: 44, uid: 'pbang' }));
   const by = Y + H + 30;
   if (ed) {
-    o.push(TXT(40, by - 6, 700, 50, '点線のところをさわると直せるよ', { st: 'small', ts: 28, tc: '#f3e7c4', uid: 'phint' }));
+    o.push(TXT(40, by - 6, 700, 50, '色のついたところをさわると直せるよ', { st: 'small', ts: 28, tc: '#f3e7c4', uid: 'phint' }));
     o.push(setOn(mk('ui2-btn9-blue', 230, by + 50, { w: 320, h: 116, text: 'できた', st: 'btn', ts: 44, uid: 'pclear' }), 'peSave'));
     o.push(setOn(mk('ui2-btn3-blue', 275, by + 184, { w: 230, h: 76, text: 'やめる', st: 'btn', uid: 'pedit' }), 'peCancel'));
     setScreens('クエストの紙', by + 290);
