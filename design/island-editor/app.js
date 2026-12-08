@@ -5,6 +5,7 @@
 const TPL = window.TODO_PAGES;
 const deep = (x) => JSON.parse(JSON.stringify(x));
 const tplOf = (n) => TPL.pages.find((p) => p.name === n);
+if (!tplOf('メモ帳')) TPL.pages.push({ ...deep(tplOf('クエストの紙')), name: 'メモ帳' }); // ただのメモを書いておくページ（見た目はクエストの紙と同じ木の板）
 let E = null; // 描画エンジン（editor.js が渡してくれる）
 
 /* ================= 決まりごと（あとで変えやすいように、ここにまとめる） ================= */
@@ -77,7 +78,7 @@ const canPay = (p) => RKEYS.every((k) => (st.res[k] || 0) >= (p[k] || 0));
 const pay = (p) => RKEYS.forEach((k) => (st.res[k] -= p[k] || 0));
 // 会話の折り返し：1行 n 文字まで。区切りやすい所（、。ね よ）で折る
 const DLG_TS = 34, DLG_CH = 14;
-function fold(text, n) {
+function fold(text, n, max = 3, blank = false) {
   const out = [];
   String(text).split('\n').forEach((ln) => {
     while (ln.length > n) {
@@ -85,9 +86,9 @@ function fold(text, n) {
       for (let i = Math.max(2, target - 6); i <= Math.min(n, ln.length - 1); i++) if ('、。！？!?'.includes(ln[i - 1]) && (cut < 0 || Math.abs(i - target) < Math.abs(cut - target))) cut = i;
       if (cut < 0) cut = Math.min(n, target); out.push(ln.slice(0, cut)); ln = ln.slice(cut);
     }
-    if (ln) out.push(ln);
+    if (ln || blank) out.push(ln);
   });
-  return out.slice(0, 3).join('\n');
+  return out.slice(0, max).join('\n');
 }
 function wrap(s, n, max) { const out = []; let t = String(s); while (t.length && out.length < max) { out.push(t.slice(0, n)); t = t.slice(n); } if (t.length) out[max - 1] = out[max - 1].slice(0, n - 1) + '…'; return out.join('\n'); }
 
@@ -389,6 +390,9 @@ function buildBoard() {
   if (tab !== 'later') { const i = list.length, x = i % 2 ? 358 : 19, y = 424 + GY + Math.floor(i / 2) * 532 + 22; out.push(setOn(mk('ui-slots', x, y, { w: 402, h: 522, text: '＋\nクエストを書く', st: 'h2', uid: 'write' }), 'write')); }
   if (off) { out.push(setOn(mk('ui-paper', 90, 470, { w: 600, h: 230, text: '', uid: 'restSign' }), 'locked'), setOn(mk(FACE.calm, 110, 500, { s: 0.55, uid: 'restSignF' }), 'locked'), setOn(TXT(250, 490, 410, 190, '今日はおやすみの日。\nクエストもおやすみ。\n相棒は家でのんびり中。', { st: 'body', uid: 'restSignT' }), 'locked')); }
   if (tab === 'later' && !list.length) out.push(TXT(60, 560, 660, 200, 'また今度の箱は、からっぽ。\nできなかったクエストは、\nここでのんびり待っています。', { st: 'body', tc: '#f3e7c4', uid: 'empty' }));
+  // 上のあいた所に「クエストを書く」「メモ帳」（スクロールしなくても押せる）
+  out.push(setOn(mk('ui2-btn3-blue', 24, 306, { w: 232, h: 74, text: 'クエストを書く', st: 'btn', ts: 26, uid: 'topWrite' }), 'write'));
+  out.push(setOn(mk('ui2-btn3-blue', 274, 306, { w: 232, h: 74, text: 'メモ帳', st: 'btn', uid: 'topNote' }), 'go', 'メモ帳'));
   const foot = byU(tpl, 'uno2lxj'); foot.y = 349 + boardH + 4;
   foot.text = tab === 'later' ? '日付が変わってもできなかったクエストは、ここで休みます。\nいつでも今日にもどせます。' : tab === 'week' ? '曜日を決めたクエストは、その日は「今日」にも出ます。\n（週は日曜はじまり）' : '今日のクエストは、日付が変わると片づきます。\n「くり返す」にしたものは、次の日も貼り出されます。';
   out.push(foot); setScreens('掲示板', foot.y + foot.h + 40);
@@ -481,6 +485,36 @@ function buildPaper() {
   o.push(setOn(mk(q.later ? 'ui2-btn3-blue' : 'ui2-btn3-red', 150, by + 134, { w: 230, h: 76, text: q.later ? '今日にもどす' : '編集', st: 'btn', uid: 'pedit' }), q.later ? 'back' : 'edit'));
   o.push(setOn(mk('ui2-btn3-blue', 400, by + 134, { w: 230, h: 76, text: '消す', st: 'btn', uid: 'del' }), 'del'));
   setScreens('クエストの紙', by + 240);
+  return o;
+}
+
+// ---- メモ帳：クエストとは関係ない、ただのメモ ----
+let noteCur = null;
+const notes = () => st.notes || (st.notes = []);
+function buildNotes() {
+  const back = from('クエストの紙').filter((o) => ['o152pvz', 'i3snj37'].includes(o.uid)), o = [mk('ui-wood', -20, 150, { w: 820, h: 1600, uid: 'nwood' }), ...back];
+  o.push(mk('ui-ribbon-red', 150, 36, { w: 480, h: 128, text: 'メモ帳', st: 'h1', uid: 'nrib' }));
+  const n = noteCur && notes().find((x) => x.id === noteCur);
+  if (!n) { // 一覧
+    noteCur = null; back.forEach((b) => setOn(b, 'go', '掲示板'));
+    o.push(setOn(mk('ui2-btn9-blue', 190, 220, { w: 400, h: 110, text: '＋ 新しいメモ', st: 'btn', ts: 38, uid: 'nNew' }), 'noteNew'));
+    const list = notes().slice().sort((a, b) => (b.upd || '').localeCompare(a.upd || ''));
+    if (!list.length) o.push(TXT(60, 400, 660, 160, 'まだメモはありません。\n思いついたことを、なんでもどうぞ。', { st: 'body', tc: '#f3e7c4', uid: 'nEmpty' }));
+    list.forEach((x, i) => { const y = 372 + i * 176, [t, ...rest] = x.text.split('\n'), d = parse(x.upd.slice(0, 10)), tap = (z) => setOn(z, 'noteOpen', x.id);
+      o.push(tap(mk('ui-paper', 44, y, { w: 692, h: 160, uid: 'nP' + i })));
+      o.push(tap(TXT(84, y + 28, 470, 52, wrap(t || '（無題）', 13, 1), { st: 'h2', ts: 32, ta: 'left', uid: 'nT' + i })));
+      o.push(tap(TXT(560, y + 30, 140, 44, `${d.getMonth() + 1}/${d.getDate()}`, { st: 'small', ts: 24, tc: '#a8957c', uid: 'nD' + i })));
+      o.push(tap(TXT(84, y + 86, 620, 44, wrap(rest.join(' ').trim(), 20, 1), { st: 'small', ts: 24, ta: 'left', tc: '#7a6450', uid: 'nB' + i }))); });
+    setScreens('メモ帳', 372 + list.length * 176 + 80); o[0].h = Math.max(1600, 260 + list.length * 176 + 120);
+    return o;
+  }
+  back.forEach((b) => setOn(b, 'noteClose'));
+  const lines = n.text ? fold(n.text, 21, 999, true).split('\n') : [], H = Math.max(900, 120 + lines.length * 44);
+  o.push(setOn(mk('ui-paper', 44, 220, { w: 692, h: H, uid: 'nPaper' }), 'noteEdit')); o[0].h = Math.max(1600, H + 260);
+  o.push(setOn(TXT(84, 260, 612, Math.max(60, lines.length * 44 + 20), lines.length ? lines.join('\n') : 'さわって書く', { st: 'body', ts: 30, ta: 'left', tc: lines.length ? '#4a3527' : '#a8957c', uid: 'nText' }), 'noteEdit'));
+  o.push(setOn(mk('ui2-btn3-blue', 150, 220 + H + 30, { w: 230, h: 76, text: 'もどる', st: 'btn', uid: 'nBack' }), 'noteClose'));
+  o.push(setOn(mk('ui2-btn3-blue', 400, 220 + H + 30, { w: 230, h: 76, text: '消す', st: 'btn', uid: 'nDel' }), 'noteDel'));
+  setScreens('メモ帳', 220 + H + 140);
   return o;
 }
 
@@ -715,13 +749,13 @@ function showInput(boxObj, value, onDone) {
 }
 function hideInput() { const el = inp(); if (el && !el.hidden) el.blur(); const m = document.getElementById('appMemo'); if (m && !m.hidden) m.blur(); }
 // メモ：何行でも書ける。ほかの所をさわると閉じて保存
-function showMemo(boxObj, value, onDone) {
-  const el = document.getElementById('appMemo'), r = E.cv.getBoundingClientRect(), z = r.width / 780, sy = boxObj.fix ? 0 : E.scroll;
+function showMemo(boxObj, value, onDone, max = 300) {
+  const el = document.getElementById('appMemo'); el.maxLength = max; const r = E.cv.getBoundingClientRect(), z = r.width / 780, sy = boxObj.fix ? 0 : E.scroll;
   Object.assign(el.style, { left: r.left + (boxObj.x + 10) * z + 'px', top: r.top + (boxObj.y - sy + 8) * z + 'px', width: (boxObj.w - 20) * z + 'px', height: Math.max(boxObj.h - 16, 220) * z + 'px', fontSize: 28 * z + 'px' });
   el.value = value || ''; el.hidden = false; el.focus();
   el.onblur = () => { if (el.hidden) return; const v = el.value.replace(/\s+$/, ''); el.hidden = true; el.onblur = null; onDone(v); };
 }
-const memoLines = (t, n) => fold(t, n).split('\n').slice(0, 10);
+const memoLines = (t, n) => fold(t, n, 10, true).split('\n');
 
 /* ================= 動き（小さく・おだやかに） ================= */
 const ANIMS = [];
@@ -739,7 +773,7 @@ function applyAnims(now) {
 }
 
 /* ================= 画面を作りなおす ================= */
-const BUILD = { 'ホーム': buildHome, '掲示板': buildBoard, 'クエストの紙': buildPaper, 'クエストクリア': buildClear, 'クエストを書く': buildWrite, '冒険日誌': buildJournal, 'ショップ': buildShop };
+const BUILD = { 'ホーム': buildHome, '掲示板': buildBoard, 'クエストの紙': buildPaper, 'クエストクリア': buildClear, 'クエストを書く': buildWrite, '冒険日誌': buildJournal, 'ショップ': buildShop, 'メモ帳': buildNotes };
 function refresh() {
   const n = E.S.name, objs = (BUILD[n] ? BUILD[n]() : from(n)).concat(BUB, OV);
   objs.forEach((o) => { if (o.text && /[★☆━◆]/.test(o.text)) { o.font = 'umeboshi'; if (o.st === 'h1') delete o.st; } }); // 星・区切りの形はどこでも同じ
@@ -851,6 +885,12 @@ const ACT = {
   wkMove(d) { st.wkOff = d ? (st.wkOff || 0) + d : 0; refresh(); },
   card(id) { cur = id; pe = null; go('クエストの紙'); E.S.objs.filter((o) => o.zx != null).forEach((o) => anim(o.uid, { zs: [0.55, 1], alpha: [0.2, 1] }, 280)); },
   write() { newDraft(); go('クエストを書く'); },
+  noteNew() { const n = { id: rid(), text: '', upd: st.today + ' ' + Date.now() }; notes().push(n); noteCur = n.id; refresh(); E.scroll = 0; ACT.noteEdit(); },
+  noteOpen(id) { noteCur = id; E.scroll = 0; refresh(); },
+  noteEdit() { const n = notes().find((x) => x.id === noteCur), P = E.S.objs.find((x) => x.uid === 'nPaper'); if (!n || !P) return;
+    showMemo({ x: P.x + 20, y: P.y + 20, w: P.w - 40, h: Math.min(P.h - 40, 1100) }, n.text, (v) => { if (v !== n.text) { n.text = v; n.upd = st.today + ' ' + Date.now(); save(); } refresh(); }, 3000); },
+  noteClose() { hideInput(); st.notes = notes().filter((x) => x.text.trim()); save(); noteCur = null; E.scroll = 0; refresh(); },
+  noteDel() { modal({ title: '消す？', face: 'normal', text: 'このメモを消すね。', buttons: [{ text: '消す', red: true }, { text: 'やめる' }], h: 460 }); modal.cur.done = (i) => { if (i === 0) { st.notes = notes().filter((x) => x.id !== noteCur); noteCur = null; save(); } closeModal(); }; },
   // おやすみは、掲示板の「今日は休む」ひとつから（券もここで使う）。印はどこでも相棒の寝顔
   locked() {
     modal({ title: 'おやすみ中', face: 'calm', text: '今日はおやすみの日だから、\nクエストはできないよ。', buttons: [{ text: 'このまま休む', yellow: true, wide: true }, { text: 'やっぱり少し動く', wide: true }] });
