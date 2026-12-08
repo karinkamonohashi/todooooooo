@@ -112,21 +112,95 @@ function rollover() {
 /* ================= 相棒のことば ================= */
 const FACE = { goblin: 'ui-face-goblin', normal: 'ui-face-normal', smile: 'ui-face-smile', calm: 'ui-face-calm', wow: 'ui-face-wow', worry: 'ui-face-worry', shy: 'ui-face-shy' };
 const L = (t, f = 'normal') => ({ t, f });
+// 会話：1つの「話」は何行かのセリフ（相棒とゴブリンのかけあいもある）。最近話したものは、しばらく出さない
+const season = () => { const m = new Date().getMonth() + 1; return m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn'; };
+function pickFresh(talks) {
+  st.heard = st.heard || []; const fresh = talks.filter((x) => !st.heard.includes(x[0].t)), t = pick(fresh.length ? fresh : talks);
+  st.heard.push(t[0].t); if (st.heard.length > 24) st.heard.shift(); save(); return t;
+}
 function greet() {
-  const h = hourNow(), t = st.today, open = boardList('today').length;
-  const a = h >= 4 && h < 10 ? [L('おはよう。よく眠れたかな？', 'smile')] : h < 17 ? [L('やあ。ひと息つこう。', 'smile')] : h < 22 ? [L('おかえり。今日もおつかれさま。', 'smile')] : [L('夜ふかしさんだね。\nむりしないでね。', 'calm')];
-  if (open) a.push(L(`掲示板に${open}枚あるよ。\nできそうなのからでいいよ。`)); else if (logsOn(t).length) a.push(L('今日のぶんは、ぜんぶ片づいたね。\nえらい。', 'shy')); else a.push(L('今日はなにしよっか。'));
+  const h = hourNow(), t = st.today, open = boardList('today').length, wd = new Date().getDay(), y = st.days[st.days.length - 2];
+  const hi = h >= 4 && h < 10 ? [L('おはよう。\nよく眠れたかな？', 'smile'), L('おはよ。\n今日の空、いい色だよ。', 'smile'), L('ふあ……おはよう。\nボクもいま起きたとこ。', 'calm'), L('おはよう。\nまずは、お水いっぱいね。', 'smile')]
+    : h < 17 ? [L('やあ。ひと息つこう。', 'smile'), L('いらっしゃい。\nちょっと休憩？', 'smile'), L('やっほー。\n島は今日も平和だよ。', 'smile'), L('お昼ごはん、\nちゃんと食べた？', 'smile')]
+    : h < 22 ? [L('おかえり。\n今日もおつかれさま。', 'smile'), L('おかえり。\n夕焼け、見えた？', 'calm'), L('おつかれさま。\nここでは、ゆっくりしてね。', 'calm'), L('おかえりー。\n待ってたよ。', 'shy')]
+    : [L('夜ふかしさんだね。\nむりしないでね。', 'calm'), L('こんばんは。\n星がきれいな夜だよ。', 'calm'), L('まだ起きてたの？\nボクはちょっとねむい。', 'calm')];
+  const a = [st.days.length <= 1 ? L('ここがボクたちの島。\nこれから、よろしくね。', 'smile') : pick(hi)];
+  const next = [];
+  if (y && st.restDays[y]) next.push(L('きのうは、\nゆっくりできた？', 'calm'));
+  if (y && dayTotal(y) >= 12) next.push(L('きのうはがんばったね。\n今日はほどほどにね。', 'calm'));
+  if (wd === 1) next.push(L('月曜日だね。\nゆっくりエンジンかけよ。', 'calm'));
+  if (wd === 5) next.push(L('金曜日！\nあとちょっとだね。', 'smile'));
+  if (wd === 0 || wd === 6) next.push(L('週末だね。\nのんびりいこ。', 'smile'));
+  if (open) next.push(pick([L(`掲示板に${open}枚あるよ。\nできそうなのからでいいよ。`), L(`今日は${open}枚。\nひとつずつ、いこっか。`, 'smile')]));
+  else if (logsOn(t).length) next.push(L('今日のぶんは、ぜんぶ\n片づいたね。えらい。', 'shy'));
+  else next.push(pick([L('今日はなにしよっか。'), L('今日は、なにもない日？\nそれもいいね。', 'calm')]));
+  a.push(pick(next));
   return a;
 }
 function chatter() {
-  const a = [L('島の空気、きもちいいね。', 'calm'), L('ひつじって、ずっと草食べてるよね。', 'smile'), L('ゴブリンくん、いちおう敵なんだけどね。\nなんか、にくめないんだよね。', 'smile'), L('無理な日は、休むのも冒険のうち。', 'calm')];
-  if (Math.random() < 0.35) a.push(pick(meta()));
-  if (bondLv() >= 2) a.push(L('きみと冒険するの、けっこう好きだよ。', 'shy'));
-  if (bondLv() >= 3) a.push(L('ねえ、今日のきみ、ちょっといい顔してる。', 'smile'));
-  if (st.deco.length >= 3) a.push(L('この島、ちょっとずつ\nにぎやかになってきたね。', 'smile'));
-  if (st.job === 'study') a.push(L('勉強って、見えないところで\nちゃんと積もってるよ。'));
-  if (st.job === 'work') a.push(L('はたらくの、おつかれさま。\nここでは肩の力ぬいてね。', 'calm'));
-  if (st.job === 'home') a.push(L('家のことって、終わりがないよね。\nだから少しでも、えらい。'));
+  const h = hourNow(), n = st.days.length, a = [
+    // 島のこと
+    [L('島の空気、きもちいいね。', 'calm')],
+    [L('ひつじって、ずっと\n草食べてるよね。', 'smile'), L('……ボクも、\nおなかすいてきた。', 'shy')],
+    [L('アヒルの親子、\n今日も行進してたよ。', 'smile')],
+    [L('風が、海のにおいを\nはこんでくるね。', 'calm')],
+    [L('木の下でねころぶとね、\n葉っぱのすき間が光るの。', 'calm')],
+    [L('きのこ、生えてたよ。\n……食べないけどね。', 'smile')],
+    [L('岩の上って、\nほんのりあったかいんだよ。', 'calm')],
+    [L('波の音って、\nずっと聞いていられるね。', 'calm')],
+    // 相棒のこと
+    [L('最近ね、ギターの練習\nしてるんだ。', 'shy'), L('まだ3つしか\nコード弾けないけど。', 'smile')],
+    [L('編みもの、はじめたの。\nマフラーになる予定。', 'smile'), L('……いまは、\nながい四角。', 'shy')],
+    [L('パンを焼くとね、\n家じゅういいにおいになるの。', 'smile')],
+    [L('ボクの好きな食べもの？\nあったかいスープ。', 'smile')],
+    [L('ゆうべ、空を飛ぶ夢を\nみたよ。', 'wow'), L('落ちる前に起きたから、\nセーフ。', 'smile')],
+    [L('ボクね、ちょっとだけ\n方向おんちなの。', 'shy'), L('島の中でも、\nたまに迷う。', 'shy')],
+    [L('この家、ボクが\n自分でかざったんだよ。', 'smile')],
+    [L('この髪、毎朝\nまとめるの大変なんだよ。', 'shy')],
+    // きみのこと（せかさない）
+    [L('無理な日は、\n休むのも冒険のうち。', 'calm')],
+    [L('ちっちゃいことでも、\nやったらちゃんと冒険だよ。', 'smile')],
+    [L('ぜんぶできなくても、\nだいじょうぶ。', 'calm'), L('ボクは、きみが来て\nくれるだけでうれしい。', 'shy')],
+    [L('のど、かわいてない？\nお水のんでね。', 'smile')],
+    [L('ずっと画面見てたら、\nたまに遠くも見てね。', 'calm')],
+    [L('深呼吸しよ。\nすってー、はいてー。', 'calm'), L('……ね、ちょっと\nらくになった？', 'smile')],
+    [L('肩、こってない？\nぐるぐるってしよ。', 'smile')],
+    // ゴブリンくん
+    [L('ゴブリンくん、いちおう\n敵なんだけどね。', 'smile'), L('なんか、\nにくめないんだよね。', 'calm')],
+    [L('ゴブリンくんのたいまつ、\nずっと持ってて重くないのかな。', 'calm'), G('……重い。'), L('……きこえてたんだ。', 'wow')],
+    [L('この前、ゴブリンくんが\nひつじに追いかけられてた。', 'smile'), G('……あれは、作戦だ。')],
+    [L('ゴブリンくんって、\n名前あるのかな。', 'calm'), G('……ある。\n……ないしょだ。')],
+  ];
+  // 季節
+  const se = season();
+  if (se === 'winter') a.push([L('さむいね。\nあったかくしてる？', 'calm')], [L('冬の朝の空気って、\nキンってするよね。', 'calm')], [L('雪、ふるかな。\nふったら雪だるま作ろ。', 'smile')]);
+  if (new Date().getMonth() === 11) a.push([L('もうすぐ、今年も\nおしまいだね。', 'calm'), L('今年もおつかれさま。\nほんとに。', 'shy')]);
+  if (se === 'spring') a.push([L('お花、\nさきはじめたね。', 'smile')], [L('ぽかぽかで、\nねむくなっちゃう。', 'calm')]);
+  if (se === 'summer') a.push([L('あついね……\n日かげにいこ。', 'calm')], [L('海、きらきらしてる。', 'smile')]);
+  if (se === 'autumn') a.push([L('葉っぱの色が、\nかわってきたね。', 'calm')], [L('おいもの季節だね。\n焼きいも食べたい。', 'smile')]);
+  // 時間
+  if (h >= 22 || h < 4) a.push([L('夜の島って、\nしずかでいいよね。', 'calm')], [L('夜は、がんばらなくて\nいい時間だよ。', 'calm')], [L('ねる前のスマホは、\nほどほどにね。', 'shy'), L('……ここは、\nいいけど。', 'shy')]);
+  if (h >= 4 && h < 10) a.push([L('朝ごはん、\nなに食べた？', 'smile')]);
+  // いまのきみ
+  if (boardList('today').length >= 4) a.push([L('掲示板、にぎやかだね。', 'wow'), L('ぜんぶやらなくて\nいいんだよ。', 'calm')]);
+  if (st.res.g >= 5) a.push([L(`金が${st.res.g}こ、たまってるよ。\nごほうび、なにか買う？`, 'smile')]);
+  if (!st.rewards.length) a.push([L('ショップでね、自分への\nごほうびを決められるよ。', 'smile')]);
+  const lg = { work: L('お仕事、\nおつかれさま。', 'calm'), study: L('勉強、えらいね。\nちゃんと積もってるよ。', 'smile'), life: L('暮らしのこと、\nちゃんとしててすごい。', 'smile'), body: L('からだのこと、\n大事にしててえらい。', 'smile'), people: L('人と会うのって、\nけっこうつかれるよね。', 'calm'), rest: L('休むの、\n上手になったね。', 'shy') }[st.lastGenre];
+  if (lg && st.log.length) a.push([lg]);
+  if (st.log.length >= 10) a.push([L(`これまでに${st.log.length}こ、\nクエストをこなしたんだよ。`, 'wow'), L('ちりつも、だね。', 'smile')]);
+  const md = st.mood[st.today]; if (md === 'good') a.push([L('今日はなんだか\nごきげんなんだ。', 'smile')]); if (md === 'slow') a.push([L('今日は、のんびり\nモードかも。', 'calm')]);
+  if (st.music) a.push([L('この曲、すき。\nゆらゆらしちゃう。', 'smile')]);
+  if (n >= 7 && n % 7 === 0) a.push([L(`この島に来て${n}日目。\nあっというまだね。`, 'smile')]);
+  if (st.deco.length >= 3) a.push([L('この島、ちょっとずつ\nにぎやかになってきたね。', 'smile')]);
+  // なかよし
+  if (bondLv() >= 2) a.push([L('きみと冒険するの、\nけっこう好きだよ。', 'shy')]);
+  if (bondLv() >= 3) a.push([L('ねえ、今日のきみ、\nちょっといい顔してる。', 'smile')]);
+  if (bondLv() >= 4) a.push([L('きみが来ると、\nこの島が明るくなるね。', 'shy')]);
+  // ふだんのこと
+  if (st.job === 'study') a.push([L('勉強って、見えないところで\nちゃんと積もってるよ。')]);
+  if (st.job === 'work') a.push([L('はたらくの、おつかれさま。\nここでは肩の力ぬいてね。', 'calm')]);
+  if (st.job === 'home') a.push([L('家のことって、終わりがないよね。\nだから少しでも、えらい。')]);
+  if (Math.random() < 0.3) a.push([pick(meta())]);
   return a;
 }
 // ときどきのメタ発言（画面の向こうのきみに気づいている相棒）
@@ -173,31 +247,47 @@ function closeTalk() { clearTimeout(homeT); homeOpen = false; homeLines = []; }
 function nextLines() {
   const ib = st.inbox.shift(); if (ib) { save(); return inboxLines(ib); }
   if (st.greeted !== st.today) { st.greeted = st.today; save(); return greet(); }
-  return [pick(chatter())];
+  return pickFresh(chatter());
 }
 // ゴブリン：ほんとうは相棒の敵。無口だけど、ひょうきんでにくめない。たまに相棒がつっこむ
 const G = (t) => L(t, 'goblin');
 function gobLines() {
-  const h = hourNow(), away = resting(), a = [
-    [G('……。')], [G('……。')], [G('……ギッ。')],
+  const h = hourNow(), away = resting(), se = season(), a = [
+    [G('……。')], [G('……。')], [G('……。')], [G('……ギッ。')],
     [G('……見るな。\n……いや、見てもいい。')],
     [G('……この島は、\nいずれオレのものだ。'), L('はいはい。\nまずは草むしりからね。', 'smile')],
-    [G('……たいまつ、あったかい。\n……あたるか？'), L('……あ、ほんとだ。あったかい。\n敵なのに。', 'calm')],
+    [G('……たいまつ、あったかい。\n……あたるか？'), L('……あ、ほんとだ。\nあったかい。敵なのに。', 'calm')],
     [G('……クエスト？\n……オレは、やらない。'), L('ゴブリンくんは、\n見てるだけだもんね。', 'smile')],
     [G('……ひつじ、数えてた。\n……ねむくなった。')],
     [G('……あいつには、\nないしょだぞ。'), L('きこえてるよー。', 'smile')],
     [G('……今日の作戦。\n……ひるね。')],
     [G('……フッ。\n（決めポーズをしている）'), L('……いまの、なに？', 'wow')],
     [G('……べつに、\nなかよくしにきたわけじゃない。')],
+    [G('……ギッ。……ギギッ。'), L('いまのは、たぶん\n「こんにちは」。', 'smile')],
+    [G('……オレは、\n島でいちばん強い。'), L('ひつじに負けてたよね？', 'smile'), G('……あれは、作戦だ。')],
+    [G('……たいまつの火は、\n消えたことがない。'), G('……ねる時も、だ。')],
+    [G('……ぼうけん、\n……たのしいか？')],
+    [G('……オレの家は、\n……ひみつだ。')],
+    [G('……きのこ。\n……食べたら、おなかいたい。')],
+    [G('……あいつ、いつもニコニコ。\n……あやしい。'), L('あやしくないよー。', 'smile')],
+    [G('……ほめても、\n……なにも出ないぞ。')],
+    [G('……ちょっとだけ、\nてつだってやっても、いい。'), L('ほんと？', 'wow'), G('……うそだ。')],
+    [G('……休むのも、\n……作戦のうちだ。')],
+    [G('……アヒル。\n……オレより、足がはやい。')],
+    [G('……耳、さわるな。\n……くすぐったい。')],
   ];
-  if (logsOn(st.today).length) a.push([G('……きみ、がんばってるな。\n……敵ながら。'), L('でしょ？\nボクの自慢なんだから。', 'shy')]);
+  if (logsOn(st.today).length) a.push([G('……きみ、がんばってるな。\n……敵ながら。'), L('でしょ？\nボクの自慢なんだから。', 'shy')], [G('……きみの★、\n……まぶしい。')]);
   if (st.deco.length >= 2) a.push([G('……島、にぎやかになった。\n……きらいじゃない。')]);
-  if (h >= 21 || h < 4) a.push([G('……夜は、オレの時間。\n……でも、ねむい。')]);
+  if (h >= 21 || h < 4) a.push([G('……夜は、オレの時間。\n……でも、ねむい。')], [G('……星の数、数えてる。\n……ねむい。')]);
+  if (h >= 4 && h < 10) a.push([G('……おはよう。\n……は、言わない。')]);
+  if (se === 'winter') a.push([G('……さむい。\n……たいまつ、ありがたい。')]);
+  if (se === 'summer') a.push([G('……あつい。\n……たいまつ、おきたい。')]);
+  if (st.music) a.push([G('……この音楽、\n……わるくない。')]);
   // おやすみの日は相棒が家にいるので、ふだんのつっこみはなし（家の中からの声だけ）
-  if (away) { a.forEach((x, i) => { if (x[1] && x[1].f !== 'goblin') a[i] = [x[0]]; }); a.push([G('……あいつ、いない。\n……チャンス。'), G('……なにも、しないけど。')], [G('……しずか。\n……ちょっと、さみしい。'), L('（家の中から）\n「きこえてるよー」', 'smile')]); }
-  const pickA = pick(a);
+  if (away) { a.forEach((x, i) => { a[i] = x.filter((l, k) => k === 0 || l.f === 'goblin'); }); a.push([G('……あいつ、いない。\n……チャンス。'), G('……なにも、しないけど。')], [G('……しずか。\n……ちょっと、さみしい。'), L('（家の中から）\n「きこえてるよー」', 'smile')], [G('……あいつの家から、\n……いいにおい。')]); }
+  const t = pickFresh(a);
   // 相棒のつっこみは、ときどき（いつもだとうるさい）
-  return pickA.length > 1 && pickA[1].f !== 'goblin' && Math.random() < 0.4 ? [pickA[0]] : pickA;
+  return t.length > 1 && t[1].f !== 'goblin' && Math.random() < 0.3 ? [t[0]] : t;
 }
 // おやすみの日：相棒は家にこもっている。話しかけても、へんな返事
 function homeAwayLine() {
@@ -207,6 +297,10 @@ function homeAwayLine() {
     L('（ドアに「おやすみ中」の\n札がかかっている）', 'calm'), L('「今日はおやすみの日でしょ。\nきみも休んで～」', 'calm'),
     L('（パンを焼く、\nいいにおいがする）', 'calm'), L('「ちょっといま、\n編みものしてるから」', 'smile'),
     L('（コトコト……\nなにか作っているみたい）', 'calm'), L('「るすです」\n（声がした）', 'shy'),
+    L('（家の中から、\n鼻歌がきこえる）', 'calm'), L('「いまパン生地\nこねてるの。あとでね」', 'smile'),
+    L('（窓から、毛布にくるまった\nすがたが見える）', 'calm'), L('「……ぐう」', 'calm'),
+    L('「ノックありがと。\nでも今日はおやすみ～」', 'smile'), L('（ギターの音が、\nとちゅうで止まった）', 'calm'),
+    L('「いま、マフラーの\nいいところなの」', 'smile'), L('（カーテンが、\nちょっとだけゆれた）', 'calm'),
   ]);
 }
 function inboxLines(ib) {
