@@ -473,7 +473,7 @@ function buildPaper() {
   const rows = [['拾えるもの', `${R.name} ×1～（相棒の気分しだい）`, R.icon], ['期限', due], ['書いた日', q.created ? `${+q.created.slice(5, 7)}月${+q.created.slice(8)}日` : '—']];
   if (q.due === 'week' && !q.later) rows.push(['曜日', [...daysTxt(q.days)].join('・') || '—']);
   if (clears) rows.push(['これまで', `${clears}回クリア`]);
-  const ml = q.memo ? memoLines(q.memo, 20) : [], showM = ml.length || ed, MH = showM ? 70 + Math.max(1, ml.length) * 42 + 20 : 0;
+  const ml = q.memo ? memoLines(q.memo, 20) : [], showM = ml.length > 0 && !ed, MH = showM ? 70 + ml.length * 42 + 20 : 0; // メモは昔のクエストに残っている時だけ見せる（新しくは書かない）
   const H = 810 + rows.length * 58 + 40 + MH;
   const z = { zx: cx, zy: Y + H / 2 }, add = (x) => { Object.assign(x, z); o.push(setOn(x, 'noop')); return x; };
   add(mk(dark ? 'ui-paper-sp' : 'ui-paper', X, Y, { w: W, h: H, uid: 'pp' }));
@@ -482,7 +482,7 @@ function buildPaper() {
   add(TXT(X + 40, Y + 84, W - 80, 76, q.genre === 'rest' ? '' : starsTxt(q.star), { tc: red, ts: 62, uid: 'pst', ...(q.genre === 'rest' ? {} : dash) }));
   if (ed) add(TXT(X + 66, Y + 166, W - 132, 104, '', { uid: 'prbE', ...dash }));
   add(mk(q.later ? 'ui-sribbon1-yellow' : 'ui-sribbon1-blue', X + 76, Y + 172, { w: W - 152, h: 92, text: ribbonOf(q), tc: '#fff', st: 'small', ts: 40, uid: 'prb' }));
-  add(TXT(X + 40, Y + 286, W - 80, 170, q.title ? fold(q.title, 12) : 'タップして書く', { st: 'h2', ts: 46, tc: q.title ? ink : dark ? '#9c8a6c' : '#a8957c', uid: 'pti', ...dash }));
+  add(TXT(X + 40, Y + 286, W - 80, 170, inlineEdit === 'pti' ? '' : q.title ? fold(q.title, 12) : 'タップして書く', { st: 'h2', ts: 46, tc: q.title ? ink : dark ? '#9c8a6c' : '#a8957c', uid: 'pti', ...dash }));
   add(TXT(X + 40, Y + 462, W - 80, 50, DIV, { tc: red, ts: 40, uid: 'pdv' }));
   if (ed) add(TXT(cx - 170, Y + 514, 340, 262, '', { uid: 'pavE', ...dash }));
   add(mk(G.face, cx - 154, Y + 500, { s: 1.2, uid: 'pav' })); add(mk(R.icon, cx + 50, Y + 636, { s: 1.7, uid: 'plo' }));
@@ -588,7 +588,7 @@ function buildWrite() {
   const o = from('クエストを書く'); if (!draft) newDraft();
   setOn(byU(o, 'vuzvcrc'), 'go', '掲示板'); setOn(byU(o, 'gonfhk9'), 'go', '掲示板');
   byU(o, 'vegg0bx').text = draft.edit ? '編集' : 'クエストを書く';
-  const t = byU(o, '7u9x4w5'); t.text = draft.title ? wrap(draft.title, 16, 1) : 'タップして書く'; t.tc = draft.title ? '#4a3527' : '#a8957c'; setOn(t, 'input'); t.uid = 'titleBox';
+  const t = byU(o, '7u9x4w5'); t.text = inlineEdit === 'titleBox' ? '' : draft.title ? wrap(draft.title, 16, 1) : 'タップして書く'; t.tc = draft.title ? '#4a3527' : '#a8957c'; setOn(t, 'input'); t.uid = 'titleBox';
   // いつ？：今日中・予定（この日にやる）・しめきり（この日までに）・くり返す の4つ
   const dueNow = draft.due === 'daily' || draft.due === 'week' ? 'rep' : draft.due; byU(o, 'axsyt2q').text = 'いつ？';
   [['pqqrqhe', 'today', '今日中'], ['4bxiewg', 'date', '日にち'], ['q3pzusc', 'by', '～までに']].forEach(([u, k, t], i) => { const b = byU(o, u); b.x = 70 + i * 162; b.w = 150; b.text = t; SEL(b, dueNow === k); setOn(b, 'due', k); });
@@ -630,12 +630,6 @@ function buildWrite() {
     }
     if (sub.length) { const SUB = Math.max(...sub.map((x) => x.y + (x.h || 64))) - by0 + 24; o.forEach((x) => { if (x.uid === 'wotzo18') x.h += SUB; else if (x.y >= by0) x.y += SUB; }); o.push(...sub); }
   }
-  // メモ（なくてもOK）：題名の下に入れて、下をずらす
-  const tb = byU(o, 'titleBox'), ml = draft.memo ? memoLines(draft.memo, 18) : [], MH = Math.max(110, 30 + ml.length * 40), MEMO = 56 + MH + 20;
-  o.forEach((x) => { if (x.uid === 'wotzo18') x.h += MEMO; else if (x.y > tb.y + 40) x.y += MEMO; });
-  o.push(TXT(80, tb.y + 126, 640, 44, 'メモ（なくてもOK）', { st: 'small', ta: 'left', uid: 'memoL' }));
-  o.push(setOn(mk('ui-paper', 70, tb.y + 176, { w: 640, h: MH, text: draft.memo ? ml.join('\n') : '', st: 'body', ts: 28, ta: 'left', tc: '#4a3527', uid: 'memoBox' }), 'memo'));
-  const P = E.PAGES.find((p) => p.name === 'クエストを書く'); setScreens('クエストを書く', (P.screens.phone * PH - 60) + MEMO);
   return o;
 }
 
@@ -774,22 +768,30 @@ function closeModal() { hideInput(); OV = []; modal.cur = null; refresh(); }
 
 /* ================= 文字を入れる（画面の上に本物の入力欄を重ねる） ================= */
 const inp = () => document.getElementById('appInput');
-function showInput(boxObj, value, onDone) {
-  const el = inp(), r = E.cv.getBoundingClientRect(), z = r.width / 780, sy = boxObj.fix ? 0 : E.scroll;
-  Object.assign(el.style, { left: r.left + (boxObj.x + 14) * z + 'px', top: r.top + (boxObj.y - sy + 10) * z + 'px', width: (boxObj.w - 28) * z + 'px', height: (boxObj.h - 20) * z + 'px', fontSize: 30 * z + 'px' });
-  el.value = value || ''; el.hidden = false; el.focus();
-  const done = () => { if (el.hidden) return; const v = el.value.trim(); el.hidden = true; el.onkeydown = el.onblur = null; onDone(v); };
+let inlineEdit = null, placeIn = null; // inlineEdit：いま書いている欄（その欄の紙の字を消して、入力欄の字だけ見せる）
+// 入力欄を、紙の上の欄にぴったり重ねる。スマホでキーボードが出て画面が動いても、置きなおす
+function placeAt(el, boxObj, c) { const put = () => { const r = E.cv.getBoundingClientRect(), z = r.width / 780, sy = boxObj.fix ? 0 : E.scroll;
+  Object.assign(el.style, { left: r.left + window.scrollX + c.x * z + 'px', top: r.top + window.scrollY + (c.y - sy) * z + 'px', width: c.w * z + 'px', height: c.h * z + 'px', fontSize: c.fs * z + 'px', lineHeight: c.lh ? c.lh * z + 'px' : '' }); };
+  put(); placeIn = put; }
+addEventListener('resize', () => placeIn && placeIn()); if (window.visualViewport) { visualViewport.addEventListener('resize', () => placeIn && placeIn()); visualViewport.addEventListener('scroll', () => placeIn && placeIn()); }
+// plain：枠も背景もなし。紙の字と同じ大きさ・位置で、空欄にそのまま書いている見た目
+function showInput(boxObj, value, onDone, plain = null) {
+  const el = inp(); el.classList.toggle('plain', !!plain);
+  if (plain) { const pad = plain.pad ?? 32, c = { x: boxObj.x + pad, y: boxObj.y, w: boxObj.w - pad * 2, h: boxObj.h, fs: plain.ts || 34 }; placeAt(el, boxObj, c);
+    el.oninput = plain.fit ? () => { c.fs = Math.min(plain.ts, Math.floor(c.w / Math.max(1, [...el.value].length + 1))); placeIn(); } : null; /* 長い題名は、はみ出さないよう字を小さく */ el.style.textAlign = plain.ta === 'center' ? 'center' : 'left'; inlineEdit = plain.uid || null; refresh(); }
+  else { el.oninput = null; placeAt(el, boxObj, { x: boxObj.x + 14, y: boxObj.y + 10, w: boxObj.w - 28, h: boxObj.h - 20, fs: 30 }); el.style.textAlign = 'left'; }
+  el.value = value || ''; el.hidden = false; if (el.oninput) el.oninput(); el.focus();
+  const done = () => { if (el.hidden) return; const v = el.value.trim(); el.hidden = true; placeIn = null; inlineEdit = null; el.onkeydown = el.onblur = el.oninput = null; onDone(v); };
   el.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); done(); } };
   el.onblur = done;
 }
 function hideInput() { const el = inp(); if (el && !el.hidden) el.blur(); const m = document.getElementById('appMemo'); if (m && !m.hidden) m.blur(); }
 // メモ：何行でも書ける。ほかの所をさわると閉じて保存
 function showMemo(boxObj, value, onDone, max = 300, plain = false) {
-  const el = document.getElementById('appMemo'); el.maxLength = max; el.classList.toggle('plain', plain); const r = E.cv.getBoundingClientRect(), z = r.width / 780, sy = boxObj.fix ? 0 : E.scroll;
-  Object.assign(el.style, plain ? { left: r.left + boxObj.x * z + 'px', top: r.top + (boxObj.y - sy) * z + 'px', width: boxObj.w * z + 'px', height: boxObj.h * z + 'px', fontSize: 30 * z + 'px', lineHeight: 40.5 * z + 'px' }
-    : { left: r.left + (boxObj.x + 10) * z + 'px', top: r.top + (boxObj.y - sy + 8) * z + 'px', width: (boxObj.w - 20) * z + 'px', height: Math.max(boxObj.h - 16, 220) * z + 'px', fontSize: 28 * z + 'px', lineHeight: 1.4 });
+  const el = document.getElementById('appMemo'); el.maxLength = max; el.classList.toggle('plain', plain); 
+  placeAt(el, boxObj, plain ? { x: boxObj.x, y: boxObj.y, w: boxObj.w, h: boxObj.h, fs: 30, lh: 40.5 } : { x: boxObj.x + 10, y: boxObj.y + 8, w: boxObj.w - 20, h: Math.max(boxObj.h - 16, 220), fs: 28 }); if (!plain) el.style.lineHeight = 1.4;
   el.value = value || ''; el.hidden = false; el.focus();
-  el.onblur = () => { if (el.hidden) return; const v = el.value.replace(/\s+$/, ''); el.hidden = true; el.onblur = null; onDone(v); };
+  el.onblur = () => { if (el.hidden) return; const v = el.value.replace(/\s+$/, ''); el.hidden = true; placeIn = null; el.onblur = null; onDone(v); };
 }
 const memoLines = (t, n) => fold(t, n, 10, true).split('\n');
 
@@ -961,7 +963,7 @@ const ACT = {
   clear: clearQuest,
   edit() { pe = deep(st.quests.find((x) => x.id === cur)); refresh(); E.S.objs.filter((o) => o.dash).forEach((o) => anim(o.uid, { alpha: [0, 1] }, 260)); },
   peStar(_, o, p) { pe.star = Math.max(1, Math.min(8, Math.ceil(((p.x - o.x) / o.w) * 8))); refresh(); pulse('pst'); },
-  peTitle() { const b = E.S.objs.find((x) => x.uid === 'pti'); showInput({ x: b.x, y: b.y + 40, w: b.w, h: 96 }, pe.title, (v) => { if (v) pe.title = v; refresh(); pulse('pti'); }); },
+  peTitle() { const b = E.S.objs.find((x) => x.uid === 'pti'); showInput(b, pe.title, (v) => { if (v) pe.title = v; refresh(); pulse('pti'); }, { pad: 0, ts: 46, ta: 'center', uid: 'pti', fit: true }); },
   peDue() {
     const opts = [['今日中', 'today'], ['日にち', 'date'], ['～までに', 'by'], ['毎日', 'daily'], ['毎週', 'weekly']], now = opts.findIndex(([, k]) => k === (pe.due === 'week' ? 'weekly' : pe.due));
     modal({ title: 'いつ？', buttons: opts.map(([t], i) => ({ text: t, sel: i === now })), h: 520 });
@@ -989,7 +991,7 @@ const ACT = {
   del() { modal({ title: '消す？', face: 'normal', text: 'この紙をはがすね。\n（記録には何も残らないよ）', buttons: [{ text: 'はがす', red: true }, { text: 'やめる' }], h: 500 }); modal.cur.done = (i) => { if (i === 0) { st.quests = st.quests.filter((x) => x.id !== cur); save(); go('掲示板'); } else closeModal(); }; },
   feel, fine(_, o, p) { if (!clr || !clr.chosen) return; const n = Math.max(1, Math.min(8, Math.ceil(((p.x - o.x) / o.w) * 8))); feel(n); },
   // 書く
-  input(_, o) { showInput(o, draft.title, (v) => { draft.title = v; refresh(); }); },
+  input(_, o) { showInput(o, draft.title, (v) => { draft.title = v; refresh(); }, { pad: 32, ts: 34, uid: 'titleBox' }); },
   memo(_, o) { showMemo(o, draft.memo, (v) => { draft.memo = v; refresh(); }); },
   peMemo(_, o) { showMemo(o, pe.memo, (v) => { pe.memo = v; refresh(); pulse('pmo'); }); },
   due(k) { setDue(draft, k); refresh(); },
