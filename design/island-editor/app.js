@@ -423,8 +423,8 @@ function weekTable() {
   // その週にあったもの：くり返すものは書いた週から、1回きりの今週のクエストは今の週だけ
   st.quests.filter((q) => !q.later && (q.repeat ? (q.created || '') <= end : (q.due === 'date' && q.date >= wk && q.date <= end) || (q.due === 'by' && q.by >= wk && (q.created || '') <= end))).forEach((q) => { seen.add(q.id);
     rows.push({ id: q.id, title: q.title, genre: q.genre, live: true, days: q.due === 'week' ? q.days || [] : q.due === 'date' ? [parse(q.date).getDay()] : q.due === 'by' ? (q.by <= end ? [parse(q.by).getDay()] : []) : [0, 1, 2, 3, 4, 5, 6], flag: q.due === 'by' && q.by <= end ? parse(q.by).getDay() : -1, by: q.due === 'by' ? q.by : null }); });
-  // 「～までに」を先に終えたものは、しめきりの週の表に出す（しめきりの日のマスに✓）
-  st.log.filter((l) => l.due === 'by' && l.by && l.by >= wk && l.by <= end && !seen.has(l.qid)).forEach((l) => { seen.add(l.qid); const d = parse(l.by).getDay(); rows.push({ id: l.qid, title: l.title, genre: l.genre, live: false, days: [d], flag: d, by: l.by }); });
+  // 「～までに」を先に終えたものは、しめきりの日のマスに✓（しめきりが先の週なら、その週の表に）
+  st.log.filter((l) => l.due === 'by' && l.by && l.by >= wk && l.date <= end && !seen.has(l.qid)).forEach((l) => { seen.add(l.qid); const d = l.by <= end ? parse(l.by).getDay() : -1; rows.push({ id: l.qid, title: l.title, genre: l.genre, live: false, days: d >= 0 ? [d] : [], flag: d, by: l.by }); }); // 終えた週から、しめきりの週まで並べる
   wl.filter((l) => !seen.has(l.qid) && !(l.due === 'by' && l.by) && (l.rep || ['week', 'date', 'by'].includes(l.due))).forEach((l) => { seen.add(l.qid); rows.push({ id: l.qid, title: l.title, genre: l.genre, live: false, days: [], flag: -1 }); });
   const X = 44, Y = 430, W = 684, RH = 78, C0 = 250, CW = 62, HD = 92, H = HD + 120 + Math.max(1, rows.length) * RH + 30, o = [];
   o.push(mk('ui-paper', X, Y, { w: W, h: H, uid: 'wtP' }));
