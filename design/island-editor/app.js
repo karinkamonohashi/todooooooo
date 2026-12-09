@@ -422,8 +422,10 @@ function weekTable() {
   const rows = [], seen = new Set();
   // その週にあったもの：くり返すものは書いた週から、1回きりの今週のクエストは今の週だけ
   st.quests.filter((q) => !q.later && (q.repeat ? (q.created || '') <= end : (q.due === 'date' && q.date >= wk && q.date <= end) || (q.due === 'by' && q.by >= wk && (q.created || '') <= end))).forEach((q) => { seen.add(q.id);
-    rows.push({ id: q.id, title: q.title, genre: q.genre, live: true, days: q.due === 'week' ? q.days || [] : q.due === 'date' ? [parse(q.date).getDay()] : q.due === 'by' ? [] : [0, 1, 2, 3, 4, 5, 6], flag: q.due === 'by' && q.by <= end ? parse(q.by).getDay() : -1 }); });
-  wl.filter((l) => !seen.has(l.qid) && (l.rep || ['week', 'date', 'by'].includes(l.due))).forEach((l) => { seen.add(l.qid); rows.push({ id: l.qid, title: l.title, genre: l.genre, live: false, days: [], flag: -1 }); });
+    rows.push({ id: q.id, title: q.title, genre: q.genre, live: true, days: q.due === 'week' ? q.days || [] : q.due === 'date' ? [parse(q.date).getDay()] : q.due === 'by' ? (q.by <= end ? [parse(q.by).getDay()] : []) : [0, 1, 2, 3, 4, 5, 6], flag: q.due === 'by' && q.by <= end ? parse(q.by).getDay() : -1, by: q.due === 'by' ? q.by : null }); });
+  // 「～までに」を先に終えたものは、しめきりの週の表に出す（しめきりの日のマスに✓）
+  st.log.filter((l) => l.due === 'by' && l.by && l.by >= wk && l.by <= end && !seen.has(l.qid)).forEach((l) => { seen.add(l.qid); const d = parse(l.by).getDay(); rows.push({ id: l.qid, title: l.title, genre: l.genre, live: false, days: [d], flag: d, by: l.by }); });
+  wl.filter((l) => !seen.has(l.qid) && !(l.due === 'by' && l.by) && (l.rep || ['week', 'date', 'by'].includes(l.due))).forEach((l) => { seen.add(l.qid); rows.push({ id: l.qid, title: l.title, genre: l.genre, live: false, days: [], flag: -1 }); });
   const X = 44, Y = 430, W = 684, RH = 78, C0 = 250, CW = 62, HD = 92, H = HD + 120 + Math.max(1, rows.length) * RH + 30, o = [];
   o.push(mk('ui-paper', X, Y, { w: W, h: H, uid: 'wtP' }));
   // 週を行き来する（日誌の月の切りかえと同じボタン）
@@ -442,7 +444,7 @@ function weekTable() {
     o.push(on(mk(GENRES[r.genre].icon, X + 24, y + 8, { s: 0.75, uid: 'wtI' + j })));
     o.push(on(TXT(X + 80, y, C0 - X - 90, RH - 8, wrap(r.title, 5, 2), { st: 'body', ts: 24, ta: 'left', uid: 'wtN' + j })));
     // クリアは、予定していた曜日のマスに付ける（ちがう日にやっても、予定の場所で「できた」にする）。予定より多い分は、やった日に
-    const doneAt = new Set(), clears = wl.filter((l) => l.qid === r.id).map((l) => days.indexOf(l.date)).sort((a, b) => a - b), plans = r.days.slice().sort((a, b) => a - b);
+    const doneAt = new Set(), clears = r.by ? (r.flag >= 0 && st.log.some((l) => l.qid === r.id && l.date <= r.by) ? [r.flag] : []) /* ～までには、いつ終えても、しめきりの日のマスに✓ */ : wl.filter((l) => l.qid === r.id).map((l) => days.indexOf(l.date)).sort((a, b) => a - b), plans = r.days.slice().sort((a, b) => a - b);
     clears.forEach((ci) => { const free = plans.filter((x) => !doneAt.has(x)); const at = free.includes(ci) ? ci : free.find((x) => x >= ci) ?? free[0]; doneAt.add(at ?? ci); });
     days.forEach((d, i) => { const cx = C0 + i * CW, done = doneAt.has(i), id = `wtC${j}_${i}`;
       // クリアした日はジャンルの印。これからやる予定の日は、同じ印をうすく（過ぎた日は点だけ。×は出さない）
@@ -450,7 +452,7 @@ function weekTable() {
       const sched = r.days.includes(i);
       if (sched) o.push(mk('ui-banner-slot', cx + 5, y + 11, { s: 0.27, uid: id + 's' })); // マスの色はどれも同じ
       if (done) o.push(mk('ui-tbtn-round-blue', cx + (CW - 38) / 2, y + 18, { s: 0.6, text: '✓', ts: 26, tc: '#fff', pad: 0, uid: id }));
-      else if (r.flag === i) o.push(TXT(cx, y + 8, CW, RH - 16, 'まで', { st: 'small', ts: 22, tc: '#b83a2e', uid: id })); // しめきりの日
+      else if (r.flag === i) o.push(TXT(cx, y + 8, CW, RH - 16, 'まで', { st: 'small', ts: 20, tc: '#b83a2e', uid: id })); // しめきりの日：マスの中に赤く「まで」
       else if (!sched) o.push(TXT(cx, y + 8, CW, RH - 16, '・', { tc: 'rgba(74,53,39,.35)', ts: 26, uid: id })); });
   });
   return { h: H, objs: o };
@@ -859,7 +861,7 @@ function feel(s) {
   st.miss = n ? 0 : st.miss + 1;
   const r = GENRES[clr.genre].res; if (n) { st.res[r] += n; clr.loot = { r, n }; } else clr.loot = null;
   const rest = clr.genre === 'rest'; clr.bond = rest ? 2 : s; st.bond += clr.bond;
-  const lg = { id: rid(), date: t, qid: clr.qid, title: clr.title, genre: clr.genre, star: s, loot: clr.loot, due: q ? q.due : '', rep: !!(q && q.repeat) }; st.log.push(lg); clr.logId = lg.id;
+  const lg = { id: rid(), date: t, qid: clr.qid, title: clr.title, genre: clr.genre, star: s, loot: clr.loot, due: q ? q.due : '', rep: !!(q && q.repeat), ...(q && q.due === 'by' ? { by: q.by } : {}) }; st.log.push(lg); clr.logId = lg.id;
   if (!rest) st.starsUsed.push(s); st.lastGenre = clr.genre;
   if (q) { if (q.repeat) { q.done = true; q.later = false; } else st.quests = st.quests.filter((x) => x !== q); }
   const [ln, f] = rest ? [pick(REST_DONE), 'calm'] : reaction(s, q); clr.line = ln; clr.face = f; clr.extra = '';
