@@ -3600,3 +3600,35 @@ body[data-view='home'] { --hbh: 104px; }
 .quest-scroll.painted.sprite:hover .scroll-art { filter: brightness(1.08); }
 @media (prefers-reduced-motion: reduce) { .hero[data-mood='sleep']::after { animation: none; } }
 .say-icon .say-face { width: 100%; height: 100%; object-fit: cover; object-position: 50% 8%; image-rendering: pixelated; }
+
+/* ===== 落ち着いたホーム：ずっと動くものは減らし、触ったときだけ応える ===== */
+.scroll-art, .quest-scroll::before, .scroll-hint, .scroll-badge, .quest-scroll.painted .scroll-badge { animation: none !important; }
+.hero-body, .hero[data-mood='happy'] .hero-body { animation: none; }
+.hero-bubble { animation: none; }
+.hero[data-mood='sleep'] .hero-bubble { animation: hero-z 4s steps(4) infinite; }
+.hero[data-mood='sleep']::after { animation-duration: 1.8s; }
+
+/* ===== 帯の中身：左＝自分（Lv・称号・EXP・コイン）／真ん中＝今日のあしあと／右＝地図 ===== */
+.scene-frame .hb-status { gap: 4px; }
+.hb-exp { display: block; width: 100%; max-width: 9em; height: 6px; background: #160e08; box-shadow: 0 0 0 1px rgba(233, 214, 166, 0.45); }
+.hb-exp i { display: block; height: 100%; width: 0; background: linear-gradient(#f5d34a 0 50%, #c59b27 50%); }
+.scene-frame .hb-msg { cursor: pointer; display: flex; flex-direction: column; align-items: stretch; justify-content: center; gap: 6px; text-align: left; }
+.scene-frame .hb-msg:focus-visible { outline: 3px dashed var(--price); outline-offset: 2px; }
+.hb-cap { display: flex; align-items: center; gap: 8px; font-family: var(--font-px); font-size: 0.72rem; letter-spacing: 0.12em; color: #cdb98f; }
+.hb-bonus { margin-left: auto; padding: 0 6px; font-size: 0.72rem; color: #1e140d; background: #f5d34a; letter-spacing: 0; }
+.hb-steps { display: flex; align-items: center; gap: 6px; min-height: 28px; }
+.hb-steps i { display: grid; place-items: center; width: 28px; height: 28px; background: #2a1c14; box-shadow: inset 0 0 0 2px #5a3d28; }
+.hb-steps i svg { width: 22px; height: 22px; image-rendering: pixelated; }
+.hb-steps em { font-style: normal; font-family: var(--font-px); font-size: 0.8rem; color: #f5d34a; }
+.hb-empty { font-family: var(--font-px); font-size: 0.86rem; color: #e9d6a6; }
+@media (max-width: 560px) {
+  .hb-steps i { width: 24px; height: 24px; }
+  .hb-steps i svg { width: 18px; height: 18px; }
+  .hb-steps { gap: 4px; }
+  .hb-exp { max-width: 5.5em; }
+  .hb-empty { font-size: 0.74rem; }
+}
+.scene-frame .hb-status { padding-top: 34px; gap: 4px; }
+.scene-frame .hb-exp { width: auto; max-width: none; margin: 0 6px; height: 5px; }
+@media (max-width: 560px) { .scene-frame .hb-status { padding-top: 26px; gap: 4px; } }
+@media (min-width: 561px) { .scene-frame .hb-msg { align-items: center; } .hb-cap { justify-content: center; } .hb-bonus { margin-left: 8px; } }

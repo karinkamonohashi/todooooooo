@@ -1,0 +1,301 @@
+<title>冒険日誌 森の広場</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday game  IDEA a little forest clearing seen like a toy diorama
+   PICTURE the 3D island with the adventurer, full screen  COLOUR soft sky, grass green, cream cards, one coral accent
+   TYPE M PLUS Rounded 1c  LAYOUT phone: diorama full, small buttons top, rounded bar bottom; PC: same, centred column */
+:root { --ink: #3b3346; --soft: #8a8197; --card: #fffaf0; --line: #eadfca; --accent: #ef7a5a; --leaf: #6fae4f; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; height: 100%; font-family: 'M PLUS Rounded 1c', sans-serif; color: var(--ink); background: #bfe3ef; overflow: hidden; }
+.stage { position: absolute; inset: 0; background: linear-gradient(#a9dcf0 0%, #dff2f2 55%, #f6eccf 100%); }
+canvas { display: block; width: 100%; height: 100%; touch-action: none; }
+.loading { position: absolute; inset: 0; display: grid; place-items: center; font-weight: 800; color: #4f7e93; }
+.loading[hidden] { display: none; }
+.card { background: var(--card); border-radius: 18px; box-shadow: 0 3px 0 var(--line), 0 10px 24px rgba(40, 60, 80, 0.15); }
+.tools { position: absolute; right: 12px; top: calc(12px + env(safe-area-inset-top)); display: flex; gap: 8px; z-index: 5; }
+.ib { width: 44px; height: 44px; border: 0; border-radius: 14px; background: var(--card); box-shadow: 0 3px 0 var(--line), 0 6px 14px rgba(40, 60, 80, 0.15); font: 700 18px/1 inherit; color: var(--ink); cursor: pointer; }
+.ib:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--line); }
+/* 3Dの物に付く札（画面の位置に合わせて動く） */
+.pin { position: absolute; z-index: 4; transform: translate(-50%, -100%); pointer-events: none; display: flex; align-items: center; gap: 6px; padding: 5px 12px; border-radius: 99px; background: var(--card); box-shadow: 0 2px 0 var(--line), 0 4px 10px rgba(40, 60, 80, 0.18); font-weight: 800; font-size: 13px; white-space: nowrap; }
+.pin b { display: grid; place-items: center; min-width: 22px; height: 22px; padding: 0 6px; border-radius: 99px; background: var(--accent); color: #fff; font-size: 13px; }
+.pin[hidden] { display: none; }
+.bar { position: absolute; left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); z-index: 5; display: flex; align-items: center; gap: 12px; padding: 10px 12px; }
+.me { display: flex; flex-direction: column; gap: 2px; flex: none; }
+.me .lv { font-size: 12px; color: var(--soft); font-weight: 700; } .me .lv b { font-size: 20px; color: var(--ink); }
+.me .ti { font-size: 12px; font-weight: 700; }
+.exp { width: 92px; height: 7px; border-radius: 99px; background: #efe6d3; overflow: hidden; }
+.exp i { display: block; width: 42%; height: 100%; background: var(--leaf); border-radius: 99px; }
+.coin { font-size: 13px; font-weight: 800; color: #b48a1c; }
+.steps { flex: 1; align-self: stretch; padding: 6px 12px; border-radius: 12px; background: #f4ecd9; cursor: pointer; display: flex; flex-direction: column; justify-content: center; gap: 4px; }
+.steps p { margin: 0; font-size: 11px; color: var(--soft); font-weight: 700; }
+.steps div { display: flex; gap: 4px; font-size: 18px; }
+.mapb { flex: none; width: 62px; height: 62px; border: 0; border-radius: 16px; background: var(--leaf); color: #fff; font: 800 13px inherit; cursor: pointer; box-shadow: 0 3px 0 #4f8a37; }
+.say { position: absolute; left: 10px; right: 10px; bottom: calc(108px + env(safe-area-inset-bottom)); z-index: 6; padding: 16px 18px 18px; font-size: 16px; line-height: 1.7; cursor: pointer; display: none; }
+.say.on { display: block; }
+.say .nm { position: absolute; left: 16px; top: -14px; padding: 2px 12px; border-radius: 99px; background: var(--leaf); color: #fff; font-size: 13px; font-weight: 800; }
+.say .nx { position: absolute; right: 14px; bottom: 6px; color: var(--accent); }
+.veil { position: absolute; inset: 0; z-index: 8; background: rgba(40, 60, 80, 0.35); display: none; place-items: center; padding: 16px; }
+.veil.on { display: grid; }
+.ql { width: min(100%, 420px); padding: 18px 18px 14px; }
+.ql h2 { margin: 0 0 8px; font-size: 18px; }
+.q { display: grid; grid-template-columns: 34px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 10px 4px; border-top: 1.5px solid var(--line); cursor: pointer; }
+.q .ic { font-size: 22px; text-align: center; }
+.q .t { font-weight: 700; font-size: 15px; }
+.q .st { display: block; font-size: 11px; color: var(--accent); letter-spacing: 1px; }
+.q .rw { font-size: 12px; font-weight: 800; color: #b48a1c; }
+.q.done { opacity: 0.5; } .q.done .t { text-decoration: line-through; }
+.q .row { grid-column: 1 / -1; display: none; justify-content: flex-end; gap: 8px; }
+.q.open .row { display: flex; }
+.btn { height: 42px; padding: 0 16px; border: 0; border-radius: 12px; font: 800 14px inherit; cursor: pointer; background: var(--leaf); color: #fff; box-shadow: 0 3px 0 #4f8a37; }
+.btn.ghost { background: #efe6d3; color: var(--ink); box-shadow: 0 3px 0 var(--line); }
+.zoom { position: absolute; left: 12px; top: calc(12px + env(safe-area-inset-top)); display: flex; flex-direction: column; gap: 8px; z-index: 5; }
+.toast { position: absolute; left: 50%; top: 40%; transform: translate(-50%, -50%); z-index: 9; padding: 10px 20px; border-radius: 99px; background: var(--ink); color: #fff; font-weight: 800; opacity: 0; transition: opacity 0.25s; pointer-events: none; }
+.toast.on { opacity: 1; }
+</style>
+
+<div class="stage" id="stage"><canvas id="cv"></canvas><div class="loading" id="loading">森を読み込み中…</div></div>
+<div class="pin" id="pinBook" hidden>今日のクエスト <b id="qCount">3</b></div>
+<div class="pin" id="pinMug" hidden>ひと休み</div>
+<div class="pin" id="pinChest" hidden>宝箱</div>
+<div class="zoom"><button class="ib" id="zIn" aria-label="近づく">＋</button><button class="ib" id="zOut" aria-label="離れる">－</button><button class="ib" id="zHome" aria-label="元の見え方に戻す">⌂</button></div>
+<div class="tools"><button class="ib" aria-label="音">♪</button><button class="ib" aria-label="遊び方">?</button><button class="ib" aria-label="設定">⚙</button></div>
+<div class="bar card">
+  <div class="me"><span class="lv">Lv <b>12</b></span><span class="ti">星読みの散歩者</span><span class="exp"><i></i></span><span class="coin">● 1,240</span></div>
+  <div class="steps" id="steps" role="button" tabindex="0"><p>今日のあしあと</p><div id="stepIcons">🍖</div></div>
+  <button class="mapb" id="mapb">地図</button>
+</div>
+<div class="say card" id="say"><span class="nm">相棒</span><span id="sayT"></span><span class="nx">▼</span></div>
+<div class="veil" id="veil"><div class="ql card" id="ql"><h2>今日のクエスト</h2><div id="qs"></div></div></div>
+<div class="toast" id="toast"></div>
+
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/build/three.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/loaders/GLTFLoader.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/three@0.147.0/examples/js/controls/OrbitControls.js"></script>
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const toast = (t) => { const e = $('toast'); e.textContent = t; e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1600); };
+
+/* ---------- 3D の準備 ---------- */
+THREE.ColorManagement.legacyMode = false; // 色を正しく（白っぽくならないように）
+const cv = $('cv');
+const renderer = new THREE.WebGLRenderer({ canvas: cv, antialias: true, alpha: true });
+renderer.setPixelRatio(Math.min(2, devicePixelRatio || 1));
+renderer.outputEncoding = THREE.sRGBEncoding;
+renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 0.95;
+renderer.shadowMap.enabled = true; renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+const scene = new THREE.Scene();
+const camera = new THREE.PerspectiveCamera(30, 1, 0.1, 200);
+scene.add(new THREE.HemisphereLight(0xdff0ff, 0x5a4a30, 0.75));
+const sun = new THREE.DirectionalLight(0xfff1d6, 1.7);
+sun.position.set(-7, 14, 8); sun.castShadow = true; sun.shadow.mapSize.set(1024, 1024);
+Object.assign(sun.shadow.camera, { left: -10, right: 10, top: 10, bottom: -10, near: 1, far: 50 }); sun.shadow.mapSize.set(2048, 2048); sun.shadow.bias = -0.0005;
+scene.add(sun);
+
+// 地形：四角い「切り取った大地」。奥は石垣で一段高い台地、手前は草原、右手前に池
+const island = new THREE.Group(); scene.add(island);
+const rnd = (() => { let x = 7; return () => ((x = (x * 16807) % 2147483647) / 2147483647); })();
+function canvasTex(w, h, draw, rx = 1, ry = 1) { const c = document.createElement('canvas'); c.width = w; c.height = h; draw(c.getContext('2d'), w, h); const t = new THREE.CanvasTexture(c); t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.encoding = THREE.sRGBEncoding; t.magFilter = THREE.NearestFilter; return t; }
+const drawGrass = (x, w, h) => { x.fillStyle = '#7cbf4f'; x.fillRect(0, 0, w, h); for (let i = 0; i < 260; i++) { x.fillStyle = ['#6fb244', '#88c95a', '#679f3f', '#93d063'][i % 4]; const r = 3 + rnd() * 9; x.beginPath(); x.ellipse(rnd() * w, rnd() * h, r, r * 0.7, 0, 0, 7); x.fill(); } };
+const drawSide = (x, w, h) => { // 上に草のふち、その下に土の層
+  const bands = [['#5f9a3a', 0.1], ['#8a5a36', 0.3], ['#7a4c2e', 0.22], ['#94653d', 0.2], ['#6a4128', 0.18]]; let y = 0;
+  bands.forEach(([c, f]) => { x.fillStyle = c; x.fillRect(0, y, w, f * h + 1); y += f * h; });
+  for (let i = 0; i < 40; i++) { x.fillStyle = rnd() < 0.5 ? '#a8794c' : '#5a3622'; x.beginPath(); x.ellipse(rnd() * w, h * (0.15 + rnd() * 0.85), 3 + rnd() * 5, 2 + rnd() * 3, 0, 0, 7); x.fill(); }
+  x.fillStyle = '#5f9a3a'; for (let i = 0; i < w; i += 6) x.fillRect(i, h * 0.1, 4, 4 + rnd() * 8); };
+const drawStone = (x, w, h) => { x.fillStyle = '#5d6470'; x.fillRect(0, 0, w, h); const rows = 6, rh = h / rows;
+  for (let r = 0; r < rows; r++) { let cx = r % 2 ? -rh * 0.8 : 0; while (cx < w) { const bw = rh * (1.4 + rnd() * 0.8); x.fillStyle = ['#8b929c', '#9aa1aa', '#7f8690'][Math.floor(rnd() * 3)]; x.fillRect(cx + 2, r * rh + 2, bw - 4, rh - 4); x.fillStyle = 'rgba(255,255,255,.12)'; x.fillRect(cx + 2, r * rh + 2, bw - 4, 3); cx += bw; } }
+  x.fillStyle = '#5f9a3a'; x.fillRect(0, 0, w, h * 0.07); };
+const grassMat = (w, d) => new THREE.MeshStandardMaterial({ map: canvasTex(256, 256, drawGrass, w / 4, d / 4), roughness: 1 });
+const sideMat = (len, hgt) => new THREE.MeshStandardMaterial({ map: canvasTex(256, 128, drawSide, len / 4, 1), roughness: 1 });
+const stoneMat = (len) => new THREE.MeshStandardMaterial({ map: canvasTex(256, 128, drawStone, len / 2.4, 1), roughness: 0.95 });
+const BOTTOM = -1.4;
+// 箱の土台：[x0,x1] × [z0,z1]、上の高さ top。faces で面ごとの素材（+x,-x,+y,-y,+z,-z）
+function block(x0, x1, z0, z1, top, front = 'side') {
+  const w = x1 - x0, d = z1 - z0, h = top - BOTTOM;
+  const sx = sideMat(d, h), sz = front === 'stone' ? stoneMat(w) : sideMat(w, h), plain = new THREE.MeshStandardMaterial({ color: 0x5a3a24 });
+  const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), [sx, sx, grassMat(w, d), plain, sz, sideMat(w, h)]);
+  m.position.set((x0 + x1) / 2, BOTTOM + h / 2, (z0 + z1) / 2); m.receiveShadow = true; m.castShadow = true; island.add(m); return m;
+}
+const G0 = 0.5, G1 = 1.6; // 草原と台地の高さ
+block(-6, 6, -6, -2.2, G1, 'stone');   // 奥の台地（手前の面は石垣）
+block(-6, 6, -2.2, 2.4, G0);          // 草原
+block(-6, 2.2, 2.4, 6, G0);           // 草原（池の左）
+block(2.2, 6, 2.4, 6, G0 - 0.75);     // 池の底
+const water = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.55, 3.6), new THREE.MeshStandardMaterial({ color: 0x3fa6c6, roughness: 0.2, transparent: true, opacity: 0.85 }));
+water.position.set(4.1, G0 - 0.5, 4.2); island.add(water);
+// 下の影の台（宙に浮いた模型のように見せる）
+const plate = new THREE.Mesh(new THREE.PlaneGeometry(13, 13), new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.08 }));
+plate.rotation.x = -Math.PI / 2; plate.position.set(0.6, BOTTOM - 0.3, 0.6); scene.add(plate);
+
+/* ---------- 素材を読む（.json に入れた glTF） ---------- */
+const loader = new THREE.GLTFLoader();
+loader.setCrossOrigin('anonymous');
+// claude.ai のページでは data: の読み込みが止められるので、中のデータを取り出して GLB（1つの塊）に組み直してから読む
+function toGlb(js) {
+  const uri = js.buffers[0].uri, b64 = uri.slice(uri.indexOf(',') + 1), bin = atob(b64);
+  const bytes = new Uint8Array(bin.length); for (let i = 0; i < bin.length; i++) bytes[i] = bin.charCodeAt(i);
+  delete js.buffers[0].uri;
+  let jb = new TextEncoder().encode(JSON.stringify(js)); const jp = (4 - (jb.length % 4)) % 4, bp = (4 - (bytes.length % 4)) % 4;
+  const total = 12 + 8 + jb.length + jp + 8 + bytes.length + bp, out = new ArrayBuffer(total), dv = new DataView(out), u8 = new Uint8Array(out);
+  dv.setUint32(0, 0x46546c67, true); dv.setUint32(4, 2, true); dv.setUint32(8, total, true);
+  dv.setUint32(12, jb.length + jp, true); dv.setUint32(16, 0x4e4f534a, true); u8.set(jb, 20); u8.fill(0x20, 20 + jb.length, 20 + jb.length + jp);
+  const o = 20 + jb.length + jp; dv.setUint32(o, bytes.length + bp, true); dv.setUint32(o + 4, 0x004e4942, true); u8.set(bytes, o + 8);
+  return out;
+}
+const loadJson = (name) => fetch('m/' + name + '.json').then((r) => { if (!r.ok) throw new Error(name + ' ' + r.status); return r.json(); })
+  .then((js) => new Promise((res, rej) => loader.parse(toGlb(js), 'm/', res, (e) => rej(new Error(name + ': ' + (e && e.message))))));
+const shadowAll = (o) => o.traverse((c) => { if (c.isMesh) { c.castShadow = true; c.receiveShadow = true; } });
+const place = (g, x, z, s = 1, ry = 0) => { const o = g.scene.clone(true); shadowAll(o); o.position.set(x, 0.5, z); o.scale.setScalar(s); o.rotation.y = ry; island.add(o); return o; };
+
+let mixer = null, hero = null, acts = {}, cur = null;
+const clickables = [];
+let book = null, mug = null; const C = {};
+
+const S = 0.55; // 3つの素材集の大きさをそろえる（壁4マス＝人2人分）
+const D = ['wall', 'wall_doorway', 'wall_broken', 'wall_corner', 'table_medium', 'chest_gold', 'barrel_large', 'barrel_small_stack', 'crates_stacked', 'box_small', 'torch_mounted', 'torch_lit', 'banner_patternA_red', 'floor_dirt_large', 'floor_dirt_small_weeds', 'floor_dirt_small_A', 'bed_floor', 'keg', 'stool', 'candle_triple', 'coin_stack_small', 'pillar', 'stairs', 'barrier_column', 'rubble_half'];
+const F = ['tree_1_a', 'tree_1_b', 'tree_2_b', 'tree_2_d', 'tree_3_a', 'tree_3_c', 'tree_4_a', 'tree_4_c', 'bush_1_a', 'bush_1_c', 'bush_2_a', 'bush_3_a', 'bush_4_a', 'bush_4_d', 'rock_1_a', 'rock_1_e', 'rock_2_a', 'rock_3_a', 'rock_3_k', 'grass_1_a', 'grass_1_c', 'grass_2_a', 'grass_2_d'];
+const lights = [];
+Promise.all([...F, ...D.map((n) => 'd_' + n), 'book', 'mug', 'rogue', 'anim-general', 'anim-move'].map(loadJson)).then((g) => {
+  const M = {}; [...F, ...D].forEach((n, i) => (M[n] = g[i]));
+  const [bk, mg, rogue, ag, am] = g.slice(F.length + D.length);
+  const P = (n, x, z, ry = 0, s = 1, y = G0) => { const o = place(M[n], x, z, S * s, ry); o.position.y = y; return o; };
+  const T = (n, x, z, ry = 0, s = 1, y = 0) => P(n, x, z, ry, s, G1 + y); // 台地の上
+  // ---- 奥の台地：遺跡の門、旗、たいまつ、宝箱、荷物 ----
+  T('wall_broken', -2.2, -4.7); T('wall_doorway', 0, -4.7); T('wall', 2.2, -4.7); T('pillar', 3.6, -4.7, 0, 0.9); T('pillar', -3.6, -4.7, 0, 0.9);
+  T('banner_patternA_red', -2.2, -4.42, 0, 0.9, 0.15); T('banner_patternA_red', 2.2, -4.42, 0, 0.9, 0.15);
+  [[-0.95, -4.4], [0.95, -4.4]].forEach(([x, z]) => { T('torch_mounted', x, z, 0, 1, 1.15); const l = new THREE.PointLight(0xffa24a, 0.9, 4.5, 2); l.position.set(x, G1 + 1.75, z + 0.35); island.add(l); lights.push(l); });
+  T('floor_dirt_large', 0, -3.3); T('floor_dirt_small_weeds', -1.6, -2.9); T('floor_dirt_small_A', 1.5, -3.0);
+  const chest = T('chest_gold', 3.2, -3.3, -0.5); clickables.push(['chest', chest]); C.chest = chest; C.chestY = chest.position.y;
+  T('coin_stack_small', 4.0, -2.8, 0.6); T('coin_stack_small', 2.5, -2.7, 2.1, 0.7);
+  T('barrel_large', -3.4, -3.6, 0.4); T('barrel_small_stack', -4.4, -2.9, 1.1); T('crates_stacked', -4.6, -4.2, 0.5, 0.75); T('box_small', -2.7, -2.8, 0.8);
+  T('barrier_column', -4.0, -2.45, 0, 0.6); T('barrier_column', 4.0, -2.45, 0, 0.6); // 台地のふちの低い柵
+  // 石段（草原から台地へ）
+  const st = P('stairs', 0, -2.2, 0, 0.4); st.scale.set(S * 0.4, S * 0.4 * ((G1 - G0) / (5.1 * S * 0.4)), S * 0.4);
+  // ---- 木：台地の奥と左右を厚く囲む ----
+  const trees = [['tree_4_c', -5.2, -5.3, 0.2, 0.9], ['tree_3_c', -2.6, -5.6, 1.1, 0.9], ['tree_1_b', 0.4, -5.7, 2.0, 1.0], ['tree_2_d', 3.0, -5.6, 0.6, 1.0], ['tree_4_c', 5.3, -5.2, 2.4, 0.95], ['tree_4_a', 5.4, -3.2, 1.3, 1.1], ['tree_3_a', -5.4, -3.4, 0.7, 1.1]];
+  trees.forEach(([n, x, z, r, s]) => T(n, x, z, r, s));
+  [['tree_1_a', -5.3, -0.9, 0.3, 1.1], ['tree_2_b', -5.4, 1.6, 1.9, 1.0], ['tree_3_c', -5.0, 4.8, 2.7, 0.8], ['tree_1_b', 5.4, -0.6, 2.6, 1.0], ['tree_2_d', 5.3, 1.6, 1.0, 0.9]].forEach(([n, x, z, r, s]) => P(n, x, z, r, s));
+  // ---- 草原：茂み・岩・池のまわり ----
+  [['bush_1_c', -4.3, -1.6, 1.4], ['bush_4_d', -4.5, 0.3, 1.3], ['bush_2_a', -4.2, 3.2, 1.6], ['bush_3_a', -3.2, 5.3, 1.8], ['bush_1_a', 4.4, -1.4, 1.5], ['bush_4_a', 4.6, 0.6, 1.4], ['bush_3_a', 1.6, 5.4, 1.8], ['bush_1_c', -1.2, 5.5, 1.3]]
+    .forEach(([n, x, z, s]) => P(n, x, z, x * 3, s));
+  [['rock_3_k', 2.4, 2.6, 0.45], ['rock_1_e', 2.3, 4.2, 0.6], ['rock_2_a', 3.4, 2.3, 1.0], ['rock_1_a', 5.6, 3.0, 0.8], ['rock_3_a', -4.6, 5.2, 0.7]].forEach(([n, x, z, s]) => P(n, x, z, z, s));
+  // 小道：石段から手前へ
+  P('floor_dirt_large', 0, -0.9); P('floor_dirt_large', -0.4, 1.3); P('floor_dirt_small_A', 0.3, 3.1); P('floor_dirt_small_weeds', -0.2, 4.6);
+  // 草：小道・置き物・池を避けて、たくさん
+  const avoid = [[0, -0.9, 1.3], [-0.3, 1.3, 1.3], [0.2, 3.6, 0.9], [-2.4, 0.6, 1.3], [2.3, 1.2, 1.4], [4.1, 4.2, 2.3], [0, -2.2, 0.8]];
+  for (let i = 0, n = 0; i < 400 && n < 90; i++) {
+    const x = -5.6 + rnd() * 11.2, z = -2 + rnd() * 7.7;
+    if (avoid.some(([ax, az, r]) => Math.hypot(x - ax, z - az) < r)) continue;
+    P(['grass_1_a', 'grass_1_c', 'grass_2_a', 'grass_2_d'][n % 4], x, z, rnd() * 6, 0.7 + rnd() * 0.5); n++;
+  }
+  for (let i = 0; i < 30; i++) { const x = -5.6 + rnd() * 11.2, z = -5.8 + rnd() * 3.4; if (Math.abs(x) < 4 && z > -4.9) continue; T(['grass_1_a', 'grass_2_d'][i % 2], x, z, rnd() * 6, 0.85); }
+  // ---- 今日のクエスト：テーブルの上の、開いた本とろうそく ----
+  P('table_medium', -2.4, 0.6, 0.15); P('stool', -2.4, 1.65); P('candle_triple', -2.85, 0.4, 0, 1, G0 + 0.55);
+  book = place(bk, -2.25, 0.65, 1.1, 0.25); book.position.y = G0 + 0.55 + 0.15; clickables.push(['book', book]);
+  // ---- ひと休み：池のほとりの寝床と、たる・ジョッキ、たき火 ----
+  P('bed_floor', 2.1, 1.0, 1.3); P('keg', 3.4, 1.4, -0.4, 0.6);
+  mug = place(mg, 1.4, 2.1, 1.0, -0.6); mug.position.y = G0; clickables.push(['mug', mug]);
+  const fire = P('torch_lit', 1.0, 0.7, 0, 0.9); const fl = new THREE.PointLight(0xffa24a, 0.7, 3.5, 2); fl.position.set(1.0, G0 + 0.8, 0.7); island.add(fl); lights.push(fl);
+  // 相棒
+  hero = rogue.scene; shadowAll(hero); hero.position.set(0, G0, 1.2); hero.scale.setScalar(S); island.add(hero); clickables.push(['hero', hero]);
+  mixer = new THREE.AnimationMixer(hero);
+  [...ag.animations, ...am.animations].forEach((c) => (acts[c.name] = mixer.clipAction(c)));
+  play('Idle_A');
+  $('loading').hidden = true;
+  resize(); loop();
+}).catch((e) => { $('loading').textContent = '読み込めませんでした（' + (e && e.message ? e.message : e) + '）'; console.error(e); });
+
+function play(name, once) {
+  const a = acts[name]; if (!a || a === cur) return a;
+  a.reset(); a.setLoop(once ? THREE.LoopOnce : THREE.LoopRepeat); a.clampWhenFinished = !!once;
+  if (cur) cur.crossFadeTo(a, 0.35, false); a.play(); cur = a; return a;
+}
+
+/* ---------- 動き：ときどき少し歩いて、また休む ---------- */
+const spots = [[0, 1.2], [-0.6, 2.4], [0.4, 3.4], [0.2, -0.6], [-0.9, -0.4]];
+let target = null, rest = 6;
+function think(dt) {
+  if (!hero) return;
+  if (talking) return;
+  if (target) {
+    const dx = target[0] - hero.position.x, dz = target[1] - hero.position.z, d = Math.hypot(dx, dz);
+    if (d < 0.05) { target = null; rest = 8 + Math.random() * 8; play('Idle_A'); hero.rotation.y = 0; return; }
+    hero.rotation.y = Math.atan2(dx, dz); const sp = 0.7 * dt; hero.position.x += (dx / d) * sp; hero.position.z += (dz / d) * sp;
+  } else if ((rest -= dt) <= 0) { target = spots[Math.floor(Math.random() * spots.length)]; play('Walking_A'); }
+}
+
+/* ---------- タップ ---------- */
+const ray = new THREE.Raycaster(), pt = new THREE.Vector2();
+let downAt = null;
+cv.addEventListener('pointerdown', (e) => { downAt = [e.clientX, e.clientY]; });
+cv.addEventListener('pointerup', (e) => {
+  if (!downAt || Math.hypot(e.clientX - downAt[0], e.clientY - downAt[1]) > 6) return;
+  const r = cv.getBoundingClientRect(); pt.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
+  ray.setFromCamera(pt, camera);
+  let hit = null, best = 1e9;
+  for (const [k, o] of clickables) { const h = ray.intersectObject(o, true)[0]; if (h && h.distance < best) { best = h.distance; hit = k; } }
+  if (hit === 'book') $('veil').classList.add('on');
+  if (hit === 'mug') { toast('ひと休みも、立派なクエスト'); }
+  if (hit === 'chest') { if (C.opened) toast('また明日'); else { C.opened = true; C.bounce = 0.6; toast('きらきら石 ＋15コイン！'); } }
+  if (hit === 'hero') talk();
+});
+let talking = false, li = -1;
+const LINES = ['今日のクエストは、あと 3 件だよ。', 'テーブルの上の本を開いたら確認できるよ。', '石段の上の宝箱は1日1回。無理しないで、のんびりいこうね。'];
+function talk() { if (li >= 0) return; talking = true; target = null; hero.rotation.y = 0; play('Interact', true); next(); }
+function next() { li++; if (li >= LINES.length) { li = -1; talking = false; $('say').classList.remove('on'); play('Idle_A'); rest = 4; return; } $('sayT').textContent = LINES[li]; $('say').classList.add('on'); }
+$('say').onclick = next; $('steps').onclick = talk; $('mapb').onclick = () => toast('地図を開く');
+
+const QS = [['📜', 3, 'レポートの序論を書く', 45], ['🧹', 2, '部屋の掃除をする', 20], ['🍖', 1, 'ちゃんとごはんを食べる', 10], ['🌙', 0, 'ひと休みする', 10]];
+const done = new Set([2]);
+function renderQs() {
+  $('qs').innerHTML = QS.map(([ic, st, t, rw], i) => `<div class="q${done.has(i) ? ' done' : ''}" data-i="${i}"><span class="ic">${ic}</span><span><span class="st">${st ? '★'.repeat(st) : '休息'}</span><span class="t">${t}</span></span><span class="rw">+${rw}</span><div class="row"><button class="btn ghost" data-x>閉じる</button><button class="btn" data-c>クエストクリア</button></div></div>`).join('');
+  const left = QS.length - done.size; $('qCount').textContent = left;
+  $('stepIcons').textContent = [...done].map((i) => QS[i][0]).join('') || '—';
+}
+renderQs();
+$('veil').onclick = (e) => {
+  const q = e.target.closest('.q');
+  if (e.target.closest('[data-c]')) { done.add(+q.dataset.i); renderQs(); toast('QUEST CLEAR！'); if (hero) play('PickUp', true); setTimeout(() => !talking && play('Idle_A'), 1600); return; }
+  if (e.target.closest('[data-x]')) return q.classList.remove('open');
+  if (q) { if (!q.classList.contains('done')) q.classList.toggle('open'); return; }
+  if (!e.target.closest('#ql')) $('veil').classList.remove('on');
+};
+
+/* ---------- 画面の大きさ・カメラ ---------- */
+// 見回す：ドラッグで回す、ホイール／2本指で拡大・縮小（島から離れすぎない・地面の下に回らない）
+const controls = new THREE.OrbitControls(camera, cv);
+controls.target.set(0, 0.2, 0);
+Object.assign(controls, { enableDamping: true, dampingFactor: 0.08, enablePan: false, minDistance: 6, maxDistance: 60, minPolarAngle: 0.25, maxPolarAngle: 1.25, rotateSpeed: 0.6, zoomSpeed: 0.8 });
+let homeDist = 0;
+function home() { const w = cv.clientWidth, h = cv.clientHeight, fit = w / h < 0.8 ? 2.35 : 1.5, sx = w / h < 0.8 ? 5 : 9; camera.position.set(sx * fit, 11 * fit, 15 * fit); controls.target.set(0, 0.2, 0); homeDist = camera.position.distanceTo(controls.target); controls.update(); }
+let first = true;
+function resize() {
+  const w = cv.clientWidth, h = cv.clientHeight; renderer.setSize(w, h, false); camera.aspect = w / h; camera.updateProjectionMatrix();
+  if (first) { first = false; home(); }
+}
+function zoomBy(k) { const d = camera.position.clone().sub(controls.target), n = Math.min(controls.maxDistance, Math.max(controls.minDistance, d.length() * k)); camera.position.copy(controls.target).add(d.setLength(n)); controls.update(); }
+$('zIn').onclick = () => zoomBy(0.75); $('zOut').onclick = () => zoomBy(1.33); $('zHome').onclick = home;
+addEventListener('resize', resize);
+
+// 札を3Dの物の上に合わせる
+const v = new THREE.Vector3();
+function pin(el, obj, dy) { if (!obj) return; obj.getWorldPosition(v); v.y += dy; v.project(camera); const r = cv.getBoundingClientRect(); el.hidden = false; el.style.left = r.left + ((v.x + 1) / 2) * r.width + 'px'; el.style.top = r.top + ((1 - v.y) / 2) * r.height + 'px'; }
+
+const clock = new THREE.Clock();
+function loop() {
+  const dt = Math.min(0.05, clock.getDelta());
+  if (mixer) mixer.update(dt);
+  controls.update();
+  think(dt);
+  water.position.y = G0 - 0.5 + Math.sin(clock.elapsedTime * 0.8) * 0.015;
+  lights.forEach((l, i) => (l.intensity = 0.8 + Math.sin(clock.elapsedTime * 7 + i * 2) * 0.08 + Math.sin(clock.elapsedTime * 13 + i) * 0.05));
+  if (C.chest && C.bounce > 0) { C.bounce -= dt; C.chest.position.y = C.chestY + Math.max(0, Math.sin((0.6 - C.bounce) * 16)) * 0.12 * (C.bounce / 0.6); }
+  renderer.render(scene, camera);
+  pin($('pinBook'), book, 0.75); pin($('pinMug'), mug, 0.7); pin($('pinChest'), C.chest, 1.05);
+  requestAnimationFrame(loop);
+}
+}
+</script>
