@@ -410,7 +410,7 @@ function weekTable() {
   // その週にあったもの：くり返すものは書いた週から、1回きりの今週のクエストは今の週だけ
   st.quests.filter((q) => !q.later && (q.repeat ? (q.created || '') <= end : q.due === 'week' && off === 0)).forEach((q) => { seen.add(q.id); rows.push({ id: q.id, title: q.title, genre: q.genre, live: true, days: q.due === 'week' ? q.days || [] : [0, 1, 2, 3, 4, 5, 6] }); });
   wl.filter((l) => !seen.has(l.qid) && (l.rep || l.due === 'week')).forEach((l) => { seen.add(l.qid); rows.push({ id: l.qid, title: l.title, genre: l.genre, live: false, days: [] }); });
-  const X = 44, Y = 430, W = 684, RH = 78, C0 = 266, CW = 64, HD = 92, H = HD + 120 + Math.max(1, rows.length) * RH + 30, o = [];
+  const X = 44, Y = 430, W = 684, RH = 78, C0 = 250, CW = 62, HD = 92, H = HD + 120 + Math.max(1, rows.length) * RH + 30, o = [];
   o.push(mk('ui-paper', X, Y, { w: W, h: H, uid: 'wtP' }));
   // 週を行き来する（日誌の月の切りかえと同じボタン）
   const s0 = parse(wk), s1 = parse(end), name = off === 0 ? '今週の表' : off === -1 ? '先週の表' : off === 1 ? '来週の表' : `${s0.getMonth() + 1}/${s0.getDate()}～${s1.getMonth() + 1}/${s1.getDate()}`;
@@ -420,13 +420,13 @@ function weekTable() {
   if (off !== 0) o.push(setOn(TXT(X + 110, Y + 74, W - 220, 30, '（さわると今週にもどる）', { st: 'small', ts: 20, tc: '#a8957c', uid: 'wtBack' }), 'wkMove', 0));
   const Yh = Y + HD;
   days.forEach((d, i) => { const cx = C0 + i * CW, dd = parse(d), today = d === st.today;
-    if (today) o.push(mk('ui-wood-slot', cx - 4, Yh + 22, { s: 0.37, uid: 'wtTd' })); // 今日は日誌の選んだ日と同じ、こげ茶のマス
+    if (today) o.push(mk('ui-wood-slot', cx - 3, Yh + 22, { s: 0.35, uid: 'wtTd' })); // 今日は日誌の選んだ日と同じ、こげ茶のマス
     o.push(TXT(cx, Yh + 26, CW, 36, String(dd.getDate()), { st: 'small', ts: 24, tc: today ? '#fff4dc' : '#4a3527', uid: 'wtD' + i }));
     o.push(TXT(cx, Yh + 58, CW, 36, WD[dd.getDay()], { st: 'small', ts: 24, tc: today ? '#fff4dc' : i === 0 ? '#b83a2e' : i === 6 ? '#3f7ea6' : '#4a3527', uid: 'wtW' + i })); });
   if (!rows.length) o.push(TXT(X + 34, Yh + 120, W - 68, 60, off > 0 ? 'くり返すクエストが、ここに並びます。' : 'この週の記録は、まだありません。', { st: 'small', ts: 24, uid: 'wtE' }));
   rows.forEach((r, j) => { const y = Yh + 112 + j * RH, on = (x) => (r.live ? setOn(x, 'card', r.id) : x);
     o.push(on(mk(GENRES[r.genre].icon, X + 24, y + 8, { s: 0.75, uid: 'wtI' + j })));
-    o.push(on(TXT(X + 80, y, C0 - X - 90, RH - 8, wrap(r.title, 6, 2), { st: 'body', ts: 24, ta: 'left', uid: 'wtN' + j })));
+    o.push(on(TXT(X + 80, y, C0 - X - 90, RH - 8, wrap(r.title, 5, 2), { st: 'body', ts: 24, ta: 'left', uid: 'wtN' + j })));
     // クリアは、予定していた曜日のマスに付ける（ちがう日にやっても、予定の場所で「できた」にする）。予定より多い分は、やった日に
     const doneAt = new Set(), clears = wl.filter((l) => l.qid === r.id).map((l) => days.indexOf(l.date)).sort((a, b) => a - b), plans = r.days.slice().sort((a, b) => a - b);
     clears.forEach((ci) => { const free = plans.filter((x) => !doneAt.has(x)); const at = free.includes(ci) ? ci : free.find((x) => x >= ci) ?? free[0]; doneAt.add(at ?? ci); });
@@ -434,8 +434,8 @@ function weekTable() {
       // クリアした日はジャンルの印。これからやる予定の日は、同じ印をうすく（過ぎた日は点だけ。×は出さない）
       // 予定の日は、日誌のカレンダーと同じくぼんだマス。できたら、そこに青い丸の✓
       const sched = r.days.includes(i);
-      if (sched) o.push(mk('ui-banner-slot', cx + 4, y + 9, { s: 0.29, alpha: d < st.today && !done ? 0.5 : 1, uid: id + 's' }));
-      if (done) o.push(mk('ui-tbtn-round-blue', cx + (CW - 40) / 2, y + 14, { s: 0.625, text: '✓', ts: 26, tc: '#fff', pad: 0, uid: id }));
+      if (sched) o.push(mk('ui-banner-slot', cx + 5, y + 11, { s: 0.27, uid: id + 's' })); // マスの色はどれも同じ
+      if (done) o.push(mk('ui-tbtn-round-blue', cx + (CW - 38) / 2, y + 18, { s: 0.6, text: '✓', ts: 26, tc: '#fff', pad: 0, uid: id }));
       else if (!sched) o.push(TXT(cx, y + 8, CW, RH - 16, '・', { tc: 'rgba(74,53,39,.35)', ts: 26, uid: id })); });
   });
   return { h: H, objs: o };
@@ -1068,6 +1068,7 @@ window.ISE_APP = {
   down(under) { const o = topOn(under); if (o && /btn|tbtn/.test(o.id)) E.press(o); },
   up(tap) { setTimeout(() => E.press(null), 110); if (!tap) return; Click.load();
     if (homeOpen && !OV.length && E.S.name === 'ホーム') { Click.play(); return talkStep(); } // 会話中は、どこを押しても次へ
+    hideInput(); // 書きかけの入力は、どこを押してもまず確定（スマホは画面を押しても入力欄が閉じないことがある）
     const under = OV.length ? tap.under.filter((o) => OV.includes(o) || o.fix) : tap.under, o = topOn(under); if (!o) return; const f = ACT[o.on]; if (f) { if (o.on !== 'noop') Click.play(); f(o.arg, o, tap.p); } },
 };
 window.__todo = { get st() { return st; }, ACT, refresh, go, rollover, say, openMusic, get E() { return E; } };
