@@ -1868,6 +1868,7 @@ const Ambient = (() => {
   function build() {
     parts = [];
     (MIX[mode] || []).forEach(([type, n]) => {
+      n = Math.ceil(n / 2); // 落ち着いて見えるよう、数は控えめに
       for (let i = 0; i < n; i++) parts.push(spawn(type, true));
     });
   }
@@ -2588,19 +2589,18 @@ function renderHomeBar() {
   $('#hbLv').textContent = lv;
   $('#hbTitle').textContent = titleFor(lv);
   $('#hbCoin').textContent = state.coins.toLocaleString();
-  const qs = todayQuests();
-  const left = qs.filter((q) => !isDoneToday(q)).length;
-  let msg;
-  if (left > 0) msg = `今日のクエスト あと${left}件`;
-  else if (qs.length || restDoneToday()) msg = '今日のクエスト すべてクリア';
-  else msg = '巻物から、クエストを書けます';
-  const sub = state.tailwind > 0 ? '<span class="hb-sub">休息ボーナス：次の EXP が2倍</span>' : '';
-  const html = `<span class="hb-main">${msg}</span>${sub}`;
+  const { into, need } = levelInfo();
+  const exp = $('#hbExp');
+  if (exp) exp.style.width = `${Math.min(100, (into / need) * 100)}%`;
+  // 今日のあしあと：クリアしたクエストのジャンルの絵が、1つずつ並んでいく（減っていく数ではなく、増えていく記録）
+  const steps = todayQuests().filter(isDoneToday).map((q) => cat(q.cat).id);
+  if (restDoneToday()) steps.push('rest');
+  const MAX = 6;
+  const icons = steps.slice(0, MAX).map((id) => `<i>${ICON[id]}</i>`).join('') + (steps.length > MAX ? `<em>+${steps.length - MAX}</em>` : '');
+  const bonus = state.tailwind > 0 ? '<span class="hb-bonus" title="休息ボーナス：次の EXP が2倍">☾×2</span>' : '';
+  const html = `<span class="hb-cap">今日のあしあと${bonus}</span><span class="hb-steps">${steps.length ? icons : '<span class="hb-empty">今日の冒険は、これから</span>'}</span>`;
   const el = $('#hbMsg');
-  if (el.innerHTML !== html) {
-    el.innerHTML = html;
-    el.classList.remove('is-in'); void el.offsetWidth; el.classList.add('is-in');
-  }
+  if (el.innerHTML !== html) el.innerHTML = html;
 }
 
 /* =========================================================
@@ -3962,6 +3962,7 @@ function bindEvents() {
   $('#questScroll').addEventListener('click', (e) => {
     openSheet('today');
   });
+  $('#hbMsg').addEventListener('click', () => heroTalk());
   $('#heroBtn').addEventListener('click', () => {
     const btn = $('#heroBtn');
     btn.classList.remove('is-hop'); void btn.offsetWidth; btn.classList.add('is-hop');

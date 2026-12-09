@@ -1,0 +1,216 @@
+<meta charset="utf-8">
+<title>冒険日誌 Todooo</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=M+PLUS+Rounded+1c:wght@500;700;800&family=DotGothic16&family=Zen+Maru+Gothic:wght@700&family=Kiwi+Maru:wght@500&family=Mochiy+Pop+One&family=Hachi+Maru+Pop&family=Yusei+Magic&family=Klee+One:wght@600&family=RocknRoll+One&family=Dela+Gothic+One&family=Kaisei+Decol:wght@700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool  IDEA a level editor for your own tiny island
+   PICTURE the island canvas itself, centre stage  COLOUR sea teal stage, warm paper panels, one coral accent
+   TYPE M PLUS Rounded 1c  LAYOUT PC: toolbar top, parts shelf left, island centre, properties right */
+:root { color-scheme: light dark; --bg: light-dark(#f3efe6, #1d1b18); --panel: light-dark(#fffaf0, #2a2723); --panel2: light-dark(#efe6d3, #36322c); --ink: light-dark(#3b3346, #efe9df); --mute: light-dark(#8a8197, #a59d90); --line: light-dark(#e2d6bf, #443e35); --acc: #ef7a5a; --sea: #47aba9; }
+:root[data-theme=light] { color-scheme: light; } :root[data-theme=dark] { color-scheme: dark; }
+* { box-sizing: border-box; min-width: 0; }
+[hidden] { display: none !important; }
+@font-face { font-family: 'umeboshi'; src: url('fonts/umeboshi_zatumemo.ttf') format('truetype'); font-display: swap; }
+.ptabs { display: flex; gap: 4px; padding: 10px 12px 0; position: sticky; top: 0; background: var(--panel); z-index: 2; border-bottom: 1.5px solid var(--line); }
+.ptabs button { border-radius: 10px 10px 0 0; border-bottom: 0; min-height: 34px; } .ptabs button b { color: var(--acc); }
+.ptabs button.on { background: var(--bg); color: var(--ink); border-color: var(--line); }
+.props .ta { width: 100%; border: 1.5px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; font-size: 13px; background: var(--bg); margin: 3px 0; }
+#appBody h4 { margin: 14px 0 4px; font-size: 14px; } #appBody .note { margin: 2px 0 6px; font-size: 12px; color: var(--mute); }
+#appBody .row2 { display: flex; gap: 6px; flex-wrap: wrap; align-items: center; } #appBody .row2 button { min-height: 30px; }
+.szc { display: flex; gap: 6px; align-items: center; margin: 4px 0; } .szc .szl { font-size: 12px; font-weight: 700; white-space: nowrap; min-width: 3em; } .szc input[type=range] { flex: 1; min-width: 60px; accent-color: var(--acc); } .szc input[type=number] { width: 4.8em; min-height: 30px; } .szc span { font-size: 12px; }
+.szq { display: flex; gap: 4px; flex-wrap: wrap; margin: 0 0 8px; } .szq button { min-height: 24px; padding: 0 7px; font-size: 11px; } .zr .szl { min-width: 6.5em; }
+.st-row { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 6px 8px; margin: 4px 0; border: 1.5px solid var(--line); border-radius: 10px; background: var(--panel2); font-size: 12px; }
+.st-row select, .st-row input { min-height: 30px; font-size: 12px; } .st-row label { display: flex; align-items: center; gap: 2px; } .st-prev { padding: 2px 8px; border-radius: 6px; }
+.ctxmenu { position: fixed; z-index: 60; min-width: 240px; padding: 6px; border-radius: 12px; background: var(--panel); border: 1.5px solid var(--line); box-shadow: 0 10px 30px rgba(0,0,0,.25); display: grid; gap: 2px; }
+.ctxmenu button { text-align: left; border: 0; min-height: 34px; font-size: 13px; } .ctxmenu button:hover { background: var(--panel2); } .ctxmenu button:disabled { color: var(--mute); cursor: default; }
+.sendpages { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 10px; max-height: 220px; overflow: auto; padding: 8px; border: 1.5px solid var(--line); border-radius: 10px; background: var(--bg); font-size: 13px; } .sendpages label { display: flex; gap: 6px; align-items: center; }
+.sv { display: grid; grid-template-columns: minmax(0,1fr) auto; gap: 4px 8px; align-items: center; padding: 8px 10px; border: 1.5px solid var(--line); border-radius: 10px; margin: 6px 0; background: var(--panel2); } .sv b { font-size: 13px; } .sv small { color: var(--mute); font-size: 11px; display: block; } .sv .row2 { display: flex; gap: 4px; }
+#svList h4 { margin: 12px 0 2px; font-size: 13px; color: var(--mute); }
+.rule { border: 1.5px solid var(--line); border-radius: 10px; padding: 6px 8px; margin: 8px 0; background: var(--panel2); }
+.rule .tag { font-size: 12px; font-weight: 700; } .mini { min-height: 24px; padding: 0 8px; font-size: 11px; }
+.colors { display: flex; gap: 4px; flex-wrap: wrap; padding: 8px 10px 0; }
+.colors button { min-height: 26px; padding: 0 10px; font-size: 12px; border-radius: 99px; }
+html, body { margin: 0; height: 100%; }
+body { background: var(--bg); color: var(--ink); font: 14px/1.5 'M PLUS Rounded 1c', system-ui, sans-serif; overflow: hidden; }
+button, select, input { font: inherit; color: inherit; }
+button { cursor: pointer; border: 1.5px solid var(--line); background: var(--panel); border-radius: 10px; padding: 5px 12px; min-height: 34px; font-weight: 700; }
+button:hover { border-color: var(--mute); }
+button.on { background: var(--ink); color: var(--bg); border-color: var(--ink); }
+button.pri { background: var(--acc); border-color: var(--acc); color: #fff; }
+select, input[type=text], input[type=number] { background: var(--panel); border: 1.5px solid var(--line); border-radius: 8px; padding: 4px 8px; min-height: 34px; }
+input[type=number] { width: 4.2em; }
+input[type=range] { accent-color: var(--acc); }
+.app { display: grid; grid-template-columns: 250px minmax(0, 1fr) 280px; grid-template-rows: auto minmax(0, 1fr); height: 100%; }
+header { grid-column: 1 / -1; display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px max(16px, env(safe-area-inset-right, 0px)) 8px max(16px, env(safe-area-inset-left, 0px)); background: var(--panel); border-bottom: 1.5px solid var(--line); }
+header h1 { margin: 0 6px 0 0; font-size: 18px; font-weight: 800; white-space: nowrap; }
+.seg { display: inline-flex; border: 1.5px solid var(--line); border-radius: 10px; overflow: hidden; }
+.seg button { border: 0; border-radius: 0; }
+.sep { width: 1px; height: 26px; background: var(--line); }
+.grow { flex: 1; }
+.shelf { background: var(--panel); border-right: 1.5px solid var(--line); display: flex; flex-direction: column; min-height: 0; }
+.tabs { display: flex; flex-wrap: wrap; gap: 4px; padding: 10px; border-bottom: 1.5px solid var(--line); }
+.tabs button { min-height: 28px; padding: 2px 10px; font-size: 12px; border-radius: 99px; }
+.items { flex: 1 1 0; overflow-y: auto; padding: 10px; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); grid-auto-rows: 96px; gap: 8px; align-content: start; }
+.it { display: grid; grid-template-rows: minmax(0, 1fr) auto; gap: 2px; padding: 4px; border-radius: 10px; background: var(--panel2); border: 1.5px solid transparent; cursor: pointer; }
+.it:hover { border-color: var(--mute); } .it.sel { border-color: var(--acc); }
+.it i { display: block; background-repeat: no-repeat; background-position: center; image-rendering: pixelated; }
+.it small { font-size: 11px; text-align: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.brushes { padding: 10px; display: grid; gap: 8px; }
+.brushes .b { display: flex; align-items: center; gap: 10px; justify-content: flex-start; min-height: 48px; }
+.brushes .b i { width: 32px; height: 32px; border-radius: 6px; flex: none; }
+.stage { position: relative; overflow: auto; background: var(--sea); display: flex; padding: 40px; }
+.stage.panning, .stage.panning canvas { cursor: grabbing !important; } .stage.space canvas { cursor: grab !important; }
+.stage canvas { margin: auto; flex: none; image-rendering: pixelated; box-shadow: 0 0 0 2px rgba(0, 0, 0, 0.15), 0 10px 40px rgba(0, 0, 0, 0.25); touch-action: none; }
+.hint { position: absolute; left: 50%; bottom: 12px; transform: translateX(-50%); padding: 6px 14px; border-radius: 99px; background: rgba(30, 40, 40, 0.75); color: #fff; font-size: 12px; white-space: nowrap; pointer-events: none; }
+.props { background: var(--panel); border-left: 1.5px solid var(--line); overflow-y: auto; }
+#props { padding: 14px 16px 30px; }
+.props h2 { margin: 0 0 4px; font-size: 16px; }
+.props h3 { margin: 18px 0 6px; font-size: 13px; color: var(--mute); }
+.props .row { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.props .row label { display: flex; align-items: center; gap: 6px; }
+.props .row input[type=range] { flex: 1; }
+.props p { margin: 4px 0; color: var(--mute); font-size: 12px; }
+.roles { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
+.roles button { min-height: 32px; font-size: 12px; padding: 2px 6px; }
+.toast { position: fixed; left: 50%; top: 70px; transform: translateX(-50%); z-index: 50; padding: 8px 18px; border-radius: 99px; background: var(--ink); color: var(--bg); font-weight: 700; opacity: 0; transition: opacity 0.2s; pointer-events: none; }
+.toast.on { opacity: 1; }
+.modal { position: fixed; inset: 0; z-index: 40; background: rgba(0, 0, 0, 0.45); display: grid; place-items: center; padding: 16px; }
+.modal[hidden] { display: none; }
+.card { width: min(440px, 100%); background: var(--panel); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 10px; }
+.card h3 { margin: 0; font-size: 16px; }
+.card textarea { width: 100%; min-height: 70px; border: 1.5px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; font-size: 16px; background: var(--bg); }
+.card .foot { display: flex; gap: 8px; align-items: center; } .card .foot span { flex: 1; font-size: 12px; color: var(--acc); }
+.it i.spr, .anims i.spr, .bk i.spr { animation: spr var(--d) steps(var(--n)) infinite; }
+@keyframes spr { from { background-position: 0 var(--y); } to { background-position: var(--to) var(--y); } }
+.it small b { color: var(--acc); font-weight: 800; }
+.anims { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+.anims button { display: grid; justify-items: center; gap: 2px; padding: 4px; font-size: 11px; min-height: 0; }
+.anims button.on { background: var(--panel2); color: var(--ink); border-color: var(--acc); }
+.book .card { width: min(1100px, 100%); max-height: calc(100vh - 32px); overflow: hidden; }
+.book .body { overflow-y: auto; }
+.bk { border-top: 1.5px solid var(--line); padding: 10px 0; }
+.bk h4 { margin: 0 0 6px; font-size: 14px; } .bk h4 small { margin-left: 8px; color: var(--mute); font-weight: 500; }
+.bk-row { display: flex; flex-wrap: wrap; gap: 10px; }
+.bk figure { margin: 0; width: 112px; display: grid; justify-items: center; gap: 4px; padding: 8px 4px; border-radius: 10px; background: var(--panel2); }
+.bk figure > i { display: block; background-repeat: no-repeat; }
+.bk figcaption { font-size: 11px; text-align: center; line-height: 1.3; } .bk figcaption span { color: var(--mute); }
+body:not(.is-screen) #layerSeg { display: none !important; }
+.pages { flex-basis: 100%; display: flex; gap: 6px; align-items: center; overflow-x: auto; padding-top: 2px; }
+.pages::before { content: 'ページ'; font-size: 12px; color: var(--mute); margin-right: 2px; flex: none; }
+.pages button { min-height: 30px; padding: 2px 14px; border-radius: 99px; font-size: 13px; flex: none; }
+.addlist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.addlist button { text-align: left; min-height: 56px; display: grid; gap: 2px; } .addlist button small { font-weight: 500; color: var(--mute); font-size: 11px; }
+.tabs button[data-tab^="UI"] { border-style: dashed; }
+@media (max-width: 1000px) { .app { grid-template-columns: 200px minmax(0, 1fr) 240px; } }
+
+/* ---- アプリとして動かすとき：島と画面だけを、ブラウザいっぱいに ---- */
+html, body { margin: 0; height: 100%; overflow: hidden; background: #241a14; overscroll-behavior: none; }
+body > .app > *:not(main), body > *:not(.app):not(script):not(#appInput):not(#appMemo):not(style) { display: none !important; }
+body > .app { display: block !important; height: 100%; }
+main.stage { position: fixed !important; inset: 0; display: flex !important; align-items: center; justify-content: center; overflow: hidden !important; padding: 0 !important; background: #241a14 !important; }
+main.stage .hint { display: none !important; }
+#cv { touch-action: none; box-shadow: none !important; border-radius: 0 !important; image-rendering: pixelated; }
+#appMemo { position: fixed; z-index: 10; border: 0; outline: 2px dashed rgba(74,53,39,.5); background: rgba(255,250,236,.95); color: #4a3527; font-family: 'umeboshi', 'M PLUS Rounded 1c', sans-serif; padding: .3em .5em; border-radius: 4px; resize: none; line-height: 1.4; }
+#appMemo.plain { background: transparent; outline: none; padding: 0; caret-color: #4a3527; }
+#appInput { position: fixed; z-index: 10; border: 0; outline: 2px dashed rgba(74,53,39,.5); background: rgba(255,250,236,.92); color: #4a3527; font-family: 'umeboshi', 'M PLUS Rounded 1c', sans-serif; padding: 0 .4em; border-radius: 4px; }
+</style>
+
+<div class="app">
+  <header>
+    <h1>島づくりエディタ</h1>
+    <div class="seg" id="viewSeg" title="このページの画面の大きさ（ページごと）"><button data-view="phone">📱 スマホ</button><button data-view="pc">🖥 パソコン</button></div>
+    <div class="seg" id="layerSeg" title="さわるレイヤー（画面のページ）"><button data-layer2="all" class="on">全部</button><button data-layer2="island">🏝 島</button><button data-layer2="ui">バー・UI</button></div>
+    <div class="seg" id="modes"><button data-mode="ground">地面をぬる</button><button data-mode="place" class="on">物を置く・動かす</button><button data-mode="play">お試し</button></div>
+    <span class="sep"></span>
+    <label class="tilecol">地面の色 <select id="tileColor"><option value="1">みどり</option><option value="2">きみどり</option><option value="3">あおみどり</option><option value="4">きいろ</option><option value="5">ちゃいろ</option></select></label>
+    <label class="mapsize">広さ <input type="number" id="mapW" min="4" max="60"> × <input type="number" id="mapH" min="4" max="60"> マス</label>
+    <div class="seg"><button id="zOut" aria-label="縮小" title="縮小（Ctrl+－、Ctrl＋ホイール）">－</button><button id="zLabel" title="画面に合わせる（Ctrl+0）" style="min-width:4em">100%</button><button id="zIn" aria-label="拡大" title="拡大（Ctrl+＋、Ctrl＋ホイール、ピンチ）">＋</button></div>
+    <button id="gridBtn" class="on">マス目</button>
+    <span class="sep"></span>
+    <label>時間 <select id="timeSel"><option value="day">昼</option><option value="morning">朝</option><option value="evening">夕方</option><option value="night">夜</option><option value="auto">今の時刻</option></select></label>
+    <button id="stageOn" title="レベルや買い物で、島がどう変わるかを見る">段階を見る</button>
+    <span id="stageCtl" hidden style="display:inline-flex;align-items:center;gap:6px"><input type="range" id="stageLv" min="1" max="10" value="1" style="width:110px"><b id="stageLvV" style="width:3em">Lv1</b><button id="stageBuy" title="今のレベルで買える物を、全部買ったとき">買える物を買った</button><small id="stageCount" style="color:var(--mute)"></small></span>
+    <button id="bookBtn">図鑑</button>
+    <button id="undoBtn" title="元に戻す（Ctrl+Z）">↶ 元に戻す</button><button id="redoBtn" title="やり直す（Ctrl+Shift+Z / Ctrl+Y）">↷ やり直す</button>
+    <span class="grow"></span>
+    <input type="text" id="name" value="" aria-label="ページの名前" title="ページの名前（変えると、このページへのリンクも一緒に変わります）" style="width:9em">
+    <button id="appOpen" title="全部のページで共通：マス目・基本の文字・文字スタイル・マイ部品">🎨 共通スタイル</button>
+    <button id="saveOpen" title="保存（Ctrl+S でこのページを保存）">💾 保存</button>
+    <button id="pngBtn" title="このページを画像で保存">画像</button>
+    <button id="sendBtn" class="pri">Claudeへ送る</button>
+    <nav class="pages" id="pages" aria-label="ページ"></nav>
+  </header>
+
+  <aside class="shelf" id="shelf">
+    <div class="tabs" id="tabs"></div>
+    <div class="colors" id="colors"></div>
+    <div class="items" id="items"></div>
+    <div class="brushes" id="brushes" hidden>
+      <button class="b" data-brush="1"><i id="bGrass"></i>草地</button>
+      <button class="b" data-brush="2"><i id="bHigh"></i>台地（1段高い）</button>
+      <div style="display:flex;gap:4px;align-items:center;font-size:12px"><span style="color:var(--mute)">ぬる大きさ</span><button data-bs="1" style="min-height:28px;padding:0 8px">1×1</button><button data-bs="2" style="min-height:28px;padding:0 8px">2×2</button><button data-bs="3" style="min-height:28px;padding:0 8px">3×3</button><button data-bs="4" style="min-height:28px;padding:0 8px">4×4</button></div>
+      <button class="b" data-brush="3"><i id="bSlope"></i>坂（台地のはしに）</button>
+      <button class="b" data-brush="0"><i style="background:var(--sea)"></i>水（消す）</button>
+      <p class="hint" style="position:static;transform:none;white-space:normal;background:none;color:var(--mute);padding:0">マスをクリック・ドラッグでぬれます。ふちや角は自動でつながります。台地は草地の上にぬってください。坂は、台地のいちばん下の段の左か右どなりにぬると、上り下りできる坂になります（人や動物は坂を通って台地に行けます）。</p>
+    </div>
+  </aside>
+
+  <main class="stage" id="stage"><canvas id="cv"></canvas><div class="hint" id="hint"></div></main>
+
+  <aside class="props"><div class="ptabs" id="ptabs"></div><div id="props"></div></aside>
+</div>
+<div class="toast" id="toast"></div>
+<div id="ctxMenu" class="ctxmenu" hidden></div>
+<div class="modal" id="sendBox" hidden><div class="card">
+  <h3>Claudeに送る</h3>
+  <p style="margin:0;font-size:13px;color:var(--mute)">えらんだページの見た目・置いた物・動き・メモと指示が、1回でまとめて届きます。</p>
+  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px"><b>送るページ</b><button id="sendPgAll" class="mini">全部</button><button id="sendPgCur" class="mini">このページだけ</button><button id="sendPgNone" class="mini">なし</button></div>
+  <div id="sendPages" class="sendpages"></div>
+  <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:13px"><b>画面</b><div class="seg" id="sendDev"><button data-sd="phone">📱 スマホだけ</button><button data-sd="pc">🖥 パソコンだけ</button><button data-sd="both">両方</button></div></div>
+  <textarea id="sendNote" placeholder="ひとこと（なくてもOK）　例：これをホームにしたい"></textarea>
+  <div class="foot"><span id="sendStatus" role="status"></span><button id="sendNo">やめる</button><button id="sendGo" class="pri">送る</button></div>
+</div></div>
+
+<div class="modal book" id="book" hidden><div class="card">
+  <div class="foot"><h3 style="flex:1">図鑑 — 全部の物と動き</h3><button id="bookClose">閉じる</button></div>
+  <div class="body" id="bookBody"></div>
+</div></div>
+
+<div class="modal" id="appBox" hidden><div class="card" style="width:min(760px,100%);max-height:calc(100vh - 32px);overflow:auto">
+  <div class="foot"><h3 style="flex:1">共通スタイル（全部のページ）</h3><button id="appClose">閉じる</button></div>
+  <div id="appBody"></div>
+</div></div>
+<div class="modal" id="saveBox" hidden><div class="card" style="width:min(620px,100%);max-height:calc(100vh - 32px);overflow:auto">
+  <h3>保存</h3>
+  <p style="margin:0;font-size:12px;color:var(--mute)">ふだんの変更は自動でこのブラウザに残ります。ここでは「この時点」を名前つきで残して、あとで戻せます。ファイルに書き出すと、別のブラウザやパソコンにも持っていけます。</p>
+  <div style="display:flex;gap:6px;flex-wrap:wrap"><input type="text" id="svName" placeholder="名前（なくてもOK）　例：バーを細くした版" style="flex:1;min-width:12em"><button id="svPage" class="pri">このページを保存</button><button id="svAll">全部のページを保存</button></div>
+  <div id="svList"></div>
+  <div style="display:flex;gap:6px;flex-wrap:wrap;border-top:1.5px solid var(--line);padding-top:10px"><button id="svExport">全部をファイルに書き出す</button><button id="svImport">ファイルから読み込む</button><input type="file" id="svFile" accept=".json,application/json" hidden><span style="flex:1"></span><button id="svClose">閉じる</button></div>
+</div></div>
+<div class="modal" id="pageBox" hidden><div class="card">
+  <h3>ページを足す</h3>
+  
+  <div class="addlist">
+    <button data-add="blank"><b>まっさらな画面</b><small>スマホの大きさ。UI部品や島を自由に置く</small></button>
+    <button data-add="ホーム"><b>ホームのお手本</b><small>島＋上のバー（レベル・コイン）＋下のボタン</small></button>
+    <button data-add="冒険日誌"><b>冒険日誌のお手本</b><small>カレンダー・この月の記録・おたより</small></button>
+    <button data-add="ショップ"><b>ショップのお手本</b><small>棚の品物が動く・値札・買うボタン</small></button>
+    <button data-add="クエストの紙"><b>クエストの紙のお手本</b><small>今日のクエスト・クリアボタン</small></button>
+    <button data-add="お手本：クエストクリア"><b>クエストクリア（星）</b><small>どれくらい大変だった？を自分の物差しで</small></button>
+    <button data-add="お手本：ごほうびショップ"><b>ごほうびショップ</b><small>自分で決めたごほうび・休みの宣言・おやすみ券</small></button>
+    <button data-add="お手本：クエスト掲示板"><b>クエスト掲示板</b><small>モンハンの依頼書のように紙を貼る</small></button>
+    <button data-add="お手本：クエストを書く"><b>クエストを書く</b><small>なにを・いつまで・ジャンル・大変さ</small></button>
+    <button data-add="allSamples" style="grid-column:1/-1"><b>お手本を全部まとめて足す</b><small>8ページ・スマホとパソコンの並びつき（今のページはさわりません）</small></button>
+    <button data-add="island"><b>島だけ</b><small>前と同じ、マス目の島づくり</small></button>
+  </div>
+  <div class="foot"><span></span><button id="pageNo">やめる</button></div>
+</div></div>
+
+<input id="appInput" hidden maxlength="40" enterkeyhint="done">
+<textarea id="appMemo" hidden maxlength="300" spellcheck="false" autocomplete="off"></textarea>
+<script src="pages.js"></script>
+<script src="app-pages.js"></script>
+<script src="app.js"></script>
+<script src="editor.js"></script>

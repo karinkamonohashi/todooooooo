@@ -1,0 +1,243 @@
+<title>冒険日誌 小さな島</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DotGothic16&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday game  IDEA your own tiny island base: guild castle, inn, sheep, a worker friend
+   PICTURE the island itself, full bleed in sea water  COLOUR sea teal, grass, paper cream, wood, blue/red buttons
+   TYPE DotGothic16  LAYOUT phone: status band top, island middle, wooden bar bottom; PC: same column centred */
+:root { --ink: #2d2a36; --paper: #f1e3c0; --sea: #47aba9; --wood: #8a5a3a; --cream: #fff6e2; }
+* { box-sizing: border-box; min-width: 0; }
+html, body { margin: 0; height: 100%; background: #2f6e7a; font-family: 'DotGothic16', sans-serif; color: var(--ink); overflow: hidden; }
+img { image-rendering: pixelated; }
+.phone { position: relative; width: min(100vw, 600px); height: 100%; max-height: 980px; margin: 0 auto; overflow: hidden; background: var(--sea); }
+/* 島（ゆっくり動くものだけ） */
+.world { position: absolute; left: 50%; top: 0; width: 576px; height: 768px; transform-origin: 50% 0; }
+.world > .ground { position: absolute; inset: 0; }
+.spr { position: absolute; background-repeat: no-repeat; image-rendering: pixelated; }
+.flip { transform: scaleX(-1); }
+.tap { cursor: pointer; }
+.tap:focus-visible { outline: 3px dashed #fff; outline-offset: 2px; }
+/* 札（島の上の目印） */
+.tag { position: absolute; padding: 0 4px; height: 30px; display: grid; place-items: center; font-size: 15px; color: var(--cream); white-space: nowrap; text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35); border-style: solid; border-width: 0 31px; border-image: url(a/ribbon-blue.png) 0 62 fill / 0 31px stretch; pointer-events: none; }
+.tag.red { border-image-source: url(a/ribbon-red.png); }
+.tag b { font-weight: 400; margin: 0 -18px; }
+.count { position: absolute; min-width: 30px; height: 30px; padding: 0 6px; display: grid; place-items: center; font-size: 17px; color: var(--cream); background: #d9483b; border-radius: 50%; box-shadow: 0 0 0 3px var(--cream), 0 3px 0 3px rgba(0, 0, 0, 0.25); pointer-events: none; }
+
+/* 上：小さなボタン */
+.tools { position: absolute; right: 10px; top: calc(10px + env(safe-area-inset-top)); z-index: 20; display: flex; gap: 6px; }
+.sq { width: 44px; height: 44px; padding: 0; border: 0; background: url(a/sq.png) center / 100% 100% no-repeat; cursor: pointer; display: grid; place-items: center; }
+.sq img { width: 30px; height: 30px; margin-top: -4px; }
+.sq:active { background-image: url(a/sq-p.png); }
+
+/* 下：木の板の帯 */
+.bar { position: absolute; left: 6px; right: 6px; bottom: calc(6px + env(safe-area-inset-bottom)); z-index: 20; height: 104px; display: flex; align-items: center; gap: 10px; border-style: solid; border-width: 28px 28px 34px 28px; border-image: url(a/wood.png) 84 84 103 84 fill / 28px 28px 34px 28px stretch; }
+.bar > * { margin-top: -14px; margin-bottom: -20px; }
+.me { display: flex; align-items: center; gap: 8px; margin-left: -12px; }
+.face { width: 58px; height: 58px; flex: none; border-style: solid; border-width: 13px 13px 15px 13px; border-image: url(a/paper.png) 52 52 45 52 fill / 13px 13px 15px 13px stretch; display: grid; place-items: center; }
+.face img { width: 54px; height: 54px; margin: -12px; }
+.stat { display: flex; flex-direction: column; gap: 3px; color: var(--cream); line-height: 1.1; text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.45); }
+.stat .lv { font-size: 12px; } .stat .lv b { font-size: 17px; font-weight: 400; color: #ffe27a; }
+.stat .ti { font-size: 12px; white-space: nowrap; max-width: 7.5em; overflow: hidden; text-overflow: ellipsis; }
+.exp { width: 80px; height: 8px; background: #3b2a20; box-shadow: 0 0 0 2px #2a1d16; }
+.exp i { display: block; height: 100%; width: 42%; background: #ffcf4a; box-shadow: inset 0 -3px 0 #e0a52a; }
+.coin { display: flex; align-items: center; gap: 2px; font-size: 13px; color: #ffe27a; }
+.coin img { width: 22px; height: 22px; margin: -4px 0; }
+.steps { flex: 1; align-self: stretch; display: flex; flex-direction: column; justify-content: center; gap: 4px; padding: 6px 10px; border-style: solid; border-width: 11px 13px 11px 13px; border-image: url(a/paper.png) 44 52 45 52 fill / 11px 13px 11px 13px stretch; cursor: pointer; }
+.steps p { margin: -6px 0 0; font-size: 11px; color: #7a5a3a; white-space: nowrap; overflow: hidden; }
+.steps div { display: flex; gap: 2px; flex-wrap: wrap; }
+.steps img { width: 26px; height: 26px; }
+.mapbtn { flex: none; width: 60px; height: 60px; margin-right: -12px; padding: 0; border: 0; background: url(a/sq.png) center / 100% 100% no-repeat; cursor: pointer; color: var(--cream); font-family: inherit; font-size: 12px; display: grid; place-items: center; }
+.mapbtn { align-content: center; gap: 0; padding-bottom: 6px; }
+.mapbtn img { width: 28px; height: 28px; }
+.mapbtn span { line-height: 1; margin-top: -2px; text-shadow: 1px 1px 0 rgba(0,0,0,.4); }
+
+/* 会話の窓 */
+.say { position: absolute; left: 6px; right: 6px; bottom: calc(118px + env(safe-area-inset-bottom)); z-index: 30; min-height: 120px; padding-left: 70px; border-style: solid; border-width: 22px 28px 26px 28px; border-image: url(a/paper.png) 44 52 45 52 fill / 22px 26px 22px 26px stretch; font-size: 16px; line-height: 1.65; cursor: pointer; display: none; }
+.say.on { display: block; }
+.say .face { position: absolute; left: -10px; top: -8px; }
+.say .name { position: absolute; left: 58px; top: -40px; }
+.say .next { position: absolute; right: -6px; bottom: -14px; color: #b36a2e; }
+
+/* 今日のクエスト（巻紙） */
+.veil { position: absolute; inset: 0; z-index: 40; background: rgba(20, 40, 50, 0.55); display: none; place-items: center; padding: 16px; }
+.veil.on { display: grid; }
+.scroll { position: relative; width: min(100%, 440px); padding: 18px 8px 26px 18px; border-style: solid; border-width: 34px 42px 56px 50px; border-image: url(a/banner.png) 68 84 111 100 fill / 34px 42px 56px 50px stretch; }
+.scroll .title { position: absolute; left: 50%; top: -76px; transform: translateX(-50%); height: 52px; font-size: 20px; border-width: 0 49px; border-image: url(a/bigribbon-blue.png) 0 98 0 97 fill / 0 49px stretch; }
+.scroll .title b { margin: 0 -24px; }
+.q { display: grid; grid-template-columns: 36px minmax(0, 1fr) auto; gap: 10px; align-items: center; padding: 8px 2px; border-bottom: 2px dashed rgba(120, 90, 50, 0.35); cursor: pointer; }
+.q:last-of-type { border-bottom: 0; }
+.q img { width: 36px; height: 36px; }
+.q .t { font-size: 15px; line-height: 1.3; }
+.q .st { display: block; font-size: 11px; color: #c0462e; letter-spacing: 1px; }
+.q .rw { display: flex; align-items: center; gap: 2px; font-size: 12px; color: #8a6420; }
+.q .rw img { width: 20px; height: 20px; }
+.q.urgent .t::before { content: '緊急 '; color: #c0462e; }
+.q.done { opacity: 0.55; }
+.q.done .t { text-decoration: line-through; }
+.q .clr { grid-column: 1 / -1; display: none; justify-content: flex-end; gap: 8px; }
+.q.open .clr { display: flex; }
+.btn { height: 46px; padding: 0 6px; font-family: inherit; font-size: 15px; color: var(--cream); border-style: solid; border-width: 15px 15px 17px 15px; border-image: url(a/btn-blue.png) 47 45 47 45 fill / 15px 15px 17px 15px stretch; background: none; cursor: pointer; text-shadow: 1px 1px 0 rgba(0, 0, 0, 0.35); }
+.btn span { display: block; margin: -8px -4px -6px; }
+.btn.red { border-image-source: url(a/btn-red.png); }
+.btn:active { border-image-source: url(a/btn-blue-p.png); }
+.btn.red:active { border-image-source: url(a/btn-red-p.png); }
+.addq { display: block; margin: 10px auto 0; }
+.toast { position: absolute; left: 50%; top: 38%; transform: translate(-50%, -50%); z-index: 60; height: 52px; font-size: 18px; border-width: 0 49px; border-image: url(a/bigribbon-blue.png) 0 98 0 97 fill / 0 49px stretch; opacity: 0; transition: opacity 0.2s steps(3); }
+.toast.on { opacity: 1; }
+.toast b { margin: 0 -24px; }
+.toast.red { border-image-source: url(a/ribbon-red.png); border-image-slice: 0 62 fill; border-width: 0 31px; height: 30px; font-size: 15px; }
+@media (prefers-reduced-motion: reduce) { .spr { animation: none !important; } }
+</style>
+
+<div class="phone" id="phone">
+  <div class="world" id="world"><img class="ground" src="a/island.png" alt="" width="576" height="768"></div>
+
+  <div class="tools">
+    <button class="sq" aria-label="音"><img src="a/ic12.png" alt=""></button>
+    <button class="sq" aria-label="遊び方"><img src="a/ic11.png" alt=""></button>
+    <button class="sq" aria-label="設定"><img src="a/ic10.png" alt=""></button>
+  </div>
+
+  <div class="bar">
+    <div class="me">
+      <span class="face"><img src="a/avatar.png" alt=""></span>
+      <span class="stat"><span class="lv">Lv <b>12</b></span><span class="ti">星読みの散歩者</span><span class="exp"><i></i></span><span class="coin"><img src="a/ic03.png" alt="">1,240</span></span>
+    </div>
+    <div class="steps" id="steps" role="button" tabindex="0" aria-label="今日のあしあと（押すと相棒が話します）"><p>今日のあしあと</p><div id="stepIcons"></div></div>
+    <button class="mapbtn" id="mapBtn" aria-label="地図"><img src="a/ic07.png" alt=""><span>地図</span></button>
+  </div>
+
+  <div class="say" id="say"><span class="tag name"><b>相棒</b></span><span class="face"><img src="a/avatar.png" alt=""></span><span id="sayText"></span><span class="next">▼</span></div>
+
+  <div class="veil" id="veil"><div class="scroll" id="scroll">
+    <span class="tag title"><b>今日のクエスト</b></span>
+    <div id="qs"></div>
+    <button class="btn addq" id="addq"><span>＋ クエストを書く</span></button>
+  </div></div>
+  <div class="tag toast" id="toast"><b id="toastT"></b></div>
+</div>
+
+<script>
+{
+const $ = (id) => document.getElementById(id);
+const world = $('world');
+const add = (cls, x, y, z, w, h, html = '') => { const e = document.createElement('div'); e.className = cls; Object.assign(e.style, { left: x + 'px', top: y + 'px', zIndex: z, width: w ? w + 'px' : '', height: h ? h + 'px' : '' }); e.innerHTML = html; world.appendChild(e); return e; };
+const toast = (t, red) => { const e = $('toast'); $('toastT').textContent = t; e.classList.toggle('red', !!red); e.classList.add('on'); clearTimeout(toast.t); toast.t = setTimeout(() => e.classList.remove('on'), 1600); };
+
+// アニメするスプライト：横並びのコマを、ゆっくり送る
+const anims = [];
+function sprite(src, fw, fh, n, fps, x, y, z, opt = {}) {
+  const e = add('spr' + (opt.cls ? ' ' + opt.cls : ''), x, y, z, fw, fh);
+  e.style.backgroundImage = `url(a/${src})`;
+  const a = { e, fw, n, fps, f: Math.floor(Math.random() * n), t: 0, pause: opt.pause || 0, wait: 0 };
+  anims.push(a); return a;
+}
+
+// 島の上のもの（地面の座標：島の左上＝64,64、1マス64px）
+const CX = 288;
+const castle = add('spr tap', CX - 160, -6, 250, 320, 256, ''); castle.style.backgroundImage = 'url(a/castle.png)'; castle.tabIndex = 0; castle.setAttribute('role', 'button'); castle.setAttribute('aria-label', 'ギルド：今日のクエスト');
+add('tag', CX - 78, 8, 900, 0, 0, '<b>ギルド</b>');
+const cnt = add('count', CX + 66, 2, 901, 0, 0, '3');
+const house = add('spr tap', 66, 330, 520, 128, 192); house.style.backgroundImage = 'url(a/house.png)'; house.tabIndex = 0;
+add('tag', 82, 318, 900, 0, 0, '<b>宿</b>');
+sprite('fire.png', 64, 64, 8, 8, 196, 456, 520);
+// 木・茂み・岩（ふちを囲む）
+sprite('tree1.png', 192, 256, 8, 4, -40, 70, 326, { pause: 2 });
+sprite('tree2.png', 192, 256, 8, 4, 420, 96, 352, { pause: 3 });
+sprite('tree3.png', 192, 192, 8, 4, 408, 500, 692, { pause: 2.5 });
+sprite('tree2.png', 192, 256, 8, 4, -40, 470, 726, { pause: 3.5 });
+sprite('bush1.png', 128, 128, 8, 4, 380, 600, 728, { pause: 4 });
+sprite('bush2.png', 128, 128, 8, 4, 60, 610, 738, { pause: 5 });
+add('spr', 420, 440, 504, 64, 64).style.backgroundImage = 'url(a/rock1.png)';
+add('spr', 230, 690, 754, 64, 64).style.backgroundImage = 'url(a/rock3.png)';
+// 金の石（1日1回のごほうび）
+const gold = sprite('gold-hl.png', 128, 128, 6, 8, 372, 350, 478, { cls: 'tap', pause: 4 });
+gold.e.tabIndex = 0;
+let goldTaken = false;
+gold.e.onclick = () => { if (goldTaken) return toast('また明日'); goldTaken = true; gold.e.style.backgroundImage = 'url(a/gold.png)'; gold.n = 1; toast('きらきら石 ＋15コイン！'); };
+// 道しるべ（地図へ）
+const sign = add('spr tap', 300, 636, 700, 64, 64); sign.style.backgroundImage = 'url(a/sign.png)'; sign.style.backgroundSize = 'contain'; sign.style.backgroundPosition = 'bottom';
+sign.onclick = () => toast('地図を開く');
+$('mapBtn').onclick = () => toast('地図を開く');
+house.onclick = () => { toast('宿で休む（休むのもクエスト）'); };
+
+// 羊と相棒（ゆっくり歩いて、しばらく止まる）
+const walkers = [];
+function walker(idle, run, fw, nIdle, nRun, x, y, area, sp) {
+  const s = sprite(idle, fw, fw, nIdle, 6, x - fw / 2, y - fw * 0.72, Math.round(y));
+  const w = { s, idle, run, nIdle, nRun, fw, x, y, tx: x, ty: y, area, sp, wait: 3 + Math.random() * 4, flip: false };
+  walkers.push(w); return w;
+}
+const pawn = walker('pawn-idle.png', 'pawn-run.png', 192, 8, 6, 300, 520, [210, 400, 400, 640], 26);
+pawn.s.e.classList.add('tap'); pawn.s.e.tabIndex = 0;
+walker('sheep-idle.png', 'sheep-move.png', 128, 6, 4, 470, 600, [380, 490, 560, 660], 14);
+walker('sheep-idle.png', 'sheep-move.png', 128, 6, 4, 140, 600, [110, 240, 560, 650], 12);
+
+// 会話
+const LINES = ['今日のクエストは、あと 3 件だよ。', '緊急のが 1 件あるよ。報酬1.5倍だって！', 'ギルドの城を押したら確認できるよ。無理しないでいこうね。'];
+let li = -1;
+const next = () => { li++; if (li >= LINES.length) { $('say').classList.remove('on'); li = -1; pawn.wait = 2; return; } $('sayText').textContent = LINES[li]; $('say').classList.add('on'); };
+pawn.s.e.onclick = () => { pawn.tx = pawn.x; pawn.ty = pawn.y; pawn.wait = 1e9; if (li === -1) next(); };
+$('say').onclick = next;
+$('steps').onclick = () => { if (li === -1) next(); };
+
+// 今日のクエスト（ギルドを押すと、巻紙が開く）
+const QS = [
+  { icon: 'ic05', stars: 3, title: 'レポートの序論を書く', rw: 45, urgent: true },
+  { icon: 'ic02', stars: 2, title: '部屋の掃除をする', rw: 20 },
+  { icon: 'ic04', stars: 1, title: 'ちゃんとごはんを食べる', rw: 10 },
+  { icon: 'ic06', stars: 0, title: '宿で休む', rw: 10, rest: true },
+];
+const done = new Set(['ic04']);
+function renderQs() {
+  $('qs').innerHTML = QS.map((q, i) => `<div class="q${q.urgent ? ' urgent' : ''}${done.has(q.icon) ? ' done' : ''}" data-i="${i}"><img src="a/${q.icon}.png" alt=""><span><span class="st">${q.rest ? '☾ 休息' : '★'.repeat(q.stars)}</span><span class="t">${q.title}</span></span><span class="rw"><img src="a/ic03.png" alt="">${q.rw}</span><div class="clr"><button class="btn red" data-close><span>閉じる</span></button><button class="btn" data-clear><span>クエストクリア</span></button></div></div>`).join('');
+  const left = QS.filter((q) => !done.has(q.icon)).length;
+  cnt.textContent = left; cnt.style.display = left ? '' : 'none';
+  $('stepIcons').innerHTML = [...done].map((ic) => `<img src="a/${ic}.png" alt="">`).join('') || '<span style="font-size:12px">今日の冒険は、これから</span>';
+}
+renderQs();
+castle.onclick = () => { $('veil').classList.add('on'); };
+$('veil').onclick = (e) => {
+  const q = e.target.closest('.q');
+  if (e.target.closest('[data-clear]')) { const it = QS[+q.dataset.i]; done.add(it.icon); renderQs(); toast('QUEST CLEAR', true); return; }
+  if (e.target.closest('[data-close]')) { q.classList.remove('open'); return; }
+  if (q) { document.querySelectorAll('.q.open').forEach((x) => x !== q && x.classList.remove('open')); if (!q.classList.contains('done')) q.classList.toggle('open'); return; }
+  if (e.target.closest('#addq')) return toast('クエストを書く');
+  if (!e.target.closest('#scroll')) $('veil').classList.remove('on');
+};
+
+// 大きさ：島（幅 約470px）が画面に入るように。PCでは等倍
+function fit() { const w = $('phone').clientWidth, h = $('phone').clientHeight, s = Math.min(1, w / 470, (h - 56 - 118) / 700); world.style.transform = `translateX(-50%) scale(${s})`; world.style.top = (50 + Math.max(0, (h - 50 - 118 - 720 * s) / 2)) + 'px'; }
+addEventListener('resize', fit); fit();
+
+// 動き：1秒に数コマ。止まっている時間を長めに
+let last = performance.now();
+const rnd = (a, b) => a + Math.random() * (b - a);
+function tick(now) {
+  const dt = Math.min(0.1, (now - last) / 1000); last = now;
+  for (const a of anims) {
+    if (a.wait > 0) { a.wait -= dt; continue; }
+    a.t += dt;
+    if (a.t >= 1 / a.fps) { a.t = 0; a.f = (a.f + 1) % a.n; if (a.f === 0 && a.pause) a.wait = a.pause * (0.6 + Math.random() * 0.8); a.e.style.backgroundPosition = `${-a.f * a.fw}px 0`; }
+  }
+  for (const w of walkers) {
+    const moving = w.wait <= 0;
+    if (!moving) { w.wait -= dt; if (w.wait <= 0) { w.tx = rnd(w.area[0], w.area[1]); w.ty = rnd(w.area[2], w.area[3]); } }
+    else {
+      const dx = w.tx - w.x, dy = w.ty - w.y, d = Math.hypot(dx, dy);
+      if (d < 2) { w.wait = rnd(4, 9); }
+      else { w.x += (dx / d) * w.sp * dt; w.y += (dy / d) * w.sp * dt; w.flip = dx < 0; }
+    }
+    const run = w.wait <= 0;
+    const src = run ? w.run : w.idle, n = run ? w.nRun : w.nIdle;
+    if (w.s.src !== src) { w.s.src = src; w.s.e.style.backgroundImage = `url(a/${src})`; w.s.n = n; w.s.f = 0; }
+    w.s.e.style.left = w.x - w.fw / 2 + 'px'; w.s.e.style.top = w.y - w.fw * 0.72 + 'px'; w.s.e.style.zIndex = Math.round(w.y);
+    w.s.e.classList.toggle('flip', w.flip);
+  }
+  requestAnimationFrame(tick);
+}
+requestAnimationFrame(tick);
+}
+</script>
