@@ -1130,7 +1130,20 @@ const Music = (() => {
 /* ================= つなぐ ================= */
 load(); rollover(); st.quests.forEach((q) => { if (!q.created) q.created = st.today; }); st.opens = st.openDay === st.today ? (st.opens || 0) + 1 : 1; st.openDay = st.today; save();
 window.ISE_APP = {
-  peace: true, // 村人がゴブリンをたおして肉にする動きはなし（ゴブリンも島の住人）
+  peace: true,
+  boldUme: true, // うめぼしを少し太く（読みやすさ）
+  // 水色のボタンを少し暗い青緑に：白い字との差 2倍 → 約4.3倍（基準の4.5倍近く）。色あいはそのまま、明るさだけ下げる
+  tint(CAT, IMG) {
+    const ids = CAT.filter((c) => /^ui2-btn.*-blue$/.test(c.id)), byImg = new Map(), add = (src, x, y, w, h) => { if (!byImg.has(src)) byImg.set(src, []); byImg.get(src).push([x, y, w, h]); };
+    ids.forEach((c) => { const a = c.anims.idle; if (a && a.src) add(a.src, a.ox || 0, a.oy || 0, c.fw, c.fh); if (c.slice) { const sl = c.slice, xs = sl.cx, ys = sl.cy; add(sl.src, xs[0][0], ys[0][0], xs[xs.length - 1][0] + xs[xs.length - 1][1] - xs[0][0], ys[ys.length - 1][0] + ys[ys.length - 1][1] - ys[0][0]); } });
+    byImg.forEach((rects, src) => { const im = IMG[src]; if (!im) return; const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const g = cv.getContext('2d'); g.drawImage(im, 0, 0);
+      rects.forEach(([x, y, w, h]) => { const d = g.getImageData(x, y, w, h), p = d.data;
+        for (let i = 0; i < p.length; i += 4) { const r = p[i], gg = p[i + 1], b = p[i + 2]; if (!p[i + 3] || !(gg > r + 15 && b > r + 15)) continue; // 青緑の色だけ
+          const mx = Math.max(r, gg, b) / 255, mn = Math.min(r, gg, b) / 255, l = (mx + mn) / 2, sat = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)), L2 = l * 0.58, S2 = Math.min(1, sat * 1.15), k = (1 - Math.abs(2 * L2 - 1)) * S2 / ((mx - mn) || 1), m = L2 - ((mx - mn) * k) / 2;
+          p[i] = Math.round(((r / 255 - mn) * k + m) * 255); p[i + 1] = Math.round(((gg / 255 - mn) * k + m) * 255); p[i + 2] = Math.round(((b / 255 - mn) * k + m) * 255); }
+        g.putImageData(d, x, y); });
+      IMG[src] = cv; });
+  }, // 村人がゴブリンをたおして肉にする動きはなし（ゴブリンも島の住人）
   pages: deep(TPL.pages), app: TPL.app,
   need: new Set([...TPL.pages.flatMap((P) => P.objs.map((o) => o.id)), ...DECOS.map((d) => d.id), 'dead', 'res-m', 'res-w', 'res-g']),
   ready(api) { E = api; go('ホーム'); requestAnimationFrame(applyAnims); if (st.music) document.addEventListener('pointerdown', () => Music.set(true), { once: true }); setInterval(() => st.music && Music.set(true), 60000); // 時間帯が変わったら曲も変わる

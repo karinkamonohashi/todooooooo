@@ -243,6 +243,7 @@ async function boot() {
   const need = APPMODE && APPMODE.need; // アプリでは、使う物の絵だけ読む
   CAT.forEach((c) => { if (need && c.kind !== 'ui' && !need.has(c.id)) return; Object.values(c.anims).forEach((a) => a.src && names.add(a.src)); if (c.fx) Object.values(c.fx).forEach((s) => names.add(s)); if (c.slice) names.add(c.slice.src); if (c.bar) names.add(c.bar.src); });
   await Promise.all([...names].map(async (n) => (IMG[n] = await loadImg(`ts/${n}.png`))));
+  if (APPMODE && APPMODE.tint) try { APPMODE.tint(CAT, IMG); } catch (e) {} // アプリ側で絵の色を少し直す（ボタンの水色など）
   CAT.push({ id: 'ui-text', g: 'UI・紙と板', label: '文字だけ', kind: 'ui', layer: 'sky', def: 'idle', pause: 0, fw: 240, fh: 64, foot: 64, top: 0, text: 1, virtual: 1, slice: null, anims: { idle: { src: '', n: 1, fps: 8, row: 0 } } });
   if (APPMODE) return bootApp();
   PAGES = ls.get('pages', null);
@@ -522,8 +523,9 @@ function drawUIInner(o, c, alpha) {
     ctx.save(); ctx.globalAlpha = alpha; ctx.font = fontCss(o.font || (st && st.font) || S.font || APP.font, size); ctx.fillStyle = o.tc || (st && st.tc) || c.tc || '#4a3527'; ctx.textBaseline = 'middle';
     ctx.textAlign = o.ta === 'left' ? 'left' : 'center'; const tx = o.ta === 'left' ? b.x + pad : b.x + b.w / 2;
     let ty = b.y + b.h / 2 - ((lines.length - 1) * lh) / 2 - (c.bar ? 0 : size * 0.06);
-    if (o.stroke) { ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, size * 0.18); ctx.strokeStyle = o.stroke; } // ふちどり（明るい地の上の白い字を読みやすく）
-    for (const ln of lines) { const mw = Math.max(10, b.w - pad * (o.ta === 'left' ? 1 : 2)); if (o.stroke) ctx.strokeText(ln, tx, ty, mw); ctx.fillText(ln, tx, ty, mw); ty += lh; }
+    const fam = o.font || (st && st.font) || S.font || APP.font, thick = APPMODE && APPMODE.boldUme && fam === 'umeboshi'; // うめぼしは線が細いので、同じ色の細い線を重ねて少し太く
+    if (thick) { ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.05; ctx.strokeStyle = ctx.fillStyle; }
+    for (const ln of lines) { const mw = Math.max(10, b.w - pad * (o.ta === 'left' ? 1 : 2)); if (thick) ctx.strokeText(ln, tx, ty, mw); ctx.fillText(ln, tx, ty, mw); ty += lh; }
     ctx.restore();
   }
 }
