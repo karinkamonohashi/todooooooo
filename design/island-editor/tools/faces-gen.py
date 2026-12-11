@@ -7,7 +7,7 @@
 
 もとの絵（ts/faces.png の6つ）の描き方にそろえる：
 - 目は光なしのまっ黒な丸（5×6）。手前の目は左下、奥の目は右上で、これで右ななめを向いて見える
-- 目の右下の影はもとの顔のもの。消さない
+- もとの絵の目の右下の影（クマに見える）は消す
 - 線は1ドット、口はもとの笑い口と同じく太め
 - まゆは手前の目だけ（奥のまゆは髪にかくれる）
 - ほっぺはサーモン色の平たい四角
@@ -280,6 +280,15 @@ def gloom(img):
                 p[x, y] = GLOOM
 
 
+def noshade(im):  # 目の下の影（クマに見える）を消す
+    p = im.load()
+    for (x0, y0, x1, y1) in ((136, 146, 150, 161), (170, 139, 184, 148)):
+        for y in range(y0, y1):
+            for x in range(x0, x1):
+                if p[x, y] == SHADE:
+                    p[x, y] = SKIN
+
+
 def keep(k):  # もとの顔をそのまま
     return lambda im: im.paste(orig(k), (0, 0))
 
@@ -315,7 +324,7 @@ def recolor_eyes(im):  # ハートの目は赤
 
 strip = Image.new('RGBA', (256 * len(FACES), 256))
 for i, (key, name, f) in enumerate(FACES):
-    im = base.copy(); f(im); strip.alpha_composite(im, (256 * i, 0))
+    im = base.copy(); f(im); noshade(im); strip.alpha_composite(im, (256 * i, 0))
 strip.save(OUT / 'faces-new.png')
 
 # 見比べ用：顔のまわりを切って3倍に
