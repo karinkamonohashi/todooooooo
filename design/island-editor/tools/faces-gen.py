@@ -37,241 +37,311 @@ px = base.load()
 for y in range(134, 158):
     for x in range(132, 180):
         r, g, b, a = px[x, y]
-        if a and (r + g + b < 200 or (r, g, b) == SHADE[:3] and y > 145):
+        if a and (r + g + b < 200 or (r, g, b) == SHADE[:3] and (y > 145 or x > 168)):
             px[x, y] = SKIN
 
-LE, RE, MO = (139, 153), (175, 146), (158, 160)  # 左目・右目・口のまんなか（顔は少し右を向いている）
-S = 2  # 1マス＝2×2。Tiny Swords の線の太さ（2～3）に合わせ、遠くからでも表情が読める大きさ
+LE, RE, MO = (141, 151), (165, 147), (154, 158)  # 左目（手前）・右目（奥）・口。顔の明るいところの中
+K = 0.17  # 顔のかたむき：右へ行くほど上がる（右目が左目より4上）。口やまゆもこの角度にそろえる
 
 
-def stamp(img, art, cx, cy, flip=False):
-    rows = [r for r in art.strip('\n').split('\n')]
+def stamp(img, art, cx, cy, flip=False, tilt=True):
+    rows = art.strip('\n').split('\n')
     h, w = len(rows), max(len(r) for r in rows)
     p = img.load()
     for j, row in enumerate(rows):
         for i, ch in enumerate(row):
             if ch in C:
-                x = cx - (w * S) // 2 + ((w - 1 - i) if flip else i) * S
-                y = cy - (h * S) // 2 + j * S
-                for a in range(S):
-                    for b in range(S):
-                        p[x + a, y + b] = C[ch]
+                ii = (w - 1 - i) if flip else i
+                x = cx - w // 2 + ii
+                y = cy - h // 2 + j - (round(K * (ii - w // 2)) if tilt else 0)
+                p[x, y] = C[ch]
 
 
-def eyes(img, art, dy=0, art_r=None, mirror=True):
-    stamp(img, art, LE[0], LE[1] + dy)
-    stamp(img, art_r or art, RE[0], RE[1] + dy, flip=mirror and art_r is None)
-
-
-E_DOT = """
+# 目：手前（左）は少し大きく、奥（右）は少しせまく。光（白）は両目とも左上で、同じ方を見る
+EYES = {
+ 'dot': ("""
 .###.
-#o###
+#oo##
+#oo##
 #####
 #####
-.###."""
-E_BIG = """
+.###.""", """
+.##.
+#o##
+#o##
+####
+####
+.##."""),
+ 'big': ("""
 .####.
 #oo###
 #oo###
 ######
 ######
-.####."""
-E_HAPPY = """
+######
+.####.""", """
+.###.
+#o###
+#o###
+#####
+#####
+#####
+.###."""),
+ 'happy': ("""
+..###..
+.##.##.
+##...##
+#.....#""", """
 .###.
 ##.##
-#...#"""
-E_CALM = """
+#...#
+#...#"""),
+ 'calm': ("""
+#.....#
+##...##
+.##.##.
+..###..""", """
+#...#
 #...#
 ##.##
-.###."""
-E_LINE = """
+.###."""),
+ 'line': ("""
+######
+######""", """
 #####
-#####"""
-E_HALF = """
-#####
-#####
-.###."""
-E_GT = """
-##...
-.###.
-...##
-.###.
-##..."""
-E_STAR = """
+#####"""),
+ 'half': ("""
+#######
+.#####.
+..###..""", """
+######
+.####.
+..##.."""),
+ 'gt': ("""
+##....
+.###..
+...###
+.###..
+##....""", """
+....##
+..###.
+###...
+..###.
+....##"""),
+ 'star': ("""
+...#...
+..#y#..
+##yyy##
+#yyyyy#
+.#yyy#.
+#y#.#y#
+##...##""", """
 ..#..
-..y..
+.#y#.
 #yyy#
-.yyy.
-.y.y."""
-E_HEART = """
-.R.R.
-RRRRR
-RRRRR
-.RRR.
-..R.."""
-E_WHITE = """
+.#y#.
+#y.y#
+#...#"""),
+ 'heart': ("""
+.##.##.
+#RR#RR#
+#RRRRR#
+.#RRR#.
+..#R#..
+...#...""", """
+.#.#.
+#R#R#
+#RRR#
+.#R#.
+..#.."""),
+ 'white': ("""
+.####.
+#oooo#
+#o##o#
+#o##o#
+#oooo#
+.####.""", """
 .###.
 #ooo#
 #o#o#
+#o#o#
 #ooo#
-.###."""
+.###."""),
+}
+
+
+def eyes(img, k, dy=0):
+    n, f = EYES[k]
+    stamp(img, n, LE[0], LE[1] + dy, tilt=False)
+    stamp(img, f, RE[0], RE[1] + dy, tilt=False)
+
+
+def brows(img, art):  # 手前のまゆを art、奥は左右反対
+    stamp(img, art, LE[0], LE[1] - 8)
+    stamp(img, art[:], RE[0] + 1, RE[1] - 8, flip=True)
+
 
 BROW_WORRY = """
-......##
-....##..
-..##....
-##......"""  # 左目のまゆ：内がわ（右）が上がる
+.....###
+..###...
+###....."""  # 内がわ（鼻の方）が上がる
 BROW_ANGRY = """
-##......
-..##....
-....##..
-......##"""  # 内がわが下がる
+###.....
+..###...
+.....###"""
 
-M_SMILE = """
-#.....#
-.#...#.
-..###.."""
-M_OPEN = """
-#######
-#rrrrr#
-.#ttt#.
-..###.."""
-M_BIG = """
+M = {
+ 'smile': """
+##.....##
+.##...##.
+..#####..""",
+ 'open': """
 #########
 #rrrrrrr#
-#rrrrrrr#
-.#rtttr#.
-..#####.."""
-M_O = """
-.###.
-#rrr#
-#rrr#
-.###."""
-M_SMALLO = """
-.#.
-#r#
-.#."""
-M_FROWN = """
-..###..
-.#...#.
-#.....#"""
-M_WAIL = """
-..#####..
 .#rrrrr#.
-#rrrrrrr#
-#rrtttrr#
-#########"""
-M_WAVY = """
-.#...#...
-#.#.#.#.#
-...#...#."""
-M_POUT = """
+..#ttt#..
+...###...""",
+ 'big': """
+###########
+#rrrrrrrrr#
+#rrrrrrrrr#
+.#rrtttrr#.
+..#ttttt#..
+...#####...""",
+ 'o': """
 .###.
-#...#"""
-M_FLAT = """
-#####"""
-M_CAT = """
-#..#..#
-.##.##."""
-M_SMIRK = """
-......#
-#....#.
-.####.."""
+#rrr#
+#rrr#
+#rrr#
+.###.""",
+ 'smallo': """
+.##.
+#rr#
+.##.""",
+ 'frown': """
+...###...
+.##...##.
+##.....##""",
+ 'wail': """
+...#####...
+..#rrrrr#..
+.#rrrrrrr#.
+#rrrtttrrr#
+###########""",
+ 'wavy': """
+.#...#...#.
+#.#.#.#.#.#
+...#...#...""",
+ 'pout': """
+.####.
+##..##""",
+ 'flat': """
+######
+######""",
+ 'cat': """
+#...#...#
+##.###.##
+.###.###.""",
+ 'smirk': """
+.......##
+##....##.
+.######..""",
+}
 
-BLUSH_ART = """
-.qpq.
-pqpqp
-.qpq."""
+
+def mouth(img, k, dy=0):
+    stamp(img, M[k], MO[0], MO[1] + dy)
+
+
+BLUSH_N = """
+.qqqqq.
+qpppppq
+.qqqqq."""
+BLUSH_F = """
+.qqq.
+qpppq
+.qqq."""
 
 
 def blush(img):
-    stamp(img, BLUSH_ART, LE[0] - 1, LE[1] + 11)
-    stamp(img, BLUSH_ART, RE[0] + 4, RE[1] + 12)
+    stamp(img, BLUSH_N, LE[0] - 3, LE[1] + 8)
+    stamp(img, BLUSH_F, RE[0] + 4, RE[1] + 8)
 
 
-def tears(img, n=4):
-    for (x, y) in (LE, RE):
-        stamp(img, "\n".join(["b"] * n + ["B"]), x, y + 6 + n)
+def tears(img, n=7):
+    for (x, y) in ((LE[0] - 1, LE[1] + 4), (RE[0] + 1, RE[1] + 4)):
+        stamp(img, "\n".join(["bb"] * n + ["BB"]), x, y + n // 2, tilt=False)
 
 
+# まわりの記号は、顔を切り出した窓（104～212, 100～200）の中に入る場所に
 def sweat(img):
     stamp(img, """
-..#..
-.#b#.
-#bbo#
-#bbb#
-.###.""", 206, 120)
+...#...
+..#b#..
+.#bbb#.
+#bbbob#
+#bbbbb#
+.#####.""", 196, 132, tilt=False)
 
 
 def anger(img):
     stamp(img, """
-.R...R.
-RR...RR
-.......
-.......
-RR...RR
-.R...R.""", 212, 100)
+.RR..RR.
+RRR..RRR
+........
+........
+RRR..RRR
+.RR..RR.""", 196, 116, tilt=False)
 
 
 def sparkles(img):
-    for (x, y) in ((214, 96), (92, 66), (222, 150)):
+    for (x, y) in ((118, 116), (198, 118), (204, 168)):
         stamp(img, """
 ..y..
 ..y..
 yyyyy
 ..y..
-..y..""", x, y)
+..y..""", x, y, tilt=False)
 
 
 def zzz(img):
     stamp(img, """
-####...........
-...#...........
-..#............
-.#...#####.....
-####....#......
-.......#.......
-......#####.###
-.............#.
-............###""", 216, 96)
+######.......
+....#........
+..##.........
+.#.....####..
+######...#...
+........#....
+.......####..""", 194, 118, tilt=False)
 
 
 def gloom(img):
     p = img.load()
-    for x in range(144, 176, 5):
-        for y in range(134, 141):
-            if p[x, y][:3] == SKIN[:3]:
-                p[x, y] = GLOOM
-
-
-def heart(img):
-    stamp(img, """
-.RR.RR.
-RRRRRRR
-RRRRRRR
-.RRRRR.
-..RRR..
-...R...""", 206, 96)
+    for x in range(134, 174, 4):
+        for y in range(139, 146):
+            y2 = y - round(K * (x - 160))
+            if p[x, y2][:3] == SKIN[:3]:
+                p[x, y2] = GLOOM
 
 
 FACES = [
-    ('normal', 'ふつう', lambda im: (eyes(im, E_DOT), stamp(im, M_SMILE, *MO))),
-    ('smile', 'にっこり', lambda im: (eyes(im, E_HAPPY), stamp(im, M_OPEN, *MO))),
-    ('joy', '大よろこび', lambda im: (eyes(im, E_HAPPY), stamp(im, M_BIG, MO[0], MO[1] + 2), blush(im), sparkles(im))),
-    ('shy', 'てれ', lambda im: (eyes(im, E_HAPPY), stamp(im, M_WAVY, *MO), blush(im))),
-    ('love', 'だいすき', lambda im: (eyes(im, E_HEART), stamp(im, M_OPEN, *MO), blush(im))),
-    ('sparkle', 'キラキラ', lambda im: (eyes(im, E_STAR), stamp(im, M_OPEN, *MO), sparkles(im))),
-    ('wow', 'びっくり', lambda im: (eyes(im, E_BIG), stamp(im, M_O, MO[0], MO[1] + 1))),
-    ('shock', 'ガーン', lambda im: (gloom(im), eyes(im, E_WHITE), stamp(im, M_WAVY, MO[0], MO[1] + 1))),
-    ('worry', 'こまった', lambda im: (eyes(im, BROW_WORRY, -12), eyes(im, E_DOT), stamp(im, M_WAVY, *MO), sweat(im))),
-    ('sad', 'かなしい', lambda im: (eyes(im, BROW_WORRY, -12), eyes(im, E_DOT), stamp(im, M_FROWN, *MO))),
-    ('cry', 'なき', lambda im: (eyes(im, E_GT), stamp(im, M_WAIL, MO[0], MO[1] + 1), tears(im, 7))),
-    ('angry', 'ぷんすか', lambda im: (eyes(im, BROW_ANGRY, -12), eyes(im, E_DOT), stamp(im, M_POUT, *MO), anger(im))),
-    ('smug', 'ふふん', lambda im: (eyes(im, E_HALF), stamp(im, M_SMIRK, *MO))),
-    ('wink', 'ウインク', lambda im: (stamp(im, E_HAPPY, *LE), stamp(im, E_DOT, *RE), stamp(im, M_CAT, *MO))),
-    ('calm', 'ほっこり', lambda im: (eyes(im, E_CALM), stamp(im, M_SMILE, *MO), blush(im))),
-    ('sleepy', 'ねむい', lambda im: (eyes(im, E_LINE), stamp(im, M_SMALLO, *MO), zzz(im))),
-    ('blank', 'ぽかん', lambda im: (eyes(im, E_DOT), stamp(im, M_FLAT, *MO))),
+    ('normal', 'ふつう', lambda im: (eyes(im, 'dot'), mouth(im, 'smile'))),
+    ('smile', 'にっこり', lambda im: (eyes(im, 'happy'), mouth(im, 'open'))),
+    ('joy', '大よろこび', lambda im: (eyes(im, 'happy'), mouth(im, 'big', 1), blush(im), sparkles(im))),
+    ('shy', 'てれ', lambda im: (eyes(im, 'happy'), mouth(im, 'wavy'), blush(im))),
+    ('love', 'だいすき', lambda im: (eyes(im, 'heart'), mouth(im, 'open'), blush(im))),
+    ('sparkle', 'キラキラ', lambda im: (eyes(im, 'star'), mouth(im, 'open'), sparkles(im))),
+    ('wow', 'びっくり', lambda im: (eyes(im, 'big'), mouth(im, 'o', 1))),
+    ('shock', 'ガーン', lambda im: (gloom(im), eyes(im, 'white'), mouth(im, 'wavy', 1))),
+    ('worry', 'こまった', lambda im: (brows(im, BROW_WORRY), eyes(im, 'dot'), mouth(im, 'wavy'), sweat(im))),
+    ('sad', 'かなしい', lambda im: (brows(im, BROW_WORRY), eyes(im, 'dot'), mouth(im, 'frown'))),
+    ('cry', 'なき', lambda im: (eyes(im, 'gt'), mouth(im, 'wail', 1), tears(im))),
+    ('angry', 'ぷんすか', lambda im: (brows(im, BROW_ANGRY), eyes(im, 'dot'), mouth(im, 'pout'), anger(im))),
+    ('smug', 'ふふん', lambda im: (eyes(im, 'half'), mouth(im, 'smirk'))),
+    ('wink', 'ウインク', lambda im: (stamp(im, EYES['happy'][0], *LE, tilt=False), stamp(im, EYES['dot'][1], *RE, tilt=False), mouth(im, 'cat'))),
+    ('calm', 'ほっこり', lambda im: (eyes(im, 'calm'), mouth(im, 'smile'), blush(im))),
+    ('sleepy', 'ねむい', lambda im: (eyes(im, 'line'), mouth(im, 'smallo'), zzz(im))),
+    ('blank', 'ぽかん', lambda im: (eyes(im, 'dot'), mouth(im, 'flat'))),
 ]
 
 strip = Image.new('RGBA', (256 * len(FACES), 256))
