@@ -19,14 +19,19 @@ h1{font-size:26px;line-height:1.2;margin:0 0 4px;font-weight:700}
 .wrap{display:grid;gap:14px;max-width:1100px}
 @media(min-width:860px){.wrap{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}}
 .panel{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:12px}
-#view{overflow:auto;border-radius:8px;background:#2b2420;height:min(52svh,420px);touch-action:none;display:flex}
-#cv{display:block;image-rendering:pixelated;margin:auto;flex:none}
+#view{overflow:hidden;border-radius:8px;background:#2b2420;height:min(56svh,460px);touch-action:none;position:relative}
+#cv{position:absolute;inset:0;width:100%;height:100%;display:block}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .pal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px 5px;margin-top:10px}
 .sw{border:0;background:none;padding:0;cursor:pointer;font:inherit;color:var(--ink)}
 .sw i{display:block;height:36px;border-radius:8px;border:2px solid #0003}
 .sw.on i{outline:3px solid var(--sel);outline-offset:2px}
 .sw span{display:block;font-size:11px;line-height:1.2;margin-top:4px;white-space:nowrap}
+.sizes{margin-top:10px;display:flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:14px;color:var(--sub)}
+#esz{display:flex;gap:6px;flex-wrap:wrap}
+#esz button{width:44px;height:44px;border-radius:10px;border:2px solid var(--line);background:#fffaf0;display:grid;place-items:center;cursor:pointer;padding:0}
+#esz button.on{border-color:var(--sel);box-shadow:inset 0 0 0 2px var(--sel)}
+#esz i{display:block;background:var(--ink);border-radius:2px}
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
 button.t{min-height:44px;border-radius:10px;border:0;background:var(--btn);color:#fff;font:inherit;font-size:15px;font-weight:700;padding:4px 6px;cursor:pointer}
 button.t:active{background:var(--btn2)}
@@ -53,7 +58,7 @@ h2{font-size:17px;margin:0 0 6px}
 </style>
 
 <h1>相棒の顔をかく</h1>
-<p class="lead">目と口を消した顔に、マスをタップして描いてね。色はもとの絵と同じ色だけ。2本の指でつまむと大きく・小さく、2本指でずらすと動かせるよ。</p>
+<p class="lead">目と口を消した顔に、マスをタップして描いてね。色はもとの絵と同じ色だけ。2本の指でつまむと大きく・小さく、2本指でずらすと動かせるよ。髪やフードも描きかえられるよ。</p>
 
 <div class="wrap">
   <section class="panel">
@@ -69,6 +74,7 @@ h2{font-size:17px;margin:0 0 6px}
       <button class="t sub" id="tOut">ちいさく</button>
       <button class="t sub" id="tIn">おおきく</button>
     </div>
+    <div class="sizes"><span>けしごむの大きさ</span><div id="esz"></div></div>
   </section>
 
   <section style="display:grid;gap:14px">
@@ -102,8 +108,9 @@ h2{font-size:17px;margin:0 0 6px}
 <script>
 {
 const BASE = "%%BASE%%", GHOST = "%%GHOST%%";
-const X0 = 128, Y0 = 126, W = 56, H = 36;          // 描ける場所（256×256の顔の中）
-const PCX = 60, PCY = 40, PCS = 180;               // 見え方の切り出し
+const X0 = 52, Y0 = 43, W = 164, H = 152;           // 描ける場所：頭ぜんぶ（256×256の顔の中）
+const PCX = 44, PCY = 29, PCS = 180;               // 見え方の切り出し
+const OLD = { x0: 128, y0: 126, w: 56, h: 36 };    // 前の版（顔だけ）で保存したもの
 const PAL = [
   // 1行目：線とはだ（もとの絵の色）
   ['k', '#161c2e', '線'], ['K', '#3e4052', 'うす線'], ['s', '#efe1ab', 'はだ'], ['l', '#faf3d4', 'はだ明'],
@@ -116,7 +123,9 @@ const PAL = [
   ['B', '#4a8ccc', '青'], ['h', '#688091', 'フード'], ['H', '#7fa4af', '空色'],
   // 4行目：どんより・髪（もとの絵の色）
   ['g', '#6e78aa', 'どんより'], ['v', '#8a6aa8', 'むらさき'], ['a', '#977b6b', '髪'], ['A', '#5e5455', '髪こい'],
-  ['c', '#474144', '髪くろ'], ['C', '#ada081', '髪明'], ['x', '#8e8a86', '灰色']
+  ['c', '#474144', '髪くろ'], ['C', '#ada081', '髪明'], ['x', '#8e8a86', '灰色'],
+  // 5行目：とうめい（髪の形を変えたいとき）
+  ['_', 'transparent', 'とうめい']
 ];
 const COL = Object.fromEntries(PAL.map(p => [p[0], p[1]]));
 const PRE = ['ふつう','にっこり','大よろこび','てれ','だいすき','びっくり','ガーン','こまった','かなしい','なき','ぷんすか','ふふん','ウインク','ほっこり','ねむい','ぽかん'];
@@ -137,23 +146,29 @@ function pixels(im) {
 
 function hex(i) { const d = baseData; return `rgb(${d[i]},${d[i+1]},${d[i+2]})`; }
 
-function draw() {
-  cv.width = W * cell; cv.height = H * cell;
-  cv.style.width = cv.width + 'px'; cv.style.height = cv.height + 'px';
-  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+let offX = 0, offY = 0, raf = 0;
+const CHK = ['#3a312b', '#332b26'];
+function draw() { if (!raf) raf = requestAnimationFrame(() => { raf = 0; render(); }); }
+function render() {
+  const vw = view.clientWidth, vh = view.clientHeight, dpr = window.devicePixelRatio || 1;
+  if (cv.width !== Math.round(vw * dpr) || cv.height !== Math.round(vh * dpr)) { cv.width = Math.round(vw * dpr); cv.height = Math.round(vh * dpr); }
+  cx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  cx.fillStyle = '#2b2420'; cx.fillRect(0, 0, vw, vh);
+  const xa = Math.max(0, Math.floor(-offX / cell)), xb = Math.min(W, Math.ceil((vw - offX) / cell));
+  const ya = Math.max(0, Math.floor(-offY / cell)), yb = Math.min(H, Math.ceil((vh - offY) / cell));
+  for (let y = ya; y < yb; y++) for (let x = xa; x < xb; x++) {
     const v = layer[y * W + x], i = ((Y0 + y) * 256 + X0 + x) * 4;
-    if (v !== '.') cx.fillStyle = COL[v];
-    else if (baseData[i + 3] === 0) cx.fillStyle = ((x + y) & 1) ? '#3a312b' : '#332b26';
+    const px = Math.floor(offX + x * cell), py = Math.floor(offY + y * cell), sx = Math.floor(offX + (x + 1) * cell) - px, sy = Math.floor(offY + (y + 1) * cell) - py;
+    if (v === '_' || (v === '.' && baseData[i + 3] === 0)) cx.fillStyle = CHK[(x + y) & 1];
+    else if (v !== '.') cx.fillStyle = COL[v];
     else cx.fillStyle = hex(i);
-    cx.fillRect(x * cell, y * cell, cell, cell);
-    if (ghost && ghostMask[y * W + x] && v === '.') {
-      cx.fillStyle = 'rgba(22,28,46,.35)'; cx.fillRect(x * cell, y * cell, cell, cell);
-    }
+    cx.fillRect(px, py, sx, sy);
+    if (ghost && ghostMask[y * W + x] && v === '.') { cx.fillStyle = 'rgba(22,28,46,.35)'; cx.fillRect(px, py, sx, sy); }
   }
   if (cell >= 6) {
     cx.strokeStyle = 'rgba(0,0,0,.12)'; cx.lineWidth = 1; cx.beginPath();
-    for (let x = 1; x < W; x++) { cx.moveTo(x * cell + .5, 0); cx.lineTo(x * cell + .5, H * cell); }
-    for (let y = 1; y < H; y++) { cx.moveTo(0, y * cell + .5); cx.lineTo(W * cell, y * cell + .5); }
+    for (let x = xa; x <= xb; x++) { const X = Math.floor(offX + x * cell) + .5; cx.moveTo(X, offY + ya * cell); cx.lineTo(X, offY + yb * cell); }
+    for (let y = ya; y <= yb; y++) { const Y = Math.floor(offY + y * cell) + .5; cx.moveTo(offX + xa * cell, Y); cx.lineTo(offX + xb * cell, Y); }
     cx.stroke();
   }
   preview();
@@ -164,7 +179,8 @@ function compose(px) {
   const c = document.createElement('canvas'); c.width = c.height = 256;
   const g = c.getContext('2d'); g.drawImage(baseImg, 0, 0);
   for (let i = 0; i < W * H; i++) if (px[i] !== '.') {
-    g.fillStyle = COL[px[i]]; g.fillRect(X0 + i % W, Y0 + Math.floor(i / W), 1, 1);
+    if (px[i] === '_') g.clearRect(X0 + i % W, Y0 + Math.floor(i / W), 1, 1);
+    else { g.fillStyle = COL[px[i]]; g.fillRect(X0 + i % W, Y0 + Math.floor(i / W), 1, 1); }
   }
   return c;
 }
@@ -173,21 +189,26 @@ function paintPrev(canvas, px) {
   g.clearRect(0, 0, canvas.width, canvas.height);
   g.drawImage(compose(px), PCX, PCY, PCS, PCS, 0, 0, canvas.width, canvas.height);
 }
-function preview() { paintPrev($('p1'), layer); paintPrev($('p2'), layer); try { localStorage.setItem('facedraw.draft', JSON.stringify({ px: layer.join(''), id: editingId, nm: $('nm').value })); } catch (e) {} }
+function preview() { paintPrev($('p1'), layer); paintPrev($('p2'), layer); try { localStorage.setItem('facedraw.draft', JSON.stringify({ px: layer.join(''), id: editingId, nm: $('nm').value, x0: X0, y0: Y0, w: W, h: H })); } catch (e) {} }
 
-function fit() {
-  cell = Math.max(8, Math.floor((view.clientWidth || 340) / W)); draw();
-  view.scrollLeft = (cv.width - view.clientWidth) / 2; view.scrollTop = (cv.height - view.clientHeight) / 2;
-}
+function centerOn(ux, uy) { offX = view.clientWidth / 2 - ux * cell; offY = view.clientHeight / 2 - uy * cell; draw(); }
+function fit() { cell = 9; centerOn(157 - X0, 146 - Y0); }          // はじめは目と口のあたりを大きく
+function whole() { cell = Math.min(view.clientWidth / W, view.clientHeight / H) * .96; centerOn(W / 2, H / 2); }
 
 // 描く
 let down = false, last = null;
 function cellAt(e) {
-  const r = cv.getBoundingClientRect();
-  const x = Math.floor((e.clientX - r.left) / cell), y = Math.floor((e.clientY - r.top) / cell);
+  const r = view.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left - offX) / cell), y = Math.floor((e.clientY - r.top - offY) / cell);
   return (x < 0 || y < 0 || x >= W || y >= H) ? null : [x, y];
 }
-function put(x, y) { layer[y * W + x] = tool === 'erase' ? '.' : cur; }
+let esize = 1;
+function put(x, y) {
+  if (tool !== 'erase') { layer[y * W + x] = cur; return; }
+  const a = Math.floor((esize - 1) / 2);
+  for (let j = y - a; j < y - a + esize; j++) for (let i = x - a; i < x - a + esize; i++)
+    if (i >= 0 && j >= 0 && i < W && j < H) layer[j * W + i] = '.';
+}
 function line(a, b) {
   let [x0, y0] = a; const [x1, y1] = b, dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
   let err = dx + dy;
@@ -195,12 +216,12 @@ function line(a, b) {
 }
 const pts = new Map(); let pinch = null, strokeStart = null;
 function mid() { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; }
-function zoomAt(newCell, cx0, cy0, ux, uy) {   // ux,uy：指の下にあったマスの位置（マス単位）
-  newCell = Math.max(3, Math.min(48, Math.round(newCell)));
-  if (newCell !== cell) { cell = newCell; draw(); }
-  const r = cv.getBoundingClientRect();
-  view.scrollLeft += r.left + ux * cell - cx0; view.scrollTop += r.top + uy * cell - cy0;
+function zoomAt(newCell, cx0, cy0, ux, uy) {   // ux,uy：指の下にあったマスの位置（マス単位）。その場所が指の下にくるように
+  cell = Math.max(1, Math.min(48, newCell));
+  const r = view.getBoundingClientRect();
+  offX = cx0 - r.left - ux * cell; offY = cy0 - r.top - uy * cell; draw();
 }
+function unit(x, y) { const r = view.getBoundingClientRect(); return [(x - r.left - offX) / cell, (y - r.top - offY) / cell]; }
 view.addEventListener('pointerdown', e => {
   pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
   try { view.setPointerCapture(e.pointerId); } catch (_) {}
@@ -211,8 +232,8 @@ view.addEventListener('pointerdown', e => {
   } else if (pts.size === 2) {
     if (down && strokeStart) { layer = strokeStart.split(''); }   // 2本目の指が来たら、1本目で描いた分は取り消す
     down = false; strokeStart = null;
-    const m = mid(), r = cv.getBoundingClientRect();
-    pinch = { d: m.d, cell, ux: (m.x - r.left) / cell, uy: (m.y - r.top) / cell };
+    const m = mid(), [ux, uy] = unit(m.x, m.y);
+    pinch = { d: m.d, cell, ux, uy };
     draw();
   }
 });
@@ -231,23 +252,26 @@ function lift(e) {
 }
 ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => view.addEventListener(t, lift));
 view.addEventListener('wheel', e => {   // パソコンではホイールで拡大
-  e.preventDefault(); const r = cv.getBoundingClientRect();
-  zoomAt(cell * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY, (e.clientX - r.left) / cell, (e.clientY - r.top) / cell);
+  e.preventDefault(); const [ux, uy] = unit(e.clientX, e.clientY);
+  zoomAt(cell * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY, ux, uy);
 }, { passive: false });
 // 道具
+const ES = [1, 2, 3, 5, 8, 12];
+$('esz').innerHTML = ES.map(n => `<button data-n="${n}" aria-label="${n}マス" class="${n === esize ? 'on' : ''}"><i style="width:${Math.min(30, 3 + n * 2.3)}px;height:${Math.min(30, 3 + n * 2.3)}px"></i></button>`).join('');
+$('esz').onclick = e => { const b = e.target.closest('button'); if (!b) return; esize = +b.dataset.n; $('esz').querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); setTool('erase'); };
 function setTool(t) {
   tool = t; ['Pen', 'Erase'].forEach(n => $('t' + n).classList.toggle('on', n.toLowerCase() === t));
 }
 $('tPen').onclick = () => setTool('pen');
 $('tErase').onclick = () => setTool('erase');
-$('tFit').onclick = () => { cell = Math.max(3, Math.floor(view.clientWidth / W)); draw(); view.scrollLeft = view.scrollTop = 0; };
+$('tFit').onclick = whole;
 $('tGhost').onclick = () => { ghost = !ghost; $('tGhost').classList.toggle('on', ghost); draw(); };
 $('tUndo').onclick = () => { if (!undo.length) return; redo.push(layer.join('')); layer = undo.pop().split(''); draw(); };
 $('tRedo').onclick = () => { if (!redo.length) return; undo.push(layer.join('')); layer = redo.pop().split(''); draw(); };
-$('tIn').onclick = () => { cell = Math.min(48, cell + 3); draw(); };
-$('tOut').onclick = () => { cell = Math.max(3, cell - 3); draw(); };
+$('tIn').onclick = () => { const r = view.getBoundingClientRect(), [ux, uy] = unit(r.left + r.width / 2, r.top + r.height / 2); zoomAt(cell * 1.5, r.left + r.width / 2, r.top + r.height / 2, ux, uy); };
+$('tOut').onclick = () => { const r = view.getBoundingClientRect(), [ux, uy] = unit(r.left + r.width / 2, r.top + r.height / 2); zoomAt(cell / 1.5, r.left + r.width / 2, r.top + r.height / 2, ux, uy); };
 
-$('pal').innerHTML = PAL.map(([k, c, n]) => `<button class="sw${k === cur ? ' on' : ''}" data-k="${k}" aria-label="${n}"><i style="background:${c}"></i><span>${n}</span></button>`).join('');
+$('pal').innerHTML = PAL.map(([k, c, n]) => `<button class="sw${k === cur ? ' on' : ''}" data-k="${k}" aria-label="${n}"><i style="background:${k === '_' ? 'repeating-conic-gradient(#ccc 0 25%,#fff 0 50%) 0 0/12px 12px' : c}"></i><span>${n}</span></button>`).join('');
 $('pal').onclick = e => {
   const b = e.target.closest('.sw'); if (!b) return;
   cur = b.dataset.k; document.querySelectorAll('.sw').forEach(s => s.classList.toggle('on', s === b));
@@ -267,13 +291,22 @@ function renderList() {
     const c = document.createElement('canvas'); c.width = c.height = 180;
     const d = document.createElement('div'); d.textContent = f.name || '名前なし';
     b.append(c, d); L.append(b);
-    paintPrev(c, (f.px || '').padEnd(W * H, '.').slice(0, W * H).split('').map(ch => COL[ch] ? ch : '.'));
+    paintPrev(c, toLayer(f));
     b.onclick = () => open(f);
   });
 }
+function toLayer(f) {   // 保存したときの場所が今とちがっても、同じ場所にもどす
+  const g = f.w ? f : OLD, src = f.px || '', out = new Array(W * H).fill('.');
+  for (let j = 0; j < g.h; j++) for (let i = 0; i < g.w; i++) {
+    const ch = src[j * g.w + i]; if (!ch || ch === '.' || !COL[ch]) continue;
+    const x = g.x0 + i - X0, y = g.y0 + j - Y0;
+    if (x >= 0 && y >= 0 && x < W && y < H) out[y * W + x] = ch;
+  }
+  return out;
+}
 function open(f) {
   undo.push(layer.join('')); redo = [];
-  layer = (f.px || '').padEnd(W * H, '.').slice(0, W * H).split('').map(ch => COL[ch] ? ch : '.');
+  layer = toLayer(f);
   editingId = f.id; $('nm').value = f.name || '';
   msg(`「${f.name}」をひらいたよ。描きかえて保存すると上書き。`);
   $('conf').innerHTML = '';
@@ -323,9 +356,9 @@ async function start() {
   }
   try {
     const d = JSON.parse(localStorage.getItem('facedraw.draft') || 'null');
-    if (d && d.px && d.px.length === W * H) { layer = d.px.split(''); editingId = d.id || null; $('nm').value = d.nm || ''; }
+    if (d && d.px) { layer = toLayer(d); editingId = d.id || null; $('nm').value = d.nm || ''; }
   } catch (e) {}
-  fit();
+  fit(); new ResizeObserver(() => draw()).observe(view);
   renderList();
   const t = setTimeout(() => { if (!db) msg('保存の準備に時間がかかってるみたい。描くことはできるよ。'); }, 10000);
   db = await window.claude?.use?.('db').catch(() => null) ?? null;
