@@ -1,0 +1,307 @@
+<title>相棒の顔をかく</title>
+<meta name="claude:search" content="A small pixel-art drawing tool for a game companion's face. Tap squares on an enlarged grid of the face to draw eyes and mouth with a fixed palette, see the result at real size, and save named expressions to a shared list. Like a dot-art editor for character portraits.">
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday, a craft tool
+   IDEA a pixel-art editor on a parchment panel, like the game's own UI
+   PICTURE the enlarged face grid itself, drawn live
+   COLOUR parchment ground, dark ink, teal buttons from the app
+   TYPE Zen Maru Gothic only
+   LAYOUT phone: title, grid, palette, tools, preview, save, list; wide: grid left, the rest right */
+:root{color-scheme:light;--bg:#efe3c2;--panel:#f8efd6;--ink:#3b2a1e;--sub:#7a6450;--line:#d8c59a;--btn:#428f90;--btn2:#2f6e6f;--sel:#4a3527}
+*{box-sizing:border-box;min-width:0}
+html,body{background:var(--bg);color:var(--ink)}
+body{font:16px/1.5 "Zen Maru Gothic",system-ui,sans-serif;margin:0;padding-block:16px 40px;padding-left:max(4vw,16px,env(safe-area-inset-left,0px));padding-right:max(4vw,16px,env(safe-area-inset-right,0px));overflow-x:clip}
+h1{font-size:26px;line-height:1.2;margin:0 0 4px;font-weight:700}
+.lead{color:var(--sub);font-size:14px;margin:0 0 12px}
+.wrap{display:grid;gap:14px;max-width:1100px}
+@media(min-width:860px){.wrap{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}}
+.panel{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:12px}
+#view{overflow:auto;border-radius:8px;background:#2b2420;max-height:62svh;touch-action:none}
+#view.pan{touch-action:pan-x pan-y}
+#cv{display:block;image-rendering:pixelated;margin:auto}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pal{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:10px}
+.sw{border:0;background:none;padding:0;cursor:pointer;font:inherit;color:var(--ink)}
+.sw i{display:block;height:40px;border-radius:8px;border:2px solid #0003}
+.sw.on i{outline:3px solid var(--sel);outline-offset:2px}
+.sw span{display:block;font-size:12px;line-height:1.2;margin-top:4px;white-space:nowrap}
+.tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
+button.t{min-height:44px;border-radius:10px;border:0;background:var(--btn);color:#fff;font:inherit;font-size:15px;font-weight:700;padding:4px 6px;cursor:pointer}
+button.t:active{background:var(--btn2)}
+button.t.on{background:#f8efd6;color:var(--sel);box-shadow:inset 0 0 0 3px var(--sel)}
+button.t:disabled{opacity:.45}
+button.t.sub{background:#8a7560}
+button.t.warn{background:#b2503f}
+.prev{display:flex;gap:12px;align-items:flex-end;justify-content:center;background:#e4d6b0;border-radius:10px;padding:10px}
+.prev canvas{image-rendering:pixelated;display:block}
+.prev small{display:block;text-align:center;color:var(--sub);font-size:12px}
+label{font-size:14px;color:var(--sub)}
+input[type=text]{width:100%;font:inherit;font-size:16px;padding:10px 12px;border-radius:10px;border:2px solid var(--line);background:#fffaf0;color:var(--ink)}
+.presets{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}
+.presets button{font:inherit;font-size:13px;border:1px solid var(--line);background:#fffaf0;color:var(--ink);border-radius:999px;padding:6px 10px;min-height:34px;cursor:pointer}
+#msg{min-height:1.5em;font-size:14px;color:var(--btn2);margin-top:6px}
+.list{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:8px;margin-top:8px}
+.card{background:#fffaf0;border:2px solid var(--line);border-radius:10px;padding:6px;text-align:center;cursor:pointer;font:inherit;color:var(--ink)}
+.card.on{border-color:var(--sel)}
+.card canvas{width:80px;height:80px;image-rendering:pixelated}
+.card div{font-size:13px;overflow-wrap:anywhere}
+.empty{color:var(--sub);font-size:14px}
+h2{font-size:17px;margin:0 0 6px}
+.confirm{background:#fbe3dc;border:2px solid #b2503f;border-radius:10px;padding:10px;margin-top:8px;font-size:14px}
+</style>
+
+<h1>相棒の顔をかく</h1>
+<p class="lead">目と口を消した顔に、マスをタップして描いてね。色はもとの絵と同じ色だけ。はみ出たところは「うごかす」で見られるよ。</p>
+
+<div class="wrap">
+  <section class="panel">
+    <div id="view"><canvas id="cv"></canvas></div>
+    <div class="pal" id="pal"></div>
+    <div class="tools">
+      <button class="t on" id="tPen">ペン</button>
+      <button class="t" id="tErase">けしごむ</button>
+      <button class="t" id="tPan">うごかす</button>
+      <button class="t" id="tGhost">もとの目</button>
+      <button class="t sub" id="tUndo">もどす</button>
+      <button class="t sub" id="tRedo">すすむ</button>
+      <button class="t sub" id="tOut">ちいさく</button>
+      <button class="t sub" id="tIn">おおきく</button>
+    </div>
+  </section>
+
+  <section style="display:grid;gap:14px">
+    <div class="panel">
+      <h2>アプリでの見え方</h2>
+      <div class="prev">
+        <div><canvas id="p1" width="180" height="180" style="width:80px;height:80px"></canvas><small>80px（会話の顔）</small></div>
+        <div><canvas id="p2" width="180" height="180" style="width:160px;height:160px"></canvas><small>160px</small></div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>名前をつけて保存</h2>
+      <label for="nm">この顔の名前</label>
+      <input type="text" id="nm" placeholder="たとえば：かなしい" maxlength="20">
+      <div class="presets" id="presets"></div>
+      <div class="row" style="margin-top:10px">
+        <button class="t" id="save" style="flex:2">保存する</button>
+        <button class="t sub" id="neu" style="flex:1">新しくかく</button>
+      </div>
+      <div id="msg"></div>
+    </div>
+    <div class="panel">
+      <h2>保存した顔</h2>
+      <div class="list" id="list"></div>
+      <p class="empty" id="empty">まだないよ。描いて保存すると、ここに並ぶよ。</p>
+      <div id="conf"></div>
+    </div>
+  </section>
+</div>
+
+<script>
+{
+const BASE = "%%BASE%%", GHOST = "%%GHOST%%";
+const X0 = 128, Y0 = 126, W = 56, H = 36;          // 描ける場所（256×256の顔の中）
+const PCX = 60, PCY = 40, PCS = 180;               // 見え方の切り出し
+const PAL = [
+  ['k', '#161c2e', '線'], ['s', '#efe1ab', 'はだ'], ['d', '#c8a876', 'かげ'], ['w', '#fffce7', '白'],
+  ['m', '#782c34', '口の中'], ['t', '#e27068', 'した'], ['p', '#e49682', 'ほっぺ'], ['r', '#d6403a', '赤'],
+  ['b', '#7ec4ec', 'なみだ'], ['B', '#4a8ccc', '青'], ['y', '#fad454', '金'], ['g', '#6e78aa', 'どんより']
+];
+const COL = Object.fromEntries(PAL.map(p => [p[0], p[1]]));
+const PRE = ['ふつう','にっこり','大よろこび','てれ','だいすき','びっくり','ガーン','こまった','かなしい','なき','ぷんすか','ふふん','ウインク','ほっこり','ねむい','ぽかん'];
+const $ = id => document.getElementById(id);
+const cv = $('cv'), cx = cv.getContext('2d'), view = $('view');
+let cur = 'k', tool = 'pen', ghost = false, cell = 8, layer = new Array(W * H).fill('.');
+let undo = [], redo = [], editingId = null, db = null, saved = [];
+const baseImg = new Image(), ghostImg = new Image();
+let baseData = null, ghostMask = null;
+
+function loadImgs() {
+  return Promise.all([[baseImg, BASE], [ghostImg, GHOST]].map(([im, src]) => new Promise(r => { im.onload = r; im.src = src; })));
+}
+function pixels(im) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'); g.drawImage(im, 0, 0); return g.getImageData(0, 0, 256, 256).data;
+}
+
+function hex(i) { const d = baseData; return `rgb(${d[i]},${d[i+1]},${d[i+2]})`; }
+
+function draw() {
+  cv.width = W * cell; cv.height = H * cell;
+  cv.style.width = cv.width + 'px'; cv.style.height = cv.height + 'px';
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const v = layer[y * W + x], i = ((Y0 + y) * 256 + X0 + x) * 4;
+    if (v !== '.') cx.fillStyle = COL[v];
+    else if (baseData[i + 3] === 0) cx.fillStyle = ((x + y) & 1) ? '#3a312b' : '#332b26';
+    else cx.fillStyle = hex(i);
+    cx.fillRect(x * cell, y * cell, cell, cell);
+    if (ghost && ghostMask[y * W + x] && v === '.') {
+      cx.fillStyle = 'rgba(22,28,46,.35)'; cx.fillRect(x * cell, y * cell, cell, cell);
+    }
+  }
+  if (cell >= 6) {
+    cx.strokeStyle = 'rgba(0,0,0,.12)'; cx.lineWidth = 1; cx.beginPath();
+    for (let x = 1; x < W; x++) { cx.moveTo(x * cell + .5, 0); cx.lineTo(x * cell + .5, H * cell); }
+    for (let y = 1; y < H; y++) { cx.moveTo(0, y * cell + .5); cx.lineTo(W * cell, y * cell + .5); }
+    cx.stroke();
+  }
+  preview();
+  $('tUndo').disabled = !undo.length; $('tRedo').disabled = !redo.length;
+}
+
+function compose(px) {
+  const c = document.createElement('canvas'); c.width = c.height = 256;
+  const g = c.getContext('2d'); g.drawImage(baseImg, 0, 0);
+  for (let i = 0; i < W * H; i++) if (px[i] !== '.') {
+    g.fillStyle = COL[px[i]]; g.fillRect(X0 + i % W, Y0 + Math.floor(i / W), 1, 1);
+  }
+  return c;
+}
+function paintPrev(canvas, px) {
+  const g = canvas.getContext('2d'); g.imageSmoothingEnabled = false;
+  g.clearRect(0, 0, canvas.width, canvas.height);
+  g.drawImage(compose(px), PCX, PCY, PCS, PCS, 0, 0, canvas.width, canvas.height);
+}
+function preview() { paintPrev($('p1'), layer); paintPrev($('p2'), layer); try { localStorage.setItem('facedraw.draft', JSON.stringify({ px: layer.join(''), id: editingId, nm: $('nm').value })); } catch (e) {} }
+
+function fit() {
+  cell = Math.max(8, Math.floor((view.clientWidth || 340) / W)); draw();
+  view.scrollLeft = (cv.width - view.clientWidth) / 2; view.scrollTop = (cv.height - view.clientHeight) / 2;
+}
+
+// 描く
+let down = false, last = null;
+function cellAt(e) {
+  const r = cv.getBoundingClientRect();
+  const x = Math.floor((e.clientX - r.left) / cell), y = Math.floor((e.clientY - r.top) / cell);
+  return (x < 0 || y < 0 || x >= W || y >= H) ? null : [x, y];
+}
+function put(x, y) { layer[y * W + x] = tool === 'erase' ? '.' : cur; }
+function line(a, b) {
+  let [x0, y0] = a; const [x1, y1] = b, dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1;
+  let err = dx + dy;
+  for (;;) { put(x0, y0); if (x0 === x1 && y0 === y1) break; const e2 = 2 * err; if (e2 >= dy) { err += dy; x0 += sx; } if (e2 <= dx) { err += dx; y0 += sy; } }
+}
+cv.addEventListener('pointerdown', e => {
+  if (tool === 'pan') return;
+  const c = cellAt(e); if (!c) return;
+  e.preventDefault(); cv.setPointerCapture(e.pointerId);
+  undo.push(layer.join('')); if (undo.length > 80) undo.shift(); redo = [];
+  down = true; last = c; put(...c); draw();
+});
+cv.addEventListener('pointermove', e => {
+  if (!down) return; const c = cellAt(e); if (!c) return;
+  if (c[0] !== last[0] || c[1] !== last[1]) { line(last, c); last = c; draw(); }
+});
+['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { down = false; }));
+
+// 道具
+function setTool(t) {
+  tool = t; ['Pen', 'Erase', 'Pan'].forEach(n => $('t' + n).classList.toggle('on', n.toLowerCase() === t));
+  view.classList.toggle('pan', t === 'pan');
+}
+$('tPen').onclick = () => setTool('pen');
+$('tErase').onclick = () => setTool('erase');
+$('tPan').onclick = () => setTool('pan');
+$('tGhost').onclick = () => { ghost = !ghost; $('tGhost').classList.toggle('on', ghost); draw(); };
+$('tUndo').onclick = () => { if (!undo.length) return; redo.push(layer.join('')); layer = undo.pop().split(''); draw(); };
+$('tRedo').onclick = () => { if (!redo.length) return; undo.push(layer.join('')); layer = redo.pop().split(''); draw(); };
+$('tIn').onclick = () => { cell = Math.min(40, cell + 3); draw(); };
+$('tOut').onclick = () => { cell = Math.max(4, cell - 3); draw(); };
+
+$('pal').innerHTML = PAL.map(([k, c, n]) => `<button class="sw${k === cur ? ' on' : ''}" data-k="${k}" aria-label="${n}"><i style="background:${c}"></i><span>${n}</span></button>`).join('');
+$('pal').onclick = e => {
+  const b = e.target.closest('.sw'); if (!b) return;
+  cur = b.dataset.k; document.querySelectorAll('.sw').forEach(s => s.classList.toggle('on', s === b));
+  if (tool !== 'pen') setTool('pen');
+};
+$('presets').innerHTML = PRE.map(n => `<button type="button">${n}</button>`).join('');
+$('presets').onclick = e => { if (e.target.tagName === 'BUTTON') { $('nm').value = e.target.textContent; preview(); } };
+$('nm').oninput = preview;
+
+// 保存
+function msg(t) { $('msg').textContent = t; }
+function renderList() {
+  const L = $('list'); L.innerHTML = '';
+  $('empty').hidden = saved.length > 0;
+  saved.forEach(f => {
+    const b = document.createElement('button'); b.className = 'card' + (f.id === editingId ? ' on' : '');
+    const c = document.createElement('canvas'); c.width = c.height = 180;
+    const d = document.createElement('div'); d.textContent = f.name || '名前なし';
+    b.append(c, d); L.append(b);
+    paintPrev(c, (f.px || '').padEnd(W * H, '.').slice(0, W * H).split('').map(ch => COL[ch] ? ch : '.'));
+    b.onclick = () => open(f);
+  });
+}
+function open(f) {
+  undo.push(layer.join('')); redo = [];
+  layer = (f.px || '').padEnd(W * H, '.').slice(0, W * H).split('').map(ch => COL[ch] ? ch : '.');
+  editingId = f.id; $('nm').value = f.name || '';
+  msg(`「${f.name}」をひらいたよ。描きかえて保存すると上書き。`);
+  $('conf').innerHTML = '';
+  const del = document.createElement('button'); del.className = 't warn'; del.textContent = 'この顔を消す'; del.style.marginTop = '8px';
+  del.onclick = () => askDelete(f); $('conf').append(del);
+  draw(); renderList();
+}
+function askDelete(f) {
+  const box = document.createElement('div'); box.className = 'confirm';
+  const p = document.createElement('div'); p.textContent = `「${f.name}」を消す？もどせないよ。`;
+  const r = document.createElement('div'); r.className = 'row'; r.style.marginTop = '8px';
+  const y = document.createElement('button'); y.className = 't warn'; y.textContent = '消す';
+  const n = document.createElement('button'); n.className = 't sub'; n.textContent = 'やめる';
+  r.append(y, n); box.append(p, r); $('conf').innerHTML = ''; $('conf').append(box);
+  n.onclick = () => { $('conf').innerHTML = ''; };
+  y.onclick = async () => {
+    try { await db.doc('faces/' + f.id).delete(); if (editingId === f.id) editingId = null; msg('消したよ。'); }
+    catch (e) { msg('消せなかった：' + (e.code || e.message)); }
+    $('conf').innerHTML = '';
+  };
+}
+$('save').onclick = async () => {
+  const name = $('nm').value.trim();
+  if (!name) { msg('名前を入れてね（下のボタンからも選べるよ）'); $('nm').focus(); return; }
+  if (!db) { msg('いまは保存できない場所で開いているみたい。'); return; }
+  const id = editingId || ('f' + Date.now().toString(36));
+  $('save').disabled = true;
+  try {
+    await db.doc('faces/' + id).set({ name, px: layer.join(''), x0: X0, y0: Y0, w: W, h: H, updatedAt: new Date().toISOString() });
+    editingId = id; msg(`「${name}」を保存したよ。`); renderList();
+  } catch (e) { msg('保存できなかった：' + (e.code || e.message)); }
+  $('save').disabled = false;
+};
+$('neu').onclick = () => {
+  undo.push(layer.join('')); redo = [];
+  layer = new Array(W * H).fill('.'); editingId = null; $('nm').value = ''; $('conf').innerHTML = '';
+  msg('まっさらにしたよ。「もどす」で元にもどせる。'); draw(); renderList();
+};
+
+async function start() {
+  await loadImgs();
+  baseData = pixels(baseImg);
+  const gd = pixels(ghostImg); ghostMask = new Array(W * H).fill(false);
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const i = ((Y0 + y) * 256 + X0 + x) * 4;
+    ghostMask[y * W + x] = gd[i] !== baseData[i] || gd[i + 1] !== baseData[i + 1] || gd[i + 2] !== baseData[i + 2];
+  }
+  try {
+    const d = JSON.parse(localStorage.getItem('facedraw.draft') || 'null');
+    if (d && d.px && d.px.length === W * H) { layer = d.px.split(''); editingId = d.id || null; $('nm').value = d.nm || ''; }
+  } catch (e) {}
+  fit();
+  new ResizeObserver(() => { if (!down) { const c = Math.max(8, Math.floor(view.clientWidth / W)); if (cell < c) { cell = c; draw(); } } }).observe(view);
+  renderList();
+  const t = setTimeout(() => { if (!db) msg('保存の準備に時間がかかってるみたい。描くことはできるよ。'); }, 10000);
+  db = await window.claude?.use?.('db').catch(() => null) ?? null;
+  clearTimeout(t);
+  if (!db) { msg('ここでは保存できないみたい。描くことはできるよ。'); return; }
+  db.collection('faces').onSnapshot(s => {
+    saved = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => (a.updatedAt || '') < (b.updatedAt || '') ? 1 : -1);
+    renderList();
+  }, e => msg('一覧を読めなかった：' + e.code));
+}
+start();
+}
+</script>
