@@ -19,15 +19,14 @@ h1{font-size:26px;line-height:1.2;margin:0 0 4px;font-weight:700}
 .wrap{display:grid;gap:14px;max-width:1100px}
 @media(min-width:860px){.wrap{grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);align-items:start}}
 .panel{background:var(--panel);border:2px solid var(--line);border-radius:12px;padding:12px}
-#view{overflow:auto;border-radius:8px;background:#2b2420;max-height:62svh;touch-action:none}
-#view.pan{touch-action:pan-x pan-y}
-#cv{display:block;image-rendering:pixelated;margin:auto}
+#view{overflow:auto;border-radius:8px;background:#2b2420;height:min(52svh,420px);touch-action:none;display:flex}
+#cv{display:block;image-rendering:pixelated;margin:auto;flex:none}
 .row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
-.pal{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;margin-top:10px}
+.pal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px 5px;margin-top:10px}
 .sw{border:0;background:none;padding:0;cursor:pointer;font:inherit;color:var(--ink)}
-.sw i{display:block;height:40px;border-radius:8px;border:2px solid #0003}
+.sw i{display:block;height:36px;border-radius:8px;border:2px solid #0003}
 .sw.on i{outline:3px solid var(--sel);outline-offset:2px}
-.sw span{display:block;font-size:12px;line-height:1.2;margin-top:4px;white-space:nowrap}
+.sw span{display:block;font-size:11px;line-height:1.2;margin-top:4px;white-space:nowrap}
 .tools{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin-top:10px}
 button.t{min-height:44px;border-radius:10px;border:0;background:var(--btn);color:#fff;font:inherit;font-size:15px;font-weight:700;padding:4px 6px;cursor:pointer}
 button.t:active{background:var(--btn2)}
@@ -54,7 +53,7 @@ h2{font-size:17px;margin:0 0 6px}
 </style>
 
 <h1>相棒の顔をかく</h1>
-<p class="lead">目と口を消した顔に、マスをタップして描いてね。色はもとの絵と同じ色だけ。はみ出たところは「うごかす」で見られるよ。</p>
+<p class="lead">目と口を消した顔に、マスをタップして描いてね。色はもとの絵と同じ色だけ。2本の指でつまむと大きく・小さく、2本指でずらすと動かせるよ。</p>
 
 <div class="wrap">
   <section class="panel">
@@ -63,7 +62,7 @@ h2{font-size:17px;margin:0 0 6px}
     <div class="tools">
       <button class="t on" id="tPen">ペン</button>
       <button class="t" id="tErase">けしごむ</button>
-      <button class="t" id="tPan">うごかす</button>
+      <button class="t" id="tFit">ぜんたい</button>
       <button class="t" id="tGhost">もとの目</button>
       <button class="t sub" id="tUndo">もどす</button>
       <button class="t sub" id="tRedo">すすむ</button>
@@ -106,9 +105,18 @@ const BASE = "%%BASE%%", GHOST = "%%GHOST%%";
 const X0 = 128, Y0 = 126, W = 56, H = 36;          // 描ける場所（256×256の顔の中）
 const PCX = 60, PCY = 40, PCS = 180;               // 見え方の切り出し
 const PAL = [
-  ['k', '#161c2e', '線'], ['s', '#efe1ab', 'はだ'], ['d', '#c8a876', 'かげ'], ['w', '#fffce7', '白'],
-  ['m', '#782c34', '口の中'], ['t', '#e27068', 'した'], ['p', '#e49682', 'ほっぺ'], ['r', '#d6403a', '赤'],
-  ['b', '#7ec4ec', 'なみだ'], ['B', '#4a8ccc', '青'], ['y', '#fad454', '金'], ['g', '#6e78aa', 'どんより']
+  // 1行目：線とはだ（もとの絵の色）
+  ['k', '#161c2e', '線'], ['K', '#3e4052', 'うす線'], ['s', '#efe1ab', 'はだ'], ['l', '#faf3d4', 'はだ明'],
+  ['d', '#c8a876', 'かげ'], ['D', '#a6835a', 'こいかげ'], ['w', '#fffce7', '白'],
+  // 2行目：口・ほっぺの赤系
+  ['m', '#782c34', '口の中'], ['M', '#9e2b2e', 'こい赤'], ['r', '#d6403a', '赤'], ['t', '#e27068', 'した'],
+  ['p', '#e49682', 'ほっぺ'], ['P', '#f3bba6', 'うす桃'], ['o', '#e8894a', 'だいだい'],
+  // 3行目：記号に使う色（金・緑・青）
+  ['y', '#fad454', '金'], ['e', '#a9c25a', '黄緑'], ['n', '#5f8f4e', '緑'], ['b', '#7ec4ec', 'なみだ'],
+  ['B', '#4a8ccc', '青'], ['h', '#688091', 'フード'], ['H', '#7fa4af', '空色'],
+  // 4行目：どんより・髪（もとの絵の色）
+  ['g', '#6e78aa', 'どんより'], ['v', '#8a6aa8', 'むらさき'], ['a', '#977b6b', '髪'], ['A', '#5e5455', '髪こい'],
+  ['c', '#474144', '髪くろ'], ['C', '#ada081', '髪明'], ['x', '#8e8a86', '灰色']
 ];
 const COL = Object.fromEntries(PAL.map(p => [p[0], p[1]]));
 const PRE = ['ふつう','にっこり','大よろこび','てれ','だいすき','びっくり','ガーン','こまった','かなしい','なき','ぷんすか','ふふん','ウインク','ほっこり','ねむい','ぽかん'];
@@ -185,32 +193,59 @@ function line(a, b) {
   let err = dx + dy;
   for (;;) { put(x0, y0); if (x0 === x1 && y0 === y1) break; const e2 = 2 * err; if (e2 >= dy) { err += dy; x0 += sx; } if (e2 <= dx) { err += dx; y0 += sy; } }
 }
-cv.addEventListener('pointerdown', e => {
-  if (tool === 'pan') return;
-  const c = cellAt(e); if (!c) return;
-  e.preventDefault(); cv.setPointerCapture(e.pointerId);
-  undo.push(layer.join('')); if (undo.length > 80) undo.shift(); redo = [];
-  down = true; last = c; put(...c); draw();
+const pts = new Map(); let pinch = null, strokeStart = null;
+function mid() { const [a, b] = [...pts.values()]; return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2, d: Math.hypot(a.x - b.x, a.y - b.y) || 1 }; }
+function zoomAt(newCell, cx0, cy0, ux, uy) {   // ux,uy：指の下にあったマスの位置（マス単位）
+  newCell = Math.max(3, Math.min(48, Math.round(newCell)));
+  if (newCell !== cell) { cell = newCell; draw(); }
+  const r = cv.getBoundingClientRect();
+  view.scrollLeft += r.left + ux * cell - cx0; view.scrollTop += r.top + uy * cell - cy0;
+}
+view.addEventListener('pointerdown', e => {
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  try { view.setPointerCapture(e.pointerId); } catch (_) {}
+  if (pts.size === 1) {
+    const c = cellAt(e); if (!c) return;
+    strokeStart = layer.join(''); down = true; last = c;
+    put(...c); draw();
+  } else if (pts.size === 2) {
+    if (down && strokeStart) { layer = strokeStart.split(''); }   // 2本目の指が来たら、1本目で描いた分は取り消す
+    down = false; strokeStart = null;
+    const m = mid(), r = cv.getBoundingClientRect();
+    pinch = { d: m.d, cell, ux: (m.x - r.left) / cell, uy: (m.y - r.top) / cell };
+    draw();
+  }
 });
-cv.addEventListener('pointermove', e => {
+view.addEventListener('pointermove', e => {
+  if (!pts.has(e.pointerId)) return;
+  pts.set(e.pointerId, { x: e.clientX, y: e.clientY });
+  if (pinch && pts.size >= 2) { const m = mid(); zoomAt(pinch.cell * m.d / pinch.d, m.x, m.y, pinch.ux, pinch.uy); return; }
   if (!down) return; const c = cellAt(e); if (!c) return;
   if (c[0] !== last[0] || c[1] !== last[1]) { line(last, c); last = c; draw(); }
 });
-['pointerup', 'pointercancel'].forEach(t => cv.addEventListener(t, () => { down = false; }));
-
+function lift(e) {
+  pts.delete(e.pointerId);
+  if (down && strokeStart && strokeStart !== layer.join('')) { undo.push(strokeStart); if (undo.length > 80) undo.shift(); redo = []; draw(); }
+  if (pts.size < 2) pinch = null;
+  down = false; strokeStart = null;
+}
+['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => view.addEventListener(t, lift));
+view.addEventListener('wheel', e => {   // パソコンではホイールで拡大
+  e.preventDefault(); const r = cv.getBoundingClientRect();
+  zoomAt(cell * (e.deltaY < 0 ? 1.15 : 1 / 1.15), e.clientX, e.clientY, (e.clientX - r.left) / cell, (e.clientY - r.top) / cell);
+}, { passive: false });
 // 道具
 function setTool(t) {
-  tool = t; ['Pen', 'Erase', 'Pan'].forEach(n => $('t' + n).classList.toggle('on', n.toLowerCase() === t));
-  view.classList.toggle('pan', t === 'pan');
+  tool = t; ['Pen', 'Erase'].forEach(n => $('t' + n).classList.toggle('on', n.toLowerCase() === t));
 }
 $('tPen').onclick = () => setTool('pen');
 $('tErase').onclick = () => setTool('erase');
-$('tPan').onclick = () => setTool('pan');
+$('tFit').onclick = () => { cell = Math.max(3, Math.floor(view.clientWidth / W)); draw(); view.scrollLeft = view.scrollTop = 0; };
 $('tGhost').onclick = () => { ghost = !ghost; $('tGhost').classList.toggle('on', ghost); draw(); };
 $('tUndo').onclick = () => { if (!undo.length) return; redo.push(layer.join('')); layer = undo.pop().split(''); draw(); };
 $('tRedo').onclick = () => { if (!redo.length) return; undo.push(layer.join('')); layer = redo.pop().split(''); draw(); };
-$('tIn').onclick = () => { cell = Math.min(40, cell + 3); draw(); };
-$('tOut').onclick = () => { cell = Math.max(4, cell - 3); draw(); };
+$('tIn').onclick = () => { cell = Math.min(48, cell + 3); draw(); };
+$('tOut').onclick = () => { cell = Math.max(3, cell - 3); draw(); };
 
 $('pal').innerHTML = PAL.map(([k, c, n]) => `<button class="sw${k === cur ? ' on' : ''}" data-k="${k}" aria-label="${n}"><i style="background:${c}"></i><span>${n}</span></button>`).join('');
 $('pal').onclick = e => {
@@ -291,7 +326,6 @@ async function start() {
     if (d && d.px && d.px.length === W * H) { layer = d.px.split(''); editingId = d.id || null; $('nm').value = d.nm || ''; }
   } catch (e) {}
   fit();
-  new ResizeObserver(() => { if (!down) { const c = Math.max(8, Math.floor(view.clientWidth / W)); if (cell < c) { cell = c; draw(); } } }).observe(view);
   renderList();
   const t = setTimeout(() => { if (!db) msg('保存の準備に時間がかかってるみたい。描くことはできるよ。'); }, 10000);
   db = await window.claude?.use?.('db').catch(() => null) ?? null;
