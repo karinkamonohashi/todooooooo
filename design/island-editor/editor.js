@@ -522,9 +522,9 @@ function drawUIInner(o, c, alpha) {
     const st = styleOf(o), size = o.ts || (st && (st.ts[curDev()] || st.ts.phone)) || 32, lines = String(o.text).split('\n'), lh = size * 1.35, pad = o.pad ?? (c.virtual ? 0 : Math.max(16, size * 0.6));
     ctx.save(); ctx.globalAlpha = alpha; ctx.font = fontCss(o.font || (st && st.font) || S.font || APP.font, size); ctx.fillStyle = o.tc || (st && st.tc) || c.tc || '#4a3527'; ctx.textBaseline = 'middle';
     ctx.textAlign = o.ta === 'left' ? 'left' : 'center'; const tx = o.ta === 'left' ? b.x + pad : b.x + b.w / 2;
-    let ty = b.y + b.h / 2 - ((lines.length - 1) * lh) / 2 - (c.bar ? 0 : size * 0.06);
+    let ty = b.y + b.h / 2 - ((lines.length - 1) * lh) / 2 - (c.bar ? 0 : size * 0.06) + (APPMODE && APPMODE.textDy ? APPMODE.textDy(o, b.h) : 0); // ボタンの絵は下にふちがあるので、字は「面」のまんなかへ
     const fam = o.font || (st && st.font) || S.font || APP.font, thick = APPMODE && APPMODE.boldUme && fam === 'umeboshi'; // うめぼしは線が細いので、同じ色の細い線を重ねて少し太く
-    if (thick) { ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.05; ctx.strokeStyle = ctx.fillStyle; }
+    if (thick) { ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.03; ctx.strokeStyle = ctx.fillStyle; }
     for (const ln of lines) { const mw = Math.max(10, b.w - pad * (o.ta === 'left' ? 1 : 2)); if (thick) ctx.strokeText(ln, tx, ty, mw); ctx.fillText(ln, tx, ty, mw); ty += lh; }
     ctx.restore();
   }
