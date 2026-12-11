@@ -254,7 +254,7 @@ function from(name) { return deep(tplOf(name).objs); }
 const byU = (objs, uid) => objs.find((o) => o.uid === uid);
 function shift(list, dx, dy, tag) { return list.map((o) => ({ ...deep(o), x: o.x + dx, y: o.y + dy, uid: tag ? o.uid + '-' + tag : o.uid })); }
 function setOn(o, on, arg) { if (!o) return o; o.on = on; if (arg !== undefined) o.arg = arg; delete o.link; return o; }
-const SEL = (o, on) => { if (!o) return; const yellow = /yellow/.test(o.id); if (on && !yellow) { o.id = o.id.replace('blue', 'yellow'); o.st = 'body'; } if (!on && yellow) { o.id = o.id.replace('yellow', 'blue'); o.st = 'btn'; } };
+const SEL = (o, on) => { if (!o) return; const yellow = /yellow/.test(o.id); if (on && !yellow) { o.id = o.id.replace('blue', 'yellow'); o.st = 'body'; } if (!on && yellow) { o.id = o.id.replace('yellow', 'blue'); o.st = 'btn'; } if (o.text) o.tc = on ? '#4a3527' : '#fff'; }; // 黄色（選んでいる）は茶色の字、青緑は白い字
 
 /* ================= ページごとの中身 ================= */
 const PH = 1688;
@@ -385,6 +385,8 @@ function cardObjs(tpl, q, x, y, tag) {
   const sl = g('8gegj51'), gi = g('rcrool5'); sl.hide = 1; gi.id = GENRES[q.genre].face; gi.s = 0.72; gi.x = x + 345 / 2 - 92; gi.y = y + 222; // 依頼人の顔をまんなかに
   const li = g('86to8f4'); li.id = RES[GENRES[q.genre].res].icon; li.s = 0.62; li.y -= 4; g('j271x5c').x += 8;
   g('j271x5c').text = '×1～';
+  // カードは幅172pxと小さいので、字も一段小さく（13px）。★8つはカードの幅に収まる大きさに
+  ['tkdh01s', 'ypj5nj5', 'j271x5c', 'vgipp5n'].forEach((u) => { const x = g(u); if (x) Object.assign(x, { ts: 26, tsDone: 1 }); }); Object.assign(g('f07t87e'), { ts: 34, tsDone: 1 }); g('tkdh01s').w += 16; g('j271x5c').w += 16;
   g('vgipp5n').text = q.later ? `${(q.laterFrom || '').slice(5).replace('-', '/')}から` : q.due === 'date' ? mdw(q.date) : q.due === 'by' ? `${md(q.by)}まで` : q.due === 'week' ? `毎週 ${daysTxt(q.days)}` : DUE[q.due].name;
   list.forEach((o) => setOn(o, 'card', q.id));
   if (dark) list.push(setOn(mk('ui-tbtn-round-red', x + 260, y + 444, { ...BANG, uid: 'bang-' + tag }), 'card', q.id));
@@ -408,10 +410,14 @@ function buildBoard() {
   if (off) { out.push(setOn(mk('ui-paper', 90, 470, { w: 600, h: 230, text: '', uid: 'restSign' }), 'locked'), setOn(mk(FACE.calm, 110, 500, { s: 0.55, uid: 'restSignF' }), 'locked'), setOn(TXT(250, 490, 410, 190, '今日はおやすみの日。\nクエストもおやすみ。\n相棒は家でのんびり中。', { st: 'body', uid: 'restSignT' }), 'locked')); }
   if (tab === 'later' && !list.length) out.push(TXT(60, 560, 660, 200, 'また今度の箱は、からっぽ。\nできなかったクエストは、\nここでのんびり待っています。', { st: 'body', tc: '#f3e7c4', uid: 'empty' }));
   // 上のあいた所に「クエストを書く」「メモ帳」（スクロールしなくても押せる）
-  out.push(setOn(mk('ui2-btn3-blue', 24, 306, { w: 232, h: 74, text: 'クエストを書く', st: 'btn', ts: 28, tsDone: 1, uid: 'topWrite' }), 'write'));
-  out.push(setOn(mk('ui2-btn3-blue', 274, 306, { w: 232, h: 74, text: 'メモ帳', st: 'btn', uid: 'topNote' }), 'go', 'メモ帳'));
+  out.push(setOn(mk('ui2-btn3-blue', 24, 306, { w: 286, h: 72, text: 'クエストを書く', st: 'btn', uid: 'topWrite' }), 'write'));
+  out.push(setOn(mk('ui2-btn3-blue', 328, 306, { w: 200, h: 72, text: 'メモ帳', st: 'btn', uid: 'topNote' }), 'go', 'メモ帳'));
+  // 上のボタン6つ：左右24・すきま18のマス目にそろえる。字はどれも14px（長い「クエストを書く」も字が幅の7割に収まる）
+  Object.assign(rest, { x: 546, w: 210 });
+  out.forEach((o) => { const r1 = ['3drscuh', 'qj09llt', 'xtier77'].includes(o.uid), r2 = ['vfvevm8', 'topWrite', 'topNote'].includes(o.uid); if (r1 || r2) Object.assign(o, { y: r1 ? 210 : 302, h: 80, ts: 28, tsDone: 1 }); }); // 高さ80：字のまわりに少しゆとり
   const foot = byU(tpl, 'uno2lxj'); foot.y = 349 + boardH + 4;
   foot.text = tab === 'later' ? '日付が変わってもできなかったクエストは、ここで休みます。\nいつでも今日にもどせます。' : tab === 'week' ? '日にちを決めたクエストと、毎週のクエスト。\nその日になると「受注中」に出てきます。' : 'しめきりのあるクエストは、終わるまでここに並びます。\nしめきりが近いものほど上に。';
+  foot.ts = 26; foot.tsDone = 1; // 下の説明は1行26字あるので13px
   out.push(foot); setScreens('掲示板', foot.y + foot.h + 40);
   return out;
 }
@@ -472,7 +478,7 @@ function buildPaper() {
   const X = 62, Y = 150, W = 656, cx = X + W / 2, G = GENRES[q.genre], R = RES[G.res];
   const due = q.later ? `また今度（${(q.laterFrom || '').slice(5).replace('-', '/')}から）` : dueLong(q);
   const clears = st.log.filter((l) => l.qid === q.id).length;
-  const rows = [['拾えるもの', `${R.name} ×1～（相棒の気分しだい）`, R.icon], ['期限', due], ['書いた日', q.created ? `${+q.created.slice(5, 7)}月${+q.created.slice(8)}日` : '—']];
+  const rows = [['拾えるもの', `${R.name} ×1～`, R.icon], ['期限', due], ['書いた日', q.created ? `${+q.created.slice(5, 7)}月${+q.created.slice(8)}日` : '—']];
   if (q.due === 'week' && !q.later) rows.push(['曜日', [...daysTxt(q.days)].join('・') || '—']);
   if (clears) rows.push(['これまで', `${clears}回クリア`]);
   const ml = q.memo ? memoLines(q.memo, 20) : [], showM = ml.length > 0 && !ed, MH = showM ? 70 + ml.length * 42 + 20 : 0; // メモは昔のクエストに残っている時だけ見せる（新しくは書かない）
@@ -633,6 +639,14 @@ function buildWrite() {
     }
     if (sub.length) { const SUB = Math.max(...sub.map((x) => x.y + (x.h || 64))) - by0 + 24; o.forEach((x) => { if (x.uid === 'wotzo18') x.h += SUB; else if (x.y >= by0) x.y += SUB; }); o.push(...sub); }
   }
+  { // 「いつ？」の4つは2つずつ2段に（1つ75pxだと「～までに」「くり返す」がふちぎりぎり）
+    const row = ['pqqrqhe', '4bxiewg', 'q3pzusc', 'dueW'].map((u) => byU(o, u)), y0 = row[0].y, DY = 80 + 12 + 8;
+    o.forEach((x) => { if (row.includes(x)) return; if (x.uid === 'wotzo18') x.h += DY; else if (x.y > y0 + 20) x.y += DY; });
+    row.forEach((b, i) => Object.assign(b, { x: 70 + (i % 2) * 325, y: y0 + Math.floor(i / 2) * (80 + 12), w: 315, h: 80 }));
+    const P = E.PAGES.find((p) => p.name === 'クエストを書く'); setScreens('クエストを書く', P.screens.phone * PH - 60 + DY);
+  }
+  { // 「どれくらい大変そう？（あとで変えられる）」は1行に入りきらないので、（ ）は小さく後ろに
+    const lab = byU(o, '1e6c9at'); if (lab && /（あとで変えられる）/.test(lab.text)) { lab.text = 'どれくらい大変そう？'; o.push(TXT(lab.x + 380, lab.y, 260, lab.h, 'あとで変えられるよ', { st: 'small', ts: 24, tsDone: 1, tc: '#7a6450', ta: 'left', pad: 0, uid: 'labNote' })); } }
   return o;
 }
 
@@ -726,15 +740,15 @@ function buildShop() {
     rows.push(pp, nm, bt);
     const pl = priceList(it.price);
     if (it.note) rows.push(TXT(80, y + 74, 440, 32, it.note, { st: 'small', ts: 24, ta: 'left', uid: 'nt' + i }));
-    pl.forEach(([k, n], j) => { const a = deep(ic), b = deep(qt); a.id = RES[k].icon; a.x += j * 120; b.x += j * 120; b.text = '×' + n; a.uid += j; b.uid += j; rows.push(a, b); });
+    pl.forEach(([k, n], j) => { const a = deep(ic), b = deep(qt); a.id = RES[k].icon; a.x += j * 120; b.x += j * 120; b.text = '×' + n; b.w = Math.max(b.w || 0, 90); a.uid += j; b.uid += j; rows.push(a, b); });
     if (!it.note && !pl.length) rows.push(TXT(80, y + 74, 200, 32, 'ただ', { st: 'small', ta: 'left', uid: 'free' + i }));
     if (pl.length && !canPay(it.price)) bt.alpha = 0.55;
     y += 150;
   });
   out.push(...rows);
-  if (st.shopTab === 'reward') { out.push(setOn(mk('ui2-btn3-blue', 234, y + 10, { w: 320, h: 96, text: '＋ ごほうびを足す', st: 'btn', uid: 'addR' }), 'addReward')); y += 130; }
+  if (st.shopTab === 'reward') { out.push(setOn(mk('ui2-btn3-blue', 180, y + 10, { w: 420, h: 96, text: '＋ ごほうびを足す', st: 'btn', uid: 'addR' }), 'addReward')); y += 130; }
   const note = deep(byU(tpl, 'okke4so')), nt = deep(byU(tpl, 'aesumq8')); note.y = y + 20; nt.y = note.y + 55;
-  nt.text = st.shopTab === 'reward' ? 'ごほうびと値段は、自分で決められます。\n名前をタップすると直せます。' : '飾りを買うと、島のどこかに置かれます。'; nt.h = 80; nt.y = note.y + 35;
+  nt.text = st.shopTab === 'reward' ? 'ごほうびと値段は、自分で決められます。\n名前をタップすると直せます。' : '飾りを買うと、島のどこかに置かれます。'; nt.h = 80; nt.y = note.y + 35; nt.ts = 32; nt.tsDone = 1;
   out.push(note, nt);
   const bottom = note.y + note.h + 40; setScreens('ショップ', bottom);
   const n = Math.ceil(bottom / 1350); const bgs = []; for (let k = 0; k < n; k++) bg.forEach((o) => bgs.push({ ...deep(o), y: o.y + k * 1350, uid: o.uid + k }));
@@ -1132,6 +1146,8 @@ load(); rollover(); st.quests.forEach((q) => { if (!q.created) q.created = st.to
 window.ISE_APP = {
   peace: true,
   boldUme: true, // うめぼしを少し太く（読みやすさ）
+  // ボタンの字の高さ：絵の「面」（上のふちと、下の厚みのあいだ）のまんなかに。横長ボタンは64の高さのうち 10～40 が面、押した絵は4下がる
+  textDy(o, h) { if (/^ui2-btn3-pressed/.test(o.id)) return (29 / 64 - 0.5) * h; if (/^ui2-btn3/.test(o.id)) return (25 / 64 - 0.5) * h; if (/^ui2-btn9/.test(o.id)) return -0.05 * h; return 0; },
   // 水色のボタンを少し暗い青緑に：白い字との差 2倍 → 約4.3倍（基準の4.5倍近く）。色あいはそのまま、明るさだけ下げる
   tint(CAT, IMG) {
     const ids = CAT.filter((c) => /^ui2-btn.*-blue$/.test(c.id)), byImg = new Map(), add = (src, x, y, w, h) => { if (!byImg.has(src)) byImg.set(src, []); byImg.get(src).push([x, y, w, h]); };
