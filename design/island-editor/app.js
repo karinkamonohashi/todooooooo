@@ -820,9 +820,11 @@ const BUILD = { 'ホーム': buildHome, '掲示板': buildBoard, 'クエスト�
    11px 補足（凡例など）／12px 小さめ（表の名前・日付）／14px 本文・ボタン／16px 強め／18px 小見出し／22px 見出し／24px 大見出し。
    10px より小さくしない。24px より大きいのは★やタイトルなど、目立たせたい所だけ。
    うめぼし（手書き）の字は、同じ大きさでもふつうの字より1割ほど小さく見えるので、1段ずつ大きくして見た目をそろえる */
-const TYPE = [22, 24, 28, 32, 36, 44, 48], TYPE_UME = [24, 26, 32, 36, 40, 48, 54], STY = Object.fromEntries((TPL.app.styles || []).map((x) => [x.sid, x])), FONT0 = TPL.app.font;
+const BTN_INK = '#3a2a22', TYPE = [22, 24, 28, 32, 36, 44, 48], TYPE_UME = [24, 26, 32, 36, 40, 48, 54], STY = Object.fromEntries((TPL.app.styles || []).map((x) => [x.sid, x])), FONT0 = TPL.app.font;
 function fsz(t, font) { if (t > 50) return t; const i = t <= 22 ? 0 : t <= 26 ? 1 : t <= 30 ? 2 : t <= 33 ? 3 : t <= 38 ? 4 : t <= 46 ? 5 : 6; return (font === 'umeboshi' ? TYPE_UME : TYPE)[i]; }
-function typeScale(o) { if (!o.text || o.text === ' ' || o.tsDone) return; const S = STY[o.st]; o.ts = fsz(o.ts || (S && S.ts.phone) || 32, o.font || (S && S.font) || FONT0); o.tsDone = 1; }
+function typeScale(o) { if (!o.text || o.text === ' ' || o.tsDone) return; const S = STY[o.st];
+  if (/btn/.test(o.id) && /^#f/i.test(o.tc || (S && S.tc) || '')) o.stroke = BTN_INK; // 水色ボタンの白い字は、こげ茶のふちどりで読めるように（色の差 2倍 → 基準の4.5倍以上）
+  o.ts = fsz(o.ts || (S && S.ts.phone) || 32, o.font || (S && S.font) || FONT0); o.tsDone = 1; }
 function refresh() {
   const n = E.S.name, objs = (BUILD[n] ? BUILD[n]() : from(n)).concat(BUB, OV);
   objs.forEach(typeScale);
@@ -837,6 +839,16 @@ function go(name, opts = {}) { hideInput(); OV = []; BUB = []; clearTimeout(bubT
 
 /* ================= 押したとき ================= */
 function topOn(under) { for (let i = under.length - 1; i >= 0; i--) if (under[i].on) return under[i]; return null; }
+// 押せる範囲：見た目より広く。小さいボタンでも、まわり 44px 四方（＝88）までは指が届いたことにする（Apple の基準）
+const HIT = 88;
+function hitOn(under, p) {
+  const o = topOn(under); if (o && o.on !== 'noop') return o; if (!p) return o;
+  let best = null, bd = 1e9;
+  for (const x of E.S.objs) { if (x.hide || !x.on || x.on === 'noop' || (OV.length && !OV.includes(x) && !x.fix)) continue; const b = E.box(x); if (!b) continue;
+    const py = x.fix ? p.y - E.scroll : p.y, gx = Math.max(0, (HIT - b.w) / 2), gy = Math.max(0, (HIT - b.h) / 2);
+    const dx = Math.max(b.x - p.x, 0, p.x - (b.x + b.w)), dy = Math.max(b.y - py, 0, py - (b.y + b.h)); if (dx > gx || dy > gy) continue;
+    const d = dx * dx + dy * dy; if (d < bd) { bd = d; best = x; } }
+  return best || o; }
 // 相棒をタップ：窓をひらく／つぎのことば。窓をタップ：つぎ、最後まで読んだら閉じる
 function talkStep() { if (homeI < homeLines.length - 1) { homeI++; keepOpen(); } else closeTalk(); refresh(); }
 function talk(_, o) {
@@ -1119,11 +1131,11 @@ window.ISE_APP = {
   need: new Set([...TPL.pages.flatMap((P) => P.objs.map((o) => o.id)), ...DECOS.map((d) => d.id), 'dead', 'res-m', 'res-w', 'res-g']),
   ready(api) { E = api; go('ホーム'); requestAnimationFrame(applyAnims); if (st.music) document.addEventListener('pointerdown', () => Music.set(true), { once: true }); setInterval(() => st.music && Music.set(true), 60000); // 時間帯が変わったら曲も変わる
     setInterval(() => { if (rollover()) { homeLines = []; if (E.S.name === 'ホーム') refresh(); } }, 60e3); },
-  down(under) { const o = topOn(under); if (o && /btn|tbtn/.test(o.id)) E.press(o); },
+  down(under, p) { const o = hitOn(OV.length ? under.filter((x) => OV.includes(x) || x.fix) : under, p); if (o && /btn|tbtn/.test(o.id)) E.press(o); },
   up(tap) { setTimeout(() => E.press(null), 110); if (!tap) return; Click.load();
     if (homeOpen && !OV.length && E.S.name === 'ホーム') { Click.play(); return talkStep(); } // 会話中は、どこを押しても次へ
     hideInput(); // 書きかけの入力は、どこを押してもまず確定（スマホは画面を押しても入力欄が閉じないことがある）
-    const under = OV.length ? tap.under.filter((o) => OV.includes(o) || o.fix) : tap.under, o = topOn(under); if (!o) return; const f = ACT[o.on]; if (f) { if (o.on !== 'noop') Click.play(); f(o.arg, o, tap.p); } },
+    const under = OV.length ? tap.under.filter((o) => OV.includes(o) || o.fix) : tap.under, o = hitOn(under, tap.p); if (!o) return; const f = ACT[o.on]; if (f) { if (o.on !== 'noop') Click.play(); f(o.arg, o, tap.p); } },
 };
 window.__todo = { get st() { return st; }, ACT, refresh, go, rollover, say, openMusic, get E() { return E; } };
 })();
