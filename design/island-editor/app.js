@@ -500,6 +500,7 @@ function buildPaper() {
   if (ed) add(TXT(cx - 170, Y + 514, 340, 262, '', { uid: 'pavE', ...dash }));
   add(mk(G.face, cx - 154, Y + 500, { s: 1.2, uid: 'pav' })); add(mk(R.icon, cx + 50, Y + 636, { s: 1.7, uid: 'plo' }));
   if (ed) { // さわったところを、その場で直す
+    if (q.genre !== 'rest') { const st0 = o.find((x) => x.uid === 'pst'); st0.text = ''; /* 色の下地だけ残す（直せる印） */ for (let n = 1; n <= 8; n++) add(TXT(cx - 288 + (n - 1) * 72, Y + 84, 72, 76, n <= q.star ? '★' : '☆', { tc: red, ts: 62, tsDone: 1, pad: 0, uid: 'pst' + n })).on = 'peStarN'; o.filter((x) => /^pst\d$/.test(x.uid)).forEach((x) => { x.arg = +x.uid.slice(3); }); } // ★は1つずつタップ
     const on = { pst: q.genre === 'rest' ? 'noop' : 'peStar', prb: 'peDue', prbE: 'peDue', pti: 'peTitle', pav: 'peGenre', plo: 'peGenre', pavE: 'peGenre' };
     o.forEach((x) => { if (on[x.uid]) setOn(x, on[x.uid]); });
   }
@@ -617,13 +618,21 @@ function buildWrite() {
     B.x = bx; B.y = by; B.h = GH; B.id = on ? 'ui2-btn9-yellow' : 'ui2-btn9-blue'; I.id = GENRES[k].icon; I.x = bx + 16; I.y = by + 20; I.s = 0.9; T.x = bx + 72; T.y = by + 18; T.w = 122; T.h = 64; T.text = GENRES[k].name; T.st = on ? 'body' : 'btn'; T.ts = GENRES[k].name.length > 3 ? 22 : 28;
     [B, I, T].forEach((x) => o.push(setOn(x, 'genre', k))); });
   setScreens('クエストを書く', 1470 + extra + 170);
-  [['dagppp2', 2, '余裕'], ['0zkgayb', 4, 'ふつう'], ['xdrayam', 6, 'がんばる'], ['gs5a272', 8, '大仕事']].forEach(([u, s, n]) => { const b = byU(o, u); SEL(b, draft.star === s || draft.star === s - 1); b.text = `${n}  ★${s}`; setOn(b, 'star', s); });
-  const sr = byU(o, '2vi7ae5'); sr.text = starsTxt(draft.star); setOn(sr, 'fineDraft');
+  { // 大変さ：★が本体（上に大きく、1つずつタップできる）。「余裕・ふつう…」は★を早く選ぶためのおまけ（下に小さく）
+    const P = ['dagppp2', '0zkgayb', 'xdrayam', 'gs5a272'].map((u) => byU(o, u)), sr = byU(o, '2vi7ae5'), y0 = P[0].y, oldEnd = sr.y + sr.h, tc = '#c4473a';
+    sr.hide = 1;
+    o.push(mk('ui-paper', 70, y0, { w: 640, h: 104, uid: 'starBox' }));
+    for (let n = 1; n <= 8; n++) o.push(setOn(TXT(86 + (n - 1) * 76, y0 + 12, 76, 80, n <= draft.star ? '★' : '☆', { tc, ts: 60, tsDone: 1, pad: 0, uid: 'sc' + n }), 'starPick', n));
+    [[2, '余裕'], [4, 'ふつう'], [6, 'がんばる'], [8, '大仕事']].forEach(([v, nm], i) => { const b = P[i]; SEL(b, draft.star === v || draft.star === v - 1); Object.assign(b, { x: 70 + (i % 2) * 325, y: y0 + 122 + Math.floor(i / 2) * 70, w: 315, h: 60, text: `${nm}  ★${v}`, ts: 24, tsDone: 1 }); setOn(b, 'star', v); });
+    const D = y0 + 122 + 70 + 60 - oldEnd; // 下にずらす分
+    o.forEach((x) => { if (x.uid === 'wotzo18') x.h += D; else if (x.y >= oldEnd - 4 && !P.includes(x) && x !== sr && !/^sc\d$|^starBox$/.test(x.uid)) x.y += D; });
+  }
   const chk = byU(o, '6crdorm'); chk.text = draft.repeat ? '✓' : ''; setOn(chk, 'repeat'); setOn(byU(o, 'fb8m7z6'), 'repeat');
   const rl = byU(o, '1qdkmfb'); rl.text = draft.due === 'week' ? '毎週くり返す' : '毎日くり返す'; setOn(rl, 'repeat');
   if (draft.genre === 'rest') { // 休みに★はつけない：★の欄をたたんで、下をつめる
-    const lab = byU(o, '1e6c9at'), sr2 = byU(o, '2vi7ae5'), cut = 200;
+    const lab = byU(o, '1e6c9at'), sr2 = byU(o, '2vi7ae5'), cut = 216;
     ['dagppp2', '0zkgayb', 'xdrayam', 'gs5a272'].forEach((u) => (byU(o, u).hide = 1)); lab.text = '休みには、★をつけないよ'; sr2.hide = 1;
+    o.forEach((x) => { if (/^sc\d$|^starBox$|^labNote$/.test(x.uid)) x.hide = 1; });
     o.forEach((x) => { if (x.uid === 'wotzo18') x.h -= cut; else if (x.y > lab.y + 60 && !x.hide) x.y -= cut; });
     byU(o, 'prepo09').text = 'がんばらない時間も、\nちゃんと冒険だよ。';
   }
@@ -1015,6 +1024,7 @@ const ACT = {
   useTicket() { if (st.tickets < 1) return; modal({ title: 'おやすみ券', face: 'calm', text: '明日を「おやすみの日」に\nする？', buttons: [{ text: 'する', yellow: true }, { text: 'やめる' }], h: 520 }); modal.cur.done = (i) => { if (i === 0) { st.tickets--; st.nextRest = addDays(st.today, 1); save(); closeModal(); say('明日はおやすみね。\nたのしみ。', 'shy'); } else closeModal(); }; },
   clear: clearQuest,
   edit() { pe = deep(st.quests.find((x) => x.id === cur)); refresh(); E.S.objs.filter((o) => o.dash).forEach((o) => anim(o.uid, { alpha: [0, 1] }, 260)); },
+  peStarN(n) { pe.star = n; refresh(); pulse('pst' + n); },
   peStar(_, o, p) { pe.star = Math.max(1, Math.min(8, Math.ceil(((p.x - o.x) / o.w) * 8))); refresh(); pulse('pst'); },
   peTitle() { const b = E.S.objs.find((x) => x.uid === 'pti'); showInput(b, pe.title, (v) => { if (v) pe.title = v; refresh(); pulse('pti'); }, { pad: 0, ts: b.ts, ta: 'center', uid: 'pti', fit: true }); },
   peDue() {
@@ -1058,6 +1068,7 @@ const ACT = {
   wday(i) { const a = draft.days || (draft.days = []); const j = a.indexOf(i); if (j >= 0) { if (a.length > 1) a.splice(j, 1); } else a.push(i); refresh(); }, // 1つ以上
   genre(k) { if (k === 'rest') draft.star = 0; else if (!draft.star) draft.star = usualStar(); draft.genre = k; refresh(); },
   star(s) { draft.star = s; refresh(); },
+  starPick(n) { draft.star = n; refresh(); pulse('sc' + n); },
   fineDraft(_, o, p) { draft.star = Math.max(1, Math.min(8, Math.ceil(((p.x - o.x) / o.w) * 8))); refresh(); },
   repeat() { draft.repeat = !draft.repeat; if (draft.repeat && draft.due === 'today') draft.due = 'daily'; if (!draft.repeat && draft.due === 'daily') draft.due = 'today'; refresh(); },
   post,
