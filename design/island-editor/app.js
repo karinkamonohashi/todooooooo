@@ -645,9 +645,9 @@ function buildWrite() {
     if (draft.due === 'date' || draft.due === 'by') { const k = draft.due === 'date' ? draft.date : draft.by, n = leftDays(k);
       sub.push(TXT(80, by0, 640, 44, draft.due === 'date' ? 'いつやる？' : 'いつまでに？', { st: 'small', ta: 'left', uid: 'dtL' }));
       sub.push(setOn(mk('ui2-btn3-blue', 70, by0 + 50, { w: 110, h: 72, uid: 'dtP' }), 'dstep', -1), setOn(mk('ui-icon08', 105, by0 + 64, { s: 0.6, uid: 'dtPi' }), 'dstep', -1));
-      sub.push(mk('ui-paper', 196, by0 + 46, { w: 388, h: 80, text: `${mdw(k)}${draft.due === 'by' ? 'まで' : ''}`, st: 'h2', ts: 32, uid: 'dtV' }));
+      sub.push(setOn(mk('ui-paper', 196, by0 + 46, { w: 388, h: 80, text: `${mdw(k)}${draft.due === 'by' ? 'まで' : ''}`, st: 'h2', ts: 32, uid: 'dtV' }), 'calWrite'));
       sub.push(setOn(mk('ui2-btn3-blue', 600, by0 + 50, { w: 110, h: 72, uid: 'dtN' }), 'dstep', 1), setOn(mk('ui-icon07', 635, by0 + 64, { s: 0.6, uid: 'dtNi' }), 'dstep', 1));
-      sub.push(TXT(80, by0 + 132, 640, 36, n <= 0 ? '今日' : n === 1 ? 'あした' : `あと${n}日`, { st: 'small', ts: 24, tc: '#7a6450', uid: 'dtN2' }));
+      sub.push(TXT(80, by0 + 132, 640, 36, `${n <= 0 ? '今日' : n === 1 ? 'あした' : `あと${n}日`}　・　日にちをタップでカレンダー`, { st: 'small', ts: 24, tsDone: 1, tc: '#7a6450', uid: 'dtN2' }));
     } else if (draft.due === 'someday') {
       sub.push(TXT(80, by0, 640, 80, '日にちは決めずに、「予定」のいちばん下に\n置いておくよ。思い立ったらいつでも。', { st: 'small', ts: 24, tsDone: 1, tc: '#7a6450', ta: 'left', pad: 0, uid: 'sdN' }));
     } else if (dueNow === 'rep') {
@@ -799,7 +799,36 @@ function modal({ title, text, face, buttons, input, h }) {
   OV.forEach((o) => { if (o.uid !== 'ovDim') anim(o.uid, { sc: [0.92, 1], alpha: [0, 1] }, 180); }); anim('ovDim', { alpha: [0, 1] }, 180);
   refresh();
 }
-function closeModal() { hideInput(); OV = []; modal.cur = null; refresh(); }
+function closeModal() { hideInput(); OV = []; modal.cur = null; cal = null; refresh(); }
+
+/* ================= カレンダーから日にちをえらぶ ================= */
+// 「いつやる？」「いつまでに？」：月のカレンダーをひらいて、日にちをタップ。今日より前はえらべない
+let cal = null; // { obj, f, ym:'YYYY-MM' }
+function calOpen(obj, f) { cal = { obj, f, ym: obj[f].slice(0, 7) }; calDraw(true); }
+function calDraw(first) {
+  const { obj, f, ym } = cal, [Y, M] = ym.split('-').map(Number), first1 = new Date(Y, M - 1, 1), days = new Date(Y, M, 0).getDate(), lead = first1.getDay(), rows = Math.ceil((lead + days) / 7);
+  const CW = 88, CH = 84, X0 = 82, H = 300 + rows * CH + 130, y0 = Math.round((PH - H) / 2) - 40, minYm = st.today.slice(0, 7);
+  OV = [mk('ui-text', 0, 0, { w: 780, h: PH, dim: 'rgba(24,16,12,.55)', fix: 1, uid: 'ovDim', on: 'noop' }), mk('ui-paper', 50, y0, { w: 680, h: H, fix: 1, uid: 'ovP', on: 'noop' })];
+  OV.push(mk('ui-ribbon-yellow', 150, y0 - 50, { w: 480, h: 112, text: f === 'by' ? 'いつまでに？' : 'いつやる？', st: 'h2', fix: 1, uid: 'ovT' }));
+  const hy = y0 + 92, canBack = ym > minYm;
+  OV.push(setOn(mk('ui2-btn3-blue', 82, hy, { w: 110, h: 72, fix: 1, uid: 'calP', alpha: canBack ? 1 : 0.35 }), canBack ? 'calMon' : 'noop', -1), setOn(mk('ui-icon08', 117, hy + 14, { s: 0.6, fix: 1, uid: 'calPi', alpha: canBack ? 1 : 0.35 }), canBack ? 'calMon' : 'noop', -1));
+  OV.push(TXT(200, hy, 380, 72, `${Y}年${M}月`, { st: 'h2', ts: 40, tsDone: 1, fix: 1, uid: 'calM' }));
+  OV.push(setOn(mk('ui2-btn3-blue', 588, hy, { w: 110, h: 72, fix: 1, uid: 'calN' }), 'calMon', 1), setOn(mk('ui-icon07', 623, hy + 14, { s: 0.6, fix: 1, uid: 'calNi' }), 'calMon', 1));
+  const wy = hy + 92;
+  [...WD].forEach((w, i) => OV.push(TXT(X0 + i * CW, wy, CW, 44, w, { st: 'small', ts: 28, tsDone: 1, tc: i === 0 ? '#b83a2e' : i === 6 ? '#3a6a9e' : '#7a6450', fix: 1, uid: 'calW' + i })));
+  const gy = wy + 54;
+  for (let d = 1; d <= days; d++) {
+    const i = lead + d - 1, x = X0 + (i % 7) * CW, y = gy + Math.floor(i / 7) * CH, k = `${Y}-${p2(M)}-${p2(d)}`, past = k < st.today, sel = k === obj[f], today = k === st.today;
+    if (sel) OV.push(mk('ui2-btn3-yellow', x + 2, y + 6, { w: CW - 4, h: CH - 12, fix: 1, uid: 'calS' }));
+    if (today) OV.push(TXT(x, y + CH - 30, CW, 26, '今日', { st: 'small', ts: 22, tsDone: 1, pad: 0, tc: sel ? '#4a3527' : '#b83a2e', fix: 1, uid: 'calTd' }));
+    OV.push(setOn(TXT(x, y - (today ? 8 : 0), CW, CH, String(d), { st: 'body', ts: 34, tsDone: 1, pad: 0, tc: past ? '#c9b89a' : sel ? '#4a3527' : (i % 7) === 0 ? '#b83a2e' : (i % 7) === 6 ? '#3a6a9e' : '#4a3527', fix: 1, uid: 'calD' + d }), past ? 'noop' : 'calDay', k));
+  }
+  const by = gy + rows * CH + 20;
+  OV.push(TXT(82, by, 616, 40, `いまは ${mdw(obj[f])}${f === 'by' ? 'まで' : ''}`, { st: 'small', ts: 26, tsDone: 1, tc: '#7a6450', fix: 1, uid: 'calNow' }));
+  OV.push(setOn(mk('ui2-btn3-blue', 265, by + 50, { w: 250, h: 76, text: 'やめる', st: 'btn', fix: 1, uid: 'calX' }), 'calClose'));
+  if (first) { OV.forEach((o) => { if (o.uid !== 'ovDim') anim(o.uid, { sc: [0.92, 1], alpha: [0, 1] }, 180); }); anim('ovDim', { alpha: [0, 1] }, 180); }
+  refresh();
+}
 
 /* ================= 文字を入れる（画面の上に本物の入力欄を重ねる） ================= */
 const inp = () => document.getElementById('appInput');
@@ -1032,10 +1061,7 @@ const ACT = {
     modal({ title: 'いつ？', buttons: opts.map(([t], i) => ({ text: t, sel: i === now })), h: 620 });
     modal.cur.done = (i) => { setDue(pe, opts[i][1]); closeModal(); pulse('prb'); if (pe.due === 'date' || pe.due === 'by') setTimeout(() => ACT.peDate(), 50); else if (pe.due === 'week') setTimeout(() => ACT.peDays(), 50); };
   },
-  peDate() { const f = pe.due === 'date' ? 'date' : 'by';
-    modal({ title: pe.due === 'date' ? 'いつやる？' : 'いつまでに？', text: `${mdw(pe[f])}${f === 'by' ? 'まで' : ''}`, buttons: [{ text: '1日まえ' }, { text: '1日あと' }, { text: 'できた', wide: true }], h: 480 });
-    modal.cur.done = (i) => { if (i < 2) { const v = addDays(pe[f], i ? 1 : -1); if (v >= st.today) pe[f] = v; ACT.peDate(); } else { closeModal(); pulse('prb'); } };
-  },
+  peDate() { calOpen(pe, pe.due === 'date' ? 'date' : 'by'); },
   peGenre() {
     modal({ title: 'ジャンル', buttons: GKEYS.map((k) => ({ text: GENRES[k].name, sel: k === pe.genre })), h: 520 });
     modal.cur.done = (i) => { pe.genre = GKEYS[i]; if (pe.genre === 'rest') pe.star = 0; else if (!pe.star) pe.star = usualStar(); closeModal(); pulse('pst'); pulse('pav'); pulse('plo'); pulse('prb'); };
@@ -1068,6 +1094,10 @@ const ACT = {
   wday(i) { const a = draft.days || (draft.days = []); const j = a.indexOf(i); if (j >= 0) { if (a.length > 1) a.splice(j, 1); } else a.push(i); refresh(); }, // 1つ以上
   genre(k) { if (k === 'rest') draft.star = 0; else if (!draft.star) draft.star = usualStar(); draft.genre = k; refresh(); },
   star(s) { draft.star = s; refresh(); },
+  calWrite() { calOpen(draft, draft.due === 'date' ? 'date' : 'by'); },
+  calMon(n) { const [y, m] = cal.ym.split('-').map(Number), d = new Date(y, m - 1 + n, 1); cal.ym = `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; calDraw(); },
+  calDay(k) { cal.obj[cal.f] = k; const ed = cal.obj === pe; closeModal(); if (ed) pulse('prb'); },
+  calClose() { closeModal(); },
   starPick(n) { draft.star = n; refresh(); pulse('sc' + n); },
   fineDraft(_, o, p) { draft.star = Math.max(1, Math.min(8, Math.ceil(((p.x - o.x) / o.w) * 8))); refresh(); },
   repeat() { draft.repeat = !draft.repeat; if (draft.repeat && draft.due === 'today') draft.due = 'daily'; if (!draft.repeat && draft.due === 'daily') draft.due = 'today'; refresh(); },
