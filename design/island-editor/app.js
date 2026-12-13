@@ -36,12 +36,20 @@ const p2 = (n) => String(n).padStart(2, '0');
 const keyOf = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate())}`;
 const parse = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (k, n) => { const d = parse(k); d.setDate(d.getDate() + n); return keyOf(d); };
-const todayKey = () => { const d = new Date(Date.now() - DAY_START * 3600e3); d.setDate(d.getDate() + ((st && st.dayOff) || 0)); return keyOf(d); };
+/* 時計：アプリの「いま」はぜんぶここから。本番はほんとうの時刻。デモ（お試し版）は、設定から時間を進めたり早送りしたりできる */
+const DEMO = true; // お試し版。本番では false にする（デモの時計と、お試し用のボタンが消える）
+const CLK = (() => { try { return (DEMO && JSON.parse(localStorage.getItem('todo.clock'))) || {}; } catch (e) { return {}; } })(); // off：ずらし（ms）／sp：速さ／a：速さを変えたときの本当の時刻
+const nowMs = () => { const n = Date.now(), d = ((st && st.dayOff) || 0) * 864e5; return DEMO ? n + d + (CLK.off || 0) + (n - (CLK.a || n)) * ((CLK.sp || 1) - 1) : n + d; };
+const now = () => new Date(nowMs());
+function clkSet(dMs, sp) { const g = nowMs() - ((st && st.dayOff) || 0) * 864e5, n = Date.now(); CLK.off = g + (dMs || 0) - n; CLK.a = n; if (sp) CLK.sp = sp; try { localStorage.setItem('todo.clock', JSON.stringify(CLK)); } catch (e) {} }
+function clkReal() { CLK.off = 0; CLK.sp = 1; CLK.a = 0; try { localStorage.removeItem('todo.clock'); } catch (e) {} }
+const todayKey = () => keyOf(new Date(nowMs() - DAY_START * 3600e3));
 const weekOf = (k) => { const d = parse(k); d.setDate(d.getDate() - d.getDay()); return keyOf(d); };
 const WD = '日月火水木金土';
 const daysTxt = (a) => (a && a.length ? a.slice().sort().map((i) => WD[i]).join('') : ''); // 曜日の指定（例：火木）
 const todayWd = () => parse(st.today).getDay();
-const hourNow = () => new Date().getHours();
+const hourNow = () => now().getHours();
+const hourF = () => { const d = now(); return d.getHours() + d.getMinutes() / 60; }; // 19.5 ＝ 19:30
 
 /* ================= 状態（この端末に保存） ================= */
 const LS = 'todo.state';
@@ -138,13 +146,13 @@ function rollover() {
 const FACE = { goblin: 'ui-face-goblin', normal: 'ui-face-normal', smile: 'ui-face-smile', calm: 'ui-face-calm', wow: 'ui-face-wow', worry: 'ui-face-worry', shy: 'ui-face-shy' };
 const L = (t, f = 'normal') => ({ t, f });
 // 会話：1つの「話」は何行かのセリフ（相棒とゴブリンのかけあいもある）。最近話したものは、しばらく出さない
-const season = () => { const m = new Date().getMonth() + 1; return m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn'; };
+const season = () => { const m = now().getMonth() + 1; return m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn'; };
 function pickFresh(talks) {
   st.heard = st.heard || []; const fresh = talks.filter((x) => !st.heard.includes(x[0].t)), t = pick(fresh.length ? fresh : talks);
   st.heard.push(t[0].t); if (st.heard.length > 24) st.heard.shift(); save(); return t;
 }
 function greet() {
-  const h = hourNow(), t = st.today, open = boardList('today').length, wd = new Date().getDay(), y = st.days[st.days.length - 2];
+  const h = hourNow(), t = st.today, open = boardList('today').length, wd = now().getDay(), y = st.days[st.days.length - 2];
   const hi = h >= 4 && h < 10 ? [L('おはよう。\nよく眠れたかな？', 'smile'), L('おはよ。\n今日の空、いい色だよ。', 'smile'), L('ふあ……おはよう。\nボクもいま起きたとこ。', 'calm'), L('おはよう。\nまずは、お水いっぱいね。', 'smile')]
     : h < 17 ? [L('やあ。ひと息つこう。', 'smile'), L('いらっしゃい。\nちょっと休憩？', 'smile'), L('やっほー。\n島は今日も平和だよ。', 'smile'), L('お昼ごはん、\nちゃんと食べた？', 'smile')]
     : h < 22 ? [L('おかえり。\n今日もおつかれさま。', 'smile'), L('おかえり。\n夕焼け、見えた？', 'calm'), L('おつかれさま。\nここでは、ゆっくりしてね。', 'calm'), L('おかえりー。\n待ってたよ。', 'shy')]
@@ -196,10 +204,16 @@ function chatter() {
     [L('この前、ゴブリンくんが\nひつじに追いかけられてた。', 'smile'), G('……あれは、作戦だ。')],
     [L('ゴブリンくんって、\n名前あるのかな。', 'calm'), G('……ある。\n……ないしょだ。')],
   ];
+  // お客さん：ゴブリンの話は、ゴブリンがいるときだけ。ほかのお客さんが来ていたら教える
+  const vi = visitNow();
+  if (!vi || vi.k !== 'gob') for (let i = a.length - 1; i >= 0; i--) if (a[i].some((l) => l.f === 'goblin' || /ゴブリン/.test(l.t))) a.splice(i, 1);
+  if (vi && vi.k !== 'gob') a.push([L(`いま、${vi.name}が
+来てるよ。`, 'smile')], [L(`${vi.name}、
+あいさつしてみたら？`, 'smile')]);
   // 季節
   const se = season();
   if (se === 'winter') a.push([L('さむいね。\nあったかくしてる？', 'calm')], [L('冬の朝の空気って、\nキンってするよね。', 'calm')], [L('雪、ふるかな。\nふったら雪だるま作ろ。', 'smile')]);
-  if (new Date().getMonth() === 11) a.push([L('もうすぐ、今年も\nおしまいだね。', 'calm'), L('今年もおつかれさま。\nほんとに。', 'shy')]);
+  if (now().getMonth() === 11) a.push([L('もうすぐ、今年も\nおしまいだね。', 'calm'), L('今年もおつかれさま。\nほんとに。', 'shy')]);
   if (se === 'spring') a.push([L('お花、\nさきはじめたね。', 'smile')], [L('ぽかぽかで、\nねむくなっちゃう。', 'calm')]);
   if (se === 'summer') a.push([L('あついね……\n日かげにいこ。', 'calm')], [L('海、きらきらしてる。', 'smile')]);
   if (se === 'autumn') a.push([L('葉っぱの色が、\nかわってきたね。', 'calm')], [L('おいもの季節だね。\n焼きいも食べたい。', 'smile')]);
@@ -240,6 +254,78 @@ function meta() {
   if ((st.opens || 0) >= 4) a.push(L(`今日これで${st.opens}回目だね。\n会いに来てくれたの？`, 'shy'));
   return a;
 }
+/* ================= 相棒のくらし（時間ごとの「いまやってること」） =================
+   相棒は、こちらと同じ時間を生きている。ギターを1時間練習するなら、その1時間はギターの話。
+   where：island＝島にいる（その場でやっている）／home＝家の中（島にはいない。家をタップすると声だけ）
+   busy：0 ふつうに話せる／1 ちょっと手がはなせない／2 集中している・寝ている（すぐ返事が短くなる）
+   start：はじめたころ　mid：とちゅう　end：おわりごろ　short：何度も話しかけたとき　quiet：もっと話しかけたとき
+   days を書くと、その曜日だけ（0＝日〜6＝土）。上から順に見て、最初に合ったもの。どれにも合わない時間は「ひま」 */
+const LIFE = [
+  { k: 'sleep', from: 0, to: 6.5, where: 'home', busy: 2, name: 'ねてる', mark: 'Zzz',
+    start: [L('（家の中から）\n「……もう、ねるね……」', 'calm')], mid: [L('……\n（返事がない。ねているみたい）', 'calm'), L('「……むにゃ。\nスープ、おかわり……」', 'calm')], end: [L('「……ん……\nもうすぐ朝……？」', 'calm')],
+    short: [L('「……ぐう」', 'calm'), L('（寝がえりの音がした）', 'calm')], quiet: [L('……\n（ぐっすりねている）', 'calm')] },
+  { k: 'coffee', from: 6.5, to: 7.5, where: 'island', busy: 0, name: '朝のコーヒー', mark: '～',
+    start: [L('おはよ。いま、お湯わかしてる。', 'calm')], mid: [L('朝のコーヒー、\nいちばんすきな時間。', 'smile'), L('きみも、なにか\nあったかいの飲んだ？', 'smile')], end: [L('よし、目がさめてきた。', 'smile')],
+    short: [L('ん？\nコーヒーのむ？', 'smile'), L('ふー、ふー。\n（さましている）', 'calm')], quiet: [L('……\n（湯気をながめている）', 'calm')] },
+  { k: 'bread', from: 10, to: 11, days: [2, 4, 6], where: 'home', busy: 1, name: 'パン作り',
+    start: [L('（家の中から）\n「いまからパン焼くよー」', 'smile')], mid: [L('「いまパン生地\nこねてるの。あとでね」', 'smile'), L('（パンを焼く、\nいいにおいがする）', 'calm')], end: [L('「焼けたー！\nあとでひとつあげる」', 'smile')],
+    short: [L('「手がこなだらけなの～」', 'shy'), L('「もうちょっと\nまってて～」', 'smile')], quiet: [L('（コトコト……\nいそがしそう）', 'calm')] },
+  { k: 'nap', from: 13, to: 13.75, where: 'island', busy: 2, name: 'おひるね', mark: 'Zzz',
+    start: [L('ふあ……\nちょっとだけ、ねるね。', 'calm')], mid: [L('……すぅ……\n（木かげでねている）', 'calm')], end: [L('……ん。\nよくねた。', 'calm')],
+    short: [L('……むにゃ。', 'calm')], quiet: [L('……\n（起きる気配はない）', 'calm')] },
+  { k: 'knit', from: 15, to: 16, where: 'island', busy: 1, name: '編みもの', mark: '…',
+    start: [L('編みもの、つづきやろっと。', 'smile')], mid: [L('いま、マフラーの\nいいところなの。', 'smile'), L('ひと目、ふた目……\nあ、まちがえた。', 'shy')], end: [L('今日はここまで。\nちょっと長くなったよ。', 'smile')],
+    short: [L('ん、ちょっと待って。\nいま数えてるの。', 'calm'), L('ひと目、ふた目……', 'calm')], quiet: [L('……\n（目を数えるのに夢中）', 'calm')] },
+  { k: 'guitar', from: 19, to: 20, where: 'island', busy: 2, name: 'ギター練習', mark: '♪',
+    start: [L('よし、ギター練習するか。', 'smile'), L('今日も1時間、\nがんばるぞ。', 'smile')], mid: [L('いまFのコード。\n指がつりそう……', 'shy'), L('ここのところ、\nなんかいも間違えるの。', 'calm'), L('ちょっとずつ、\n音がきれいになってきた。', 'smile')], end: [L('ふー、1時間やった。\nちょっとうまくなった気がする。', 'smile')],
+    short: [L('ん？ いま弾いてる。', 'calm'), L('あとちょっとだけ\n練習させて。', 'shy')], quiet: [L('……♪\n（聞こえてないみたい）', 'calm'), L('♪～\n（夢中で弾いている）', 'calm')] },
+  { k: 'read', from: 22, to: 23, where: 'island', busy: 1, name: '読書', mark: '…',
+    start: [L('ねる前に、\nちょっと本よも。', 'calm')], mid: [L('いまね、旅のお話\nよんでるの。', 'smile'), L('この本の主人公、\nちょっときみに似てる。', 'shy')], end: [L('……ふあ。\nねむくなってきた。', 'calm')],
+    short: [L('ん……いいところ。', 'calm'), L('あと1ページだけ。', 'shy')], quiet: [L('……\n（本に夢中）', 'calm')] },
+  { k: 'bed', from: 23, to: 24, where: 'island', busy: 1, name: 'ねるじゅんび', mark: 'Zzz',
+    start: [L('そろそろ、ねる\nじゅんびしよっかな。', 'calm')], mid: [L('きみも、\nあったかくしてねてね。', 'calm')], end: [L('おやすみ。\nまたあしたね。', 'calm')],
+    short: [L('……ねむい。', 'calm')], quiet: [L('……\n（うとうとしている）', 'calm')] },
+];
+const lifeDay = (x) => !x.days || x.days.includes(now().getDay());
+function lifeNow() { const h = hourF(); return LIFE.find((x) => lifeDay(x) && h >= x.from && h < x.to) || null; }
+const lifePhase = (x) => { const r = (hourF() - x.from) / (x.to - x.from); return r < 0.2 ? 'start' : r > 0.85 ? 'end' : 'mid'; };
+// 話しかけた回数（本当の時間で10分のあいだ）。人は、何度も話しかけられたら返事が短くなる
+let talkLog = [];
+function talkN() { const n = Date.now(); talkLog = talkLog.filter((t) => n - t < 10 * 60e3); talkLog.push(n); return talkLog.length; }
+const BUSY_AT = [[5, 8], [3, 6], [3, 5]]; // busy ごとに［短くなる回数, だまる回数］
+function lifeLines(x, n) {
+  const [a, b] = BUSY_AT[x.busy];
+  if (n >= b) return [pick(x.quiet)];
+  if (n >= a) return [pick(x.short)];
+  return [pick(x[lifePhase(x)])];
+}
+// ひまなとき：何度も話しかけると、だんだん短く
+const FREE_SHORT = [L('ん？', 'smile'), L('なあに？', 'smile'), L('ふふ。\nどうしたの？', 'shy'), L('……ボクの顔、\nなにかついてる？', 'shy')];
+const FREE_QUIET = [L('……\n（ぼーっと空を見ている）', 'calm'), L('……\n（鼻歌をうたっている）', 'calm'), L('……\n（ひつじを数えている）', 'calm')];
+
+/* ================= お客さん（曜日と時間で、島に来るキャラが変わる） =================
+   いつもゴブリンがいた場所に来る。days：曜日、from〜to：時間。上から順に見て、最初に合ったもの。だれもいない時間もある */
+const VISIT = [
+  { k: 'fisher', id: 'u-pawn-yellow', name: '釣り人さん', days: [0], from: 6, to: 15, stay: 1 },
+  { k: 'monk', id: 'u-monk-purple', name: '旅の修道士さん', days: [2], from: 10, to: 17 },
+  { k: 'archer', id: 'u-archer-yellow', name: '弓使いさん', days: [4], from: 8, to: 16 },
+  { k: 'merchant', id: 'u-pawn-red', name: '行商人さん', days: [5], from: 18, to: 23, stay: 1, anim: 'idle_gold' },
+  { k: 'barrel', id: 'gob-barrel-purple', name: 'たるの中のだれか', days: [6], from: 10, to: 20, stay: 1, anim: 'peek' },
+  { k: 'gob', id: 'gob-torch-blue', name: 'ゴブリンくん', days: [0, 1, 2, 3, 4, 5], from: 9, to: 21, s: 0.8 },
+];
+function visitNow() { const h = hourF(), wd = now().getDay(); return VISIT.find((v) => v.days.includes(wd) && h >= v.from && h < v.to) || null; }
+const V = (t) => L(t, 'normal');
+function visitLines(v) {
+  if (v.k === 'gob') return gobLines();
+  const lines = {
+    fisher: [[V('（釣り人さん）\n「しーっ。いま、くるところ」')], [V('（釣り人さん）\n「きのうは、ながぐつが釣れた」')], [V('（釣り人さん）\n「日曜は、ここの海がいちばん」'), L('毎週来てくれるんだよ。', 'smile')]],
+    monk: [[V('（修道士さん）\n「よい一日を。むりはせずに」')], [V('（修道士さん）\n「休むことも、つとめのうちです」')], [V('（修道士さん）\n「遠い町から歩いてきました」'), L('火曜日だけ、通るんだって。', 'calm')]],
+    archer: [[V('（弓使いさん）\n「的？ 今日は休み」')], [V('（弓使いさん）\n「この島、風がやさしいね」')], [V('（弓使いさん）\n「狙いは、ひとつずつ」'), L('クエストみたいだね。', 'smile')]],
+    merchant: [[V('（行商人さん）\n「金曜の夜だけ、店を出してるよ」')], [V('（行商人さん）\n「今日は、いい石が入ったんだ」')], [V('（行商人さん）\n「1週間おつかれさん」'), L('金曜の夜の、\nおたのしみなんだ。', 'smile')]],
+    barrel: [[V('（たるの中から）\n「……いない。だれもいない」')], [V('（たるが、ちょっとゆれた）')], [V('（たるの中から）\n「……土曜は、ここが落ちつく」'), L('……だれなんだろうね。', 'calm')]],
+  }[v.k];
+  return pickFresh(lines);
+}
 function reaction(star, q) {
   const a = { 2: ['さらっとできたね。いい調子。', '余裕の日も、あっていいよね。'], 3: ['ちゃんと終わらせたね。'], 4: ['ちゃんと終わらせたね。えらい。', 'ふつうにできるのが、いちばんすごい。'], 5: ['しっかりやったね。'], 6: ['がんばったね。見てたよ。', 'なかなかの大仕事だったね。'], 7: ['すごくがんばったね。'], 8: ['限界だったのに、\nちゃんとやったんだね。えらいよ。'] };
   const s = Math.max(1, Math.min(8, star)), list = a[s] || a[Math.round(s / 2) * 2] || ['おつかれさま。'];
@@ -271,7 +357,12 @@ function keepOpen() { clearTimeout(homeT); homeT = setTimeout(() => { homeOpen =
 function closeTalk() { clearTimeout(homeT); homeOpen = false; homeLines = []; }
 function nextLines() {
   const ib = st.inbox.shift(); if (ib) { save(); return inboxLines(ib); }
-  if (st.greeted !== st.today) { st.greeted = st.today; save(); return greet(); }
+  const n = talkN(), x = lifeNow();
+  // その日はじめて：あいさつ。何かしている最中なら、2つめはいまやっていることの話（寝ているときは、あいさつしない）
+  if (st.greeted !== st.today && !(x && x.busy === 2 && x.where === 'home')) { st.greeted = st.today; save(); const g = greet(); return x ? [g[0], pick(x[lifePhase(x)])] : g; }
+  if (x) return lifeLines(x, n);
+  if (n >= 7) return [pick(FREE_QUIET)];
+  if (n >= 4) return [pick(FREE_SHORT)];
   return pickFresh(chatter());
 }
 // ゴブリン：ほんとうは相棒の敵。無口だけど、ひょうきんでにくめない。たまに相棒がつっこむ
@@ -363,9 +454,20 @@ function buildHome() {
     const hb = E.box(house), p = E.w2s(hb.x + hb.w * 0.62, hb.y + hb.h * 0.12);
     o.push(setOn(mk('ui-paper', p.x - 90, p.y - 10, { w: 130, h: 80, text: 'Zzz', st: 'body', ts: 34, uid: 'zzz' }), 'house'));
   } else if (pawn) {
-    setOn(pawn, 'talk');
+    const x = lifeNow();
+    if (x && x.where === 'home') { // 家の中：島にはいない。家をタップすると声だけ
+      o = o.filter((y) => y !== pawn); setOn(house, 'house');
+      if (x.mark) { const hb = E.box(house), p = E.w2s(hb.x + hb.w * 0.62, hb.y + hb.h * 0.12); o.push(setOn(mk('ui-paper', p.x - 90, p.y - 10, { w: 130, h: 80, text: x.mark, st: 'body', ts: 34, uid: 'zzz' }), 'house')); }
+    } else {
+      setOn(pawn, 'talk');
+      if (x && x.busy) { pawn.act = 'stay'; pawn.anim = 'idle'; } // 何かしている最中は、その場で
+      if (x && x.mark) { const p = E.w2s(pawn.x, pawn.y); o.push(setOn(mk('ui-paper', p.x - 60, p.y - 190, { w: 110, h: 76, text: x.mark, st: 'body', ts: 32, uid: 'lifeMk' }), 'talk')); }
+    }
   }
-  const gob = byU(o, 'bc44le4'); if (gob) setOn(gob, 'gob');
+  // お客さん：いつもゴブリンがいた場所に、曜日と時間で来るキャラが変わる。だれもいない時間もある
+  const gob = byU(o, 'bc44le4'), v = visitNow();
+  if (gob && !v) o = o.filter((y) => y !== gob);
+  else if (gob) { gob.id = v.id; gob.uid = 'vis-' + v.k; gob.s = v.s || 0.9; if (v.stay) { gob.act = 'stay'; gob.anim = v.anim; } setOn(gob, 'gob'); }
   return o;
 }
 
@@ -925,8 +1027,8 @@ function talk(_, o) {
   openTalk(nextLines());
   refresh();
 }
-function houseTalk() { if (homeOpen) return talkStep(); openTalk([homeAwayLine()]); refresh(); }
-function gobTalk() { if (homeOpen) return talkStep(); openTalk(gobLines()); refresh(); }
+function houseTalk() { if (homeOpen) return talkStep(); openTalk(resting() ? [homeAwayLine()] : nextLines()); refresh(); } // おやすみの日／家の中で何かしている時間
+function gobTalk() { if (homeOpen) return talkStep(); const v = visitNow(); if (v) openTalk(visitLines(v)); refresh(); }
 function clearQuest() {
   const q = st.quests.find((x) => x.id === cur); if (!q) return;
   // ハンコ → クエストクリアの画面
@@ -1146,18 +1248,38 @@ function openMusic() {
 }
 function openSettings() {
   const lv = bondLv(), hearts = '♥'.repeat(lv) + '♡'.repeat(Math.max(0, BOND.length - lv));
-  modal({ title: '設定', text: `なかよし度　${hearts}\n日付は朝${DAY_START}時に変わります。`, buttons: [
-    { text: '音楽をえらぶ', wide: true }, { text: `押したときの音：${st.sfx === false ? 'なし' : 'あり'}`, wide: true }, { text: 'ふだんのことを答えなおす', wide: true },
-    { text: '次の日へ（お試し）', wide: true }, { text: 'お試しの記録を入れる', wide: true }, { text: 'はじめからにする', wide: true, red: true }, { text: '閉じる', wide: true, yellow: true }], h: 1000 });
+  const B = [['music', '音楽をえらぶ'], ['sfx', `押したときの音：${st.sfx === false ? 'なし' : 'あり'}`], ['job', 'ふだんのことを答えなおす']]
+    .concat(DEMO ? [['demo', 'デモ：時間をうごかす'], ['sample', 'お試しの記録を入れる']] : [], [['reset', 'はじめからにする'], ['close', '閉じる']]);
+  modal({ title: '設定', text: `なかよし度　${hearts}\n日付は朝${DAY_START}時に変わります。`, buttons: B.map(([k, text]) => ({ text, wide: true, red: k === 'reset', yellow: k === 'close' })), h: 1000 });
   modal.cur.done = (i) => {
-    if (i === 0) { closeModal(); return openMusic(); }
-    if (i === 1) { st.sfx = st.sfx === false; save(); closeModal(); return openSettings(); }
-    i--;
-    if (i === 1) { closeModal(); return askJob(); }
-    if (i === 2) { st.dayOff = (st.dayOff || 0) + 1; rollover(); homeLines = []; closeModal(); return go('ホーム'); }
-    if (i === 3) { sampleData(); closeModal(); return say('先月と今月に、お試しの記録を入れたよ。\n日誌で見てみて。', 'smile', 3000); }
-    if (i === 4) { closeModal(); modal({ title: 'はじめから', face: 'worry', text: '記録も島の飾りも\nぜんぶ消えるよ。いい？', buttons: [{ text: '消す', red: true }, { text: 'やめる' }], h: 520 }); modal.cur.done = (j) => { if (j === 0) { st = fresh(); rollover(); homeLines = []; closeModal(); go('ホーム'); } else closeModal(); }; return; }
+    const k = B[i][0];
+    if (k === 'music') { closeModal(); return openMusic(); }
+    if (k === 'sfx') { st.sfx = st.sfx === false; save(); closeModal(); return openSettings(); }
+    if (k === 'job') { closeModal(); return askJob(); }
+    if (k === 'demo') { closeModal(); return openDemo(); }
+    if (k === 'sample') { sampleData(); closeModal(); return say('先月と今月に、お試しの記録を入れたよ。\n日誌で見てみて。', 'smile', 3000); }
+    if (k === 'reset') { closeModal(); modal({ title: 'はじめから', face: 'worry', text: '記録も島の飾りも\nぜんぶ消えるよ。いい？', buttons: [{ text: '消す', red: true }, { text: 'やめる' }], h: 520 }); modal.cur.done = (j) => { if (j === 0) { st = fresh(); clkReal(); rollover(); homeLines = []; closeModal(); go('ホーム'); } else closeModal(); }; return; }
     closeModal();
+  };
+}
+// デモ：時間・曜日を動かして、相棒のくらしやお客さんを確かめる（本番にはない）
+function openDemo() {
+  const d = now(), x = lifeNow(), v = visitNow(), sp = CLK.sp || 1;
+  const t = `${d.getMonth() + 1}/${d.getDate()}（${WD[d.getDay()]}）${p2(d.getHours())}:${p2(d.getMinutes())}`;
+  modal({ title: 'デモ', text: `いま　${t}\n相棒　${x ? x.name : 'ひま'}\nお客さん　${v ? v.name : 'だれもいない'}\n速さ　${sp > 1 ? `早送り ×${sp}` : 'ふつう'}`, buttons: [
+    { text: '－1時間' }, { text: '＋1時間' }, { text: '＋10分' }, { text: '次の日へ' },
+    { text: sp > 1 ? 'ふつうの速さにする' : '早送り（1時間が1分）', wide: true }, { text: '話しかけた回数を0に', wide: true }, { text: '本当の時間にもどす', wide: true }, { text: '閉じる', wide: true, yellow: true }], h: 1000 });
+  modal.cur.done = (i) => {
+    const before = st.today;
+    if (i === 0) { clkSet(-3600e3); if (todayKey() < before) clkSet(3600e3); } // 前の日にはもどらない（記録がこわれないように）
+    if (i === 1) clkSet(3600e3);
+    if (i === 2) clkSet(600e3);
+    if (i === 3) { const n = now(), next = new Date(n.getFullYear(), n.getMonth(), n.getDate() + 1, 9, 0); clkSet(next - n); }
+    if (i === 4) clkSet(0, sp > 1 ? 1 : 60);
+    if (i === 5) { talkLog = []; tapCount = []; }
+    if (i === 6) { const g = now(), r = new Date(Date.now() + (st.dayOff || 0) * 864e5), dd = Math.round((new Date(g.getFullYear(), g.getMonth(), g.getDate()) - new Date(r.getFullYear(), r.getMonth(), r.getDate())) / 864e5); clkReal(); if (dd > 0) { CLK.off = dd * 864e5; clkSet(0, 1); } } // 進めた日にちはそのまま、時刻だけ本当に
+    if (i === 7) { closeModal(); return go('ホーム'); }
+    rollover(); homeLines = []; closeTalk(); closeModal(); openDemo();
   };
 }
 function sampleData() {
@@ -1219,14 +1341,17 @@ window.ISE_APP = {
       IMG[src] = cv; });
   }, // 村人がゴブリンをたおして肉にする動きはなし（ゴブリンも島の住人）
   pages: deep(TPL.pages), app: TPL.app,
-  need: new Set([...TPL.pages.flatMap((P) => P.objs.map((o) => o.id)), ...DECOS.map((d) => d.id), 'dead', 'res-m', 'res-w', 'res-g']),
+  need: new Set([...TPL.pages.flatMap((P) => P.objs.map((o) => o.id)), ...DECOS.map((d) => d.id), ...VISIT.map((v) => v.id), 'dead', 'res-m', 'res-w', 'res-g']),
   ready(api) { E = api; go('ホーム'); requestAnimationFrame(applyAnims); if (st.music) document.addEventListener('pointerdown', () => Music.set(true), { once: true }); setInterval(() => st.music && Music.set(true), 60000); // 時間帯が変わったら曲も変わる
-    setInterval(() => { if (rollover()) { homeLines = []; if (E.S.name === 'ホーム') refresh(); } }, 60e3); },
+    let lifeKey = ''; setInterval(() => { // 日付・相棒のくらし・お客さんが変わったら、ホームを描きなおす
+      const k = ((lifeNow() || {}).k || '') + '|' + ((visitNow() || {}).k || '');
+      if (rollover()) { homeLines = []; lifeKey = k; if (E.S.name === 'ホーム') refresh(); return; }
+      if (k !== lifeKey) { lifeKey = k; if (E.S.name === 'ホーム' && !homeOpen && !OV.length) refresh(); } }, 5e3); },
   down(under, p) { const o = hitOn(OV.length ? under.filter((x) => OV.includes(x) || x.fix) : under, p); if (o && /btn|tbtn/.test(o.id)) E.press(o); },
   up(tap) { setTimeout(() => E.press(null), 110); if (!tap) return; Click.load();
     if (homeOpen && !OV.length && E.S.name === 'ホーム') { Click.play(); return talkStep(); } // 会話中は、どこを押しても次へ
     hideInput(); // 書きかけの入力は、どこを押してもまず確定（スマホは画面を押しても入力欄が閉じないことがある）
     const under = OV.length ? tap.under.filter((o) => OV.includes(o) || o.fix) : tap.under, o = hitOn(under, tap.p); if (!o) return; const f = ACT[o.on]; if (f) { if (o.on !== 'noop') Click.play(); f(o.arg, o, tap.p); } },
 };
-window.__todo = { get st() { return st; }, ACT, refresh, go, rollover, say, openMusic, get E() { return E; } };
+window.__todo = { get st() { return st; }, ACT, clkSet, lifeNow, visitNow, nextLines, openDemo, now, refresh, go, rollover, say, openMusic, get E() { return E; } };
 })();
