@@ -330,6 +330,8 @@ function footRect(o) { const c = catOf(o.id), k = o.s || 1, w = c.fw * 0.36 * k,
 function walkable(x, y, L, swim, self) {
   const g = ground(x, y);
   if (g < 0 || (g === 0 && !swim)) return false;
+  // 体の横はば：足もとだけでなく左右も見る（羊が崖の面や高い所に体半分めりこまないように）
+  if (self) { const m = Math.min(26, catOf(self.id).fw * 0.2 * (self.s || 1)); for (const px of [x - m, x + m]) { const g2 = ground(px, y); if (g2 < 0 || (g2 === 0 && !swim) || (g2 !== SLOPE && g !== SLOPE && g2 !== g)) return false; } }
   if (x < 8 || y < 8 || x > islW() - 8 || y > islH() - 4) return false;
   for (const b of S.objs) { if (b === self || !catOf(b.id).block || !isOpen(b)) continue; const r = footRect(b); if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return false; }
   return true;
