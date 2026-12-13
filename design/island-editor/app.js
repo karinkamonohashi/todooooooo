@@ -326,6 +326,54 @@ function visitLines(v) {
   }[v.k];
   return pickFresh(lines);
 }
+/* ================= クエストを終えたとき、島の相棒がそのクエストについて話す =================
+   題名のことばを見て返す（辞書）。外には送らない。辞書にないときは題名を読んで、★に合わせて返す */
+const QW = [
+  [/レポート|課題|宿題|論文|提出|ゼミ|卒論|レジュメ/, [[L('レポート、おわったの？\n大変だったね。', 'wow'), L('頭つかうと、\nおなかすくよね。', 'smile')], [L('課題、えらい。\nほんとにえらい。', 'shy')]]],
+  [/テスト|試験|勉強|復習|予習|単語|暗記|過去問/, [[L('勉強したんだね。\nちゃんと積もってるよ。', 'smile')], [L('おぼえたこと、\nねる前にもう一回ね。', 'calm')]]],
+  [/皿|食器|洗い物/, [[L('お皿、ぴかぴか？\nボクも見たかった。', 'smile')], [L('洗いもの、\n地味にえらいやつ。', 'smile')]]],
+  [/洗濯|せんたく|干す|たたむ/, [[L('洗濯ものの、\nおひさまのにおい。すき。', 'smile')], [L('たたむまでが洗濯。\nえらい。', 'shy')]]],
+  [/掃除|そうじ|片付|片づ|整理|ゴミ|ごみ/, [[L('部屋がきれいだと、\nきもちもすっきりするね。', 'smile')], [L('片づけ、おつかれさま。\n島もきれいにしよっかな。', 'calm')]]],
+  [/料理|ごはん|ご飯|自炊|作る|弁当/, [[L('ごはん作ったの？\nなに作ったの？', 'wow'), L('いいな。\nボクも食べたい。', 'shy')]]],
+  [/買い物|かいもの|スーパー|買う/, [[L('買いもの、おかえり。\n重くなかった？', 'smile')]]],
+  [/病院|歯医者|通院|薬|検診/, [[L('病院、行けたんだね。\n行くまでがいちばんえらい。', 'shy')], [L('からだのこと、\nちゃんとしてえらいよ。', 'calm')]]],
+  [/電話|連絡|返信|メール|LINE|ライン/, [[L('連絡って、なんか\n腰が重いよね。', 'calm'), L('えらい。すごくえらい。', 'shy')]]],
+  [/ジム|筋トレ|運動|走|ラン|散歩|ストレッチ|ヨガ/, [[L('からだ、\nよろこんでるよ。', 'smile')], [L('動いたんだね。\nボクもいっしょに走りたい。', 'smile')]]],
+  [/風呂|ふろ|シャワー/, [[L('おふろ、えらい。\nほんとにえらい。', 'shy'), L('ぽかぽか？', 'smile')]]],
+  [/寝る|ねる|早寝|睡眠/, [[L('ちゃんとねるの、\nいちばん大事な冒険。', 'calm')]]],
+  [/仕事|会議|資料|ミーティング|打ち合わせ|メール対応|残業/, [[L('お仕事、おつかれさま。\nここでは肩の力ぬいてね。', 'calm')], [L('資料って、\n終わりが見えないよね。', 'calm'), L('おわらせたの、えらい。', 'smile')]]],
+  [/ギター|ピアノ|練習|楽器|歌/, [[L('練習したの？\nボクもいまギター練習中！', 'wow'), L('いっしょだね。', 'shy')]]],
+  [/本|読書|読む/, [[L('本、よんだの？\nこんどお話きかせて。', 'smile')]]],
+  [/水|みず/, [[L('お水、のんだ？\nえらい。', 'smile')]]],
+  [/休|やすむ|昼寝|ひるね|ゴロゴロ|ごろごろ/, [[L('ちゃんと休めたね。\nそれもクエスト。', 'calm')]]],
+  [/手続き|役所|書類|申請|振込|支払/, [[L('手続きって、\nめんどうだよね。', 'calm'), L('やりきったの、\nほんとにすごい。', 'wow')]]],
+  [/起きる|おきる|早起き/, [[L('起きれたんだね。\nおはよう、えらい。', 'smile')]]],
+];
+// 適当に書いた題名：短すぎる・同じ字のくり返し・ひらがな1〜2字・記号だけ
+const sloppy = (t) => { const s = t.replace(/\s/g, ''); return s.length <= 1 || /^(.)\1+$/.test(s) || /^[ぁ-んー]{1,2}$/.test(s) || /^[ｗwW笑!！?？.。、・ー〜~]+$/.test(s) || /^(やる|あれ|これ|なにか|なんか|とりあえず|てきとう|適当|test|てすと|テスト)$/.test(s); };
+const shortTitle = (t) => (t.length > 9 ? t.slice(0, 8) + '…' : t);
+function clearTalk(c) {
+  const t = c.title || '', same = st.log.filter((l) => l.title === t).length, m = QW.find(([re]) => re.test(t));
+  let a;
+  if (c.genre === 'rest') a = [L(`「${shortTitle(t)}」、\nゆっくりできた？`, 'calm')];
+  else if (sloppy(t)) a = [L(`「${shortTitle(t)}」……\nこれ、てきとうに書いたでしょ。`, 'smile'), L('でも、やったなら\nえらい。', 'shy')];
+  else if (m) a = deep(pick(m[1]));
+  else { const [ln, f] = reaction(c.star); a = [L(`「${shortTitle(t)}」、\nおわったんだね。`, 'smile'), L(ln, f)]; }
+  if (same >= 3 && c.genre !== 'rest') a.push(L(`これで${same}回目だね。\nつづいてるの、すごい。`, 'wow'));
+  if (c.star >= 7 && c.genre !== 'rest') a.push(L('大変だったでしょ。\nあとはゆっくりしてね。', 'calm'));
+  return a;
+}
+// いまの相棒のようすに合わせる（寝ていたら寝言、家の中なら声だけ、何かしていたら手を止めて）
+function clearLines() {
+  const list = st.cleared || []; st.cleared = []; save(); if (!list.length) return null;
+  const c = list[list.length - 1], x = lifeNow(), key = shortTitle(c.title || '');
+  if (x && (x.k === 'sleep' || x.k === 'nap')) return [L(`（寝言）\n「……${key}……えらい……」`, 'calm')];
+  let a = clearTalk(c);
+  if (list.length >= 2) a.unshift(L(`${list.length}つもやったんだね。\nおつかれさま。`, 'wow'));
+  if (x && x.where === 'home') a = [L(`（家の中から）\n「${key}、おわったの？\nえらいよー」`, 'smile')];
+  else if (x && x.busy) { const pre = { guitar: '（ギターの手を止めて）', knit: '（編みものの手を止めて）', read: '（本から顔を上げて）', bed: '（あくびしながら）' }[x.k]; if (pre) a[0] = L(pre + '\n' + a[0].t.replace(/\n/g, ''), a[0].f); }
+  return a;
+}
 function reaction(star, q) {
   const a = { 2: ['さらっとできたね。いい調子。', '余裕の日も、あっていいよね。'], 3: ['ちゃんと終わらせたね。'], 4: ['ちゃんと終わらせたね。えらい。', 'ふつうにできるのが、いちばんすごい。'], 5: ['しっかりやったね。'], 6: ['がんばったね。見てたよ。', 'なかなかの大仕事だったね。'], 7: ['すごくがんばったね。'], 8: ['限界だったのに、\nちゃんとやったんだね。えらいよ。'] };
   const s = Math.max(1, Math.min(8, star)), list = a[s] || a[Math.round(s / 2) * 2] || ['おつかれさま。'];
@@ -357,6 +405,7 @@ function keepOpen() { clearTimeout(homeT); homeT = setTimeout(() => { homeOpen =
 function closeTalk() { clearTimeout(homeT); homeOpen = false; homeLines = []; }
 function nextLines() {
   const ib = st.inbox.shift(); if (ib) { save(); return inboxLines(ib); }
+  const cl = !resting() && clearLines(); if (cl) return cl;
   const n = talkN(), x = lifeNow();
   // その日はじめて：あいさつ。何かしている最中なら、2つめはいまやっていることの話（寝ているときは、あいさつしない）
   if (st.greeted !== st.today && !(x && x.busy === 2 && x.where === 'home')) { st.greeted = st.today; save(); const g = greet(); return x ? [g[0], pick(x[lifePhase(x)])] : g; }
@@ -683,8 +732,8 @@ function buildClear() {
   lootT.text = `相棒のおみやげ（今日は${MOODS[clr.mood].name}）`;
   if (clr.loot) { coin.id = RES[clr.loot.r].icon; coinT.text = `${RES[clr.loot.r].name} ×${clr.loot.n}`; } else { coin.hide = 1; coinT.text = '今日は見つからなかった'; coinT.x = 110; coinT.w = 280; coinT.st = 'small'; }
   heart.id = 'ui-icon06'; bondT.text = `なかよし +${clr.bond}`;
-  av.id = FACE[clr.face]; say.text = clr.line + (clr.extra ? '\n' + clr.extra : '');
-  close.text = '閉じる';
+  av.id = FACE[clr.face]; say.text = clr.extra || 'おつかれさま！'; // くわしい話は、島にもどってから相棒がする
+  close.text = '島にもどる'; setOn(close, 'go', 'ホーム');
   // 「どれくらい大変だった？」は聞かない：質問と4つのボタンを消して、結果を上につめる
   const drop = new Set([qq, ...btns]), DY = -340;
   const out = o.filter((x) => !drop.has(x));
@@ -1002,7 +1051,7 @@ function refresh() {
   E.S.objs = objs; E.fixPage(E.S); E.scroll = E.scroll;
   save();
 }
-function go(name, opts = {}) { hideInput(); OV = []; BUB = []; clearTimeout(bubT); E.go(name); refresh(); if (opts.scroll) E.scroll = opts.scroll; }
+function go(name, opts = {}) { hideInput(); OV = []; BUB = []; clearTimeout(bubT); E.go(name); if (name === 'ホーム' && (st.cleared || []).length && !resting()) openTalk(clearLines()); refresh(); if (opts.scroll) E.scroll = opts.scroll; } // クエストを終えて島にもどったら、相棒から話しかけてくる
 
 /* ================= 押したとき ================= */
 function topOn(under) { for (let i = under.length - 1; i >= 0; i--) if (under[i].on) return under[i]; return null; }
@@ -1040,7 +1089,7 @@ const REST_DONE = ['ちゃんと休めたね。', 'いい休みだった？', '�
 function feel(s) {
   if (!clr) return;
   if (clr.chosen) { // 選びなおし：★と言葉だけ変える（拾い物はそのまま）
-    clr.base = s; clr.star = s; const lg = st.log.find((l) => l.id === clr.logId); if (lg) lg.star = s; const [ln, f] = reaction(s); clr.line = ln; clr.face = f; return refresh();
+    clr.base = s; clr.star = s; const lg = st.log.find((l) => l.id === clr.logId); if (lg) lg.star = s; const cq = (st.cleared || []).find((c) => c.title === clr.title); if (cq) cq.star = s; const [ln, f] = reaction(s); clr.line = ln; clr.face = f; return refresh();
   }
   const q = st.quests.find((x) => x.id === clr.qid), t = st.today;
   clr.chosen = true; clr.base = s; clr.star = s;
@@ -1050,7 +1099,7 @@ function feel(s) {
   st.miss = n ? 0 : st.miss + 1;
   const r = GENRES[clr.genre].res; if (n) { st.res[r] += n; clr.loot = { r, n }; } else clr.loot = null;
   const rest = clr.genre === 'rest'; clr.bond = rest ? 2 : s; st.bond += clr.bond;
-  const lg = { id: rid(), date: t, qid: clr.qid, title: clr.title, genre: clr.genre, star: s, loot: clr.loot, due: q ? q.due : '', rep: !!(q && q.repeat), ...(q && q.due === 'by' ? { by: q.by } : {}) }; st.log.push(lg); clr.logId = lg.id;
+  const lg = { id: rid(), date: t, qid: clr.qid, title: clr.title, genre: clr.genre, star: s, loot: clr.loot, due: q ? q.due : '', rep: !!(q && q.repeat), ...(q && q.due === 'by' ? { by: q.by } : {}) }; st.log.push(lg); clr.logId = lg.id; (st.cleared = st.cleared || []).push({ title: clr.title, genre: clr.genre, star: s });
   if (!rest) st.starsUsed.push(s); st.lastGenre = clr.genre;
   if (q) { if (q.repeat) { q.done = true; q.later = false; } else st.quests = st.quests.filter((x) => x !== q); }
   const [ln, f] = rest ? [pick(REST_DONE), 'calm'] : reaction(s, q); clr.line = ln; clr.face = f; clr.extra = '';
