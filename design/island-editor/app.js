@@ -1108,10 +1108,15 @@ function houseTalk() { if (homeOpen) return talkStep(); openTalk(resting() ? [ho
 function gobTalk() { if (homeOpen) return talkStep(); const v = visitNow(); if (v) openTalk(visitLines(v)); refresh(); }
 function clearQuest() {
   const q = st.quests.find((x) => x.id === cur); if (!q) return;
-  // ハンコ → クエストクリアの画面
+  // ハンコ → 紙がふわっと消える → 掲示板にもどる。おみやげだけ、相棒が小さく教える（クリアの画面は出さない。相棒の話は、つぎに島にもどったとき）
   const stamp = mk('ui-tbtn-round-red', 280, 560, { s: 3.2, ts: 52, text: 'クリア', st: 'btn', uid: 'stamp', rot: -0.22, sc: 1 });
   OV = [stamp]; anim('stamp', { sc: [2.4, 1], alpha: [0, 1] }, 220); refresh();
-  setTimeout(() => { clr = { qid: q.id, title: q.title, genre: q.genre, star: q.star, chosen: false }; feel(q.star); go('クエストクリア'); }, 900); // 大変さは聞かない：書いたときの★でクリア（結果の★をタップで直せる）
+  setTimeout(() => { E.S.objs.forEach((o) => !o.fix && anim(o.uid, { alpha: [1, 0] }, 260)); anim('stamp', { alpha: [1, 0] }, 260); }, 700);
+  setTimeout(() => {
+    clr = { qid: q.id, title: q.title, genre: q.genre, star: q.star, chosen: false }; feel(q.star); // 書いたときの★のまま
+    const lt = clr.loot ? `${RES[clr.loot.r].name}を${clr.loot.n > 1 ? clr.loot.n + 'こ' : ''}ひろったよ。` : 'おつかれさま。';
+    go('掲示板'); say(clr.extra ? lt + '\n' + clr.extra : lt, clr.extra ? 'shy' : 'smile', clr.extra ? 3400 : 2400);
+  }, 980);
 }
 const REST_DONE = ['ちゃんと休めたね。', 'いい休みだった？', 'のんびりできたなら、それで十分。', '休むのも、立派なクエスト。', 'ふう。いい時間だったね。', '肩の力、ちょっと抜けた？'];
 function feel(s) {
