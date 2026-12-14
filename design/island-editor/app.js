@@ -426,12 +426,12 @@ function setScreens(name, bottom) { const P = E.PAGES.find((p) => p.name === nam
 
 // ---- ホーム ----
 // 会話の窓は、相棒（島の上のポーン）かゴブリンをタップしたときだけ出す
-let homeLines = [], homeI = 0, tapCount = [], homeOpen = false, homeT = 0;
+let talkWho = '', homeLines = [], homeI = 0, tapCount = [], homeOpen = false, homeT = 0;
 // 話したいことがあるときの吹き出し：しっぽの先（wx, wy：島の上の位置）から右上に出る。島の絵と同じ大きさのドットで
 function talkBub(wx, wy, on) { const p = E.w2s(wx, wy), z = E.w2s(wx + 100, wy).x - p.x > 0 ? (E.w2s(wx + 100, wy).x - p.x) / 100 : 1, x = p.x - 3 * z, y = p.y - 34 * z; // 「!」はアプリの字（ほかの「!」と同じ）
   return [setOn(mk('ui-talk', x, y, { s: z, uid: 'newsBang' }), on), setOn(TXT(x, y + 4 * z, 40 * z, 26 * z, '!', { ts: 52, tsDone: 1, tc: '#b83a2e', pad: 0, uid: 'newsBangT' }), on)]; }
 const resting = () => !!st.restDays[st.today];
-function openTalk(lines) { homeLines = lines; homeI = 0; homeOpen = true; keepOpen(); }
+function openTalk(lines, who = '') { talkWho = who; homeLines = lines; homeI = 0; homeOpen = true; keepOpen(); }
 function keepOpen() { clearTimeout(homeT); homeT = setTimeout(() => { homeOpen = false; if (E.S.name === 'ホーム') refresh(); }, 15000); }
 function closeTalk() { clearTimeout(homeT); homeOpen = false; homeLines = []; }
 function nextLines() {
@@ -538,10 +538,10 @@ function buildHome() {
     if (x && x.where === 'home') { // 家の中：島にはいない。家をタップすると声だけ
       o = o.filter((y) => y !== pawn); setOn(house, 'house');
       if (news) { const hb = E.box(house); o.push(...talkBub(hb.x + hb.w * 0.8, hb.y + hb.h * 0.3, 'house')); }
-    } else if (news) { // その場で待っている（歩き回らない）
-      const r = E.RT.get(pawn.uid); if (r) { pawn.x = Math.round(r.px); pawn.y = Math.round(r.py); }
+    } else if (news || (homeOpen && talkWho === 'pawn')) { // 話したいことがある・話している最中は、その場で止まる（しごとの手も止める）
       pawn.act = 'stay'; pawn.anim = 'idle'; setOn(pawn, 'talk');
-      const pb = E.box(pawn); o.push(...talkBub(pawn.x + 12, pb.y + pb.top + 8, 'talk'));
+      const r = E.RT.get(pawn.uid); if (r) { pawn.x = Math.round(r.px); pawn.y = Math.round(r.py); }
+      if (news && !homeOpen) { const pb = E.box(pawn); o.push(...talkBub(pawn.x + 12, pb.y + pb.top + 8, 'talk')); }
     } else {
       setOn(pawn, 'talk');
       // しごとの時間だけ働く（同じ物ばかりにしない）。コーヒーや星を見るときは、その場で。ひまなときは、家のまわりをのんびり
@@ -549,6 +549,8 @@ function buildHome() {
       else if (x) { pawn.act = 'stay'; pawn.anim = 'idle'; }
       else { pawn.act = 'wander'; pawn.wander = 50; pawn.restMul = 3; }
     }
+    // その場で止まるときは、いまいる所で（元の場所へ飛ばない）
+    const r = pawn.act === 'stay' && o.includes(pawn) && E.RT.get(pawn.uid); if (r) { pawn.x = Math.round(r.px); pawn.y = Math.round(r.py); }
   }
   // お客さん：いつもゴブリンがいた場所に、曜日と時間で来るキャラが変わる。だれもいない時間もある
   const gob = byU(o, 'bc44le4'), v = visitNow();
@@ -1111,7 +1113,7 @@ function talk(_, o) {
   if (!fromPawn) return;
   const now = Date.now(); tapCount = tapCount.filter((t) => now - t < 4000); tapCount.push(now);
   if (fromPawn && tapCount.length >= 6) { tapCount = []; openTalk([L('さっきからつんつんしてる？\nくすぐったいよ。', 'shy')]); return refresh(); }
-  openTalk(nextLines());
+  openTalk(nextLines(), 'pawn');
   refresh();
 }
 function houseTalk() { if (homeOpen) return talkStep(); openTalk(resting() ? [homeAwayLine()] : nextLines()); refresh(); } // おやすみの日／家の中で何かしている時間
