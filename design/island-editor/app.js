@@ -539,9 +539,9 @@ function buildHome() {
       o = o.filter((y) => y !== pawn); setOn(house, 'house');
       if (news) { const hb = E.box(house); o.push(...talkBub(hb.x + hb.w * 0.8, hb.y + hb.h * 0.3, 'house')); }
     } else if (news || (homeOpen && talkWho === 'pawn')) { // 話したいことがある・話している最中は、その場で止まる（しごとの手も止める）
-      pawn.act = 'stay'; pawn.anim = 'idle'; setOn(pawn, 'talk');
-      const r = E.RT.get(pawn.uid); if (r) { pawn.x = Math.round(r.px); pawn.y = Math.round(r.py); }
-      if (news && !homeOpen) { const pb = E.box(pawn); o.push(...talkBub(pawn.x + 12, pb.y + pb.top + 8, 'talk')); }
+      pawn.freeze = 1; setOn(pawn, 'talk'); // 止まるだけ（運んでいる物も持ったまま。話し終わったら続きから）
+      if (x && x.act === 'work') { pawn.act = 'work'; pawn.wander = 110; pawn.restMul = 2; } else if (!x) { pawn.act = 'wander'; pawn.wander = 50; pawn.restMul = 3; }
+      const r = E.RT.get(pawn.uid); if (news && !homeOpen) { const pb = E.box(pawn), dx = r ? r.px - pawn.x : 0, dy = r ? r.py - pawn.y : 0; o.push(...talkBub(pawn.x + dx + 12, pb.y + dy + pb.top + 8, 'talk')); }
     } else {
       setOn(pawn, 'talk');
       // しごとの時間だけ働く（同じ物ばかりにしない）。コーヒーや星を見るときは、その場で。ひまなときは、家のまわりをのんびり

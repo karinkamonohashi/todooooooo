@@ -379,6 +379,7 @@ function think(o, c, r, dt) {
     if (r.state === 'gone') { if ((r.goneT -= dt) <= 0) { r.state = 'idle'; r.px = o.x; r.py = o.y; r.rest = 2; FX.push({ id: 'fx-dust-02', x: o.x, y: o.y, t: 0 }); } return; }
     return;
   }
+  if (mode === 'play' && o.freeze) { setAnim(r, idleAnim(o, c, r)); return; } // 一時停止：いまの場所・持ち物・行き先はそのまま（話しかけられたとき）
   if (mode !== 'play' || c.kind !== 'char' || act === 'stay') { r.px = o.x; r.py = o.y; r.state = 'idle'; r.carry = ''; setAnim(r, idleAnim(o, c, r)); r.flip = o.flip; return; }
   const range = o.wander || 60;
   // 村人：ゴブリンにぶつかったら、ナイフで切る → 砂ぼこり → ゴブリンが消えたら肉を持って走る
