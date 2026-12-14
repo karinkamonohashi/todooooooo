@@ -431,7 +431,7 @@ let talkWho = '', homeLines = [], homeI = 0, tapCount = [], homeOpen = false, ho
 // しごとで拾った物は、家に持って帰って、しばらく中にいる（ドアの前で消えて、出てくる）
 function workHome(pawn, house) { const hb = E.box(house); pawn.home = [Math.round(hb.x + hb.w * 0.3), house.y + 10]; pawn.homeT = 30; }
 function talkBub(wx, wy, on) { const p = E.w2s(wx, wy), z = E.w2s(wx + 100, wy).x - p.x > 0 ? (E.w2s(wx + 100, wy).x - p.x) / 100 : 1, x = p.x - 3 * z, y = p.y - 34 * z; // 「!」はアプリの字（ほかの「!」と同じ）
-  return [setOn(mk('ui-talk', x, y, { s: z, uid: 'newsBang' }), on), setOn(TXT(x, y + 4 * z, 40 * z, 26 * z, '!', { ts: 52, tsDone: 1, tc: '#b83a2e', pad: 0, uid: 'newsBangT' }), on)]; }
+  return [setOn(mk('ui-talk', x, y, { s: z, uid: 'newsBang', fx: 'bob', ph: 'nb' }), on), setOn(TXT(x, y + 4 * z, 40 * z, 26 * z, '!', { ts: 52, tsDone: 1, tc: '#b83a2e', pad: 0, uid: 'newsBangT', fx: 'bob', ph: 'nb' }), on)]; }
 const resting = () => !!st.restDays[st.today];
 function openTalk(lines, who = '') { talkWho = who; homeLines = lines; homeI = 0; homeOpen = true; keepOpen(); }
 function keepOpen() { clearTimeout(homeT); homeT = setTimeout(() => { homeOpen = false; if (E.S.name === 'ホーム') refresh(); }, 15000); }

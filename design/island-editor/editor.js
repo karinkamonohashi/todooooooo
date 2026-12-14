@@ -485,7 +485,7 @@ function drawUI(o, c, alpha) {
   if (pressed) { const pid = pressedId(o.id); if (pid) c = catOf(pid); }
   const b0 = box(o); ctx.save();
   if (o.zs != null && o.zs !== 1) { ctx.translate(o.zx || 0, o.zy || 0); ctx.scale(o.zs, o.zs); ctx.translate(-(o.zx || 0), -(o.zy || 0)); } // まとめて拡大（アプリの紙をひらく動き）
-  const t = foamT + hash(o.uid) * 6.28;
+  const t = foamT + hash(o.ph || o.uid) * 6.28; // ph：同じ値のものは、そろって動く
   if (o.fx === 'bob') ctx.translate(0, Math.round(Math.sin(t * 1.6) * 4));
   if (o.fx === 'pulse') { const k = 1 + Math.max(0, Math.sin(t * 3)) * 0.08; ctx.translate(b0.cx, b0.y + b0.h / 2); ctx.scale(k, k); ctx.translate(-b0.cx, -(b0.y + b0.h / 2)); }
   if (o.fx === 'sway') { ctx.translate(b0.cx, b0.y); ctx.rotate(Math.sin(t * 1.2) * 0.035); ctx.translate(-b0.cx, -b0.y); }
