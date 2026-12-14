@@ -46,6 +46,8 @@ function clkReal() { CLK.off = 0; CLK.sp = 1; CLK.a = 0; try { localStorage.remo
 const todayKey = () => keyOf(new Date(nowMs() - DAY_START * 3600e3));
 const weekOf = (k) => { const d = parse(k); d.setDate(d.getDate() - d.getDay()); return keyOf(d); };
 const WD = '日月火水木金土';
+// カードの小さい欄用：曜日が多いときは短く（毎日／週5回）
+const weekShort = (a) => { const n = (a || []).length; return n >= 7 ? '毎日' : n >= 4 ? `週${n}回` : `毎週 ${daysTxt(a)}`; };
 const daysTxt = (a) => (a && a.length ? a.slice().sort().map((i) => WD[i]).join('') : ''); // 曜日の指定（例：火木）
 const todayWd = () => parse(st.today).getDay();
 const hourNow = () => now().getHours();
@@ -583,7 +585,7 @@ function cardObjs(tpl, q, x, y, tag) {
   g('j271x5c').text = '×1～';
   // カードは幅172pxと小さいので、字も一段小さく（13px）。★8つはカードの幅に収まる大きさに
   ['tkdh01s', 'ypj5nj5', 'j271x5c', 'vgipp5n'].forEach((u) => { const x = g(u); if (x) Object.assign(x, { ts: 26, tsDone: 1 }); }); Object.assign(g('f07t87e'), { ts: 34, tsDone: 1 }); g('tkdh01s').w += 24; g('tkdh01s').pad = 0; g('j271x5c').w += 30; g('j271x5c').pad = 0;
-  g('vgipp5n').text = q.later ? `${(q.laterFrom || '').slice(5).replace('-', '/')}から` : q.due === 'date' ? mdw(q.date) : q.due === 'by' ? `${md(q.by)}まで` : q.due === 'week' ? `毎週 ${daysTxt(q.days)}` : DUE[q.due].name;
+  g('vgipp5n').text = q.later ? `${(q.laterFrom || '').slice(5).replace('-', '/')}から` : q.due === 'date' ? mdw(q.date) : q.due === 'by' ? `${md(q.by)}まで` : q.due === 'week' ? weekShort(q.days) : DUE[q.due].name;
   list.forEach((o) => setOn(o, 'card', q.id));
   if (dark) list.push(setOn(mk('ui-tbtn-round-red', x + 260, y + 444, { ...BANG, uid: 'bang-' + tag }), 'card', q.id));
   return list;
@@ -645,7 +647,7 @@ function weekTable() {
   if (!rows.length) o.push(TXT(X + 34, Yh + 120, W - 68, 60, off > 0 ? 'くり返すクエストが、ここに並びます。' : 'この週の記録は、まだありません。', { st: 'small', ts: 24, uid: 'wtE' }));
   rows.forEach((r, j) => { const y = Yh + 112 + j * RH, on = (x) => (r.live ? setOn(x, 'card', r.id) : x);
     o.push(on(mk(GENRES[r.genre].icon, X + 24, y + 8, { s: 0.75, uid: 'wtI' + j })));
-    o.push(on(TXT(X + 80, y, C0 - X - 90, RH - 8, wrap(r.title, 5, 2), { st: 'body', ts: 24, ta: 'left', uid: 'wtN' + j })));
+    o.push(on(TXT(X + 80, y, C0 - X - 90, RH - 8, wrap(r.title, 4, 2), { st: 'body', ts: 22, tsDone: 1, ta: 'left', uid: 'wtN' + j })));
     // クリアは、予定していた曜日のマスに付ける（ちがう日にやっても、予定の場所で「できた」にする）。予定より多い分は、やった日に
     const doneAt = new Set(), clears = r.by ? (r.flag >= 0 && st.log.some((l) => l.qid === r.id && l.date <= r.by) ? [r.flag] : []) /* ～までには、いつ終えても、しめきりの日のマスに✓ */ : wl.filter((l) => l.qid === r.id).map((l) => days.indexOf(l.date)).sort((a, b) => a - b), plans = r.days.slice().sort((a, b) => a - b);
     clears.forEach((ci) => { const free = plans.filter((x) => !doneAt.has(x)); const at = free.includes(ci) ? ci : free.slice().sort((a, b) => Math.abs(a - ci) - Math.abs(b - ci) || a - b)[0]; doneAt.add(at ?? ci); }); // 予定と同じ日でなければ、いちばん近い予定の曜日（同じ近さなら前の日）
@@ -688,7 +690,7 @@ function buildPaper() {
   add(TXT(X + 40, Y + 84, W - 80, 76, q.genre === 'rest' ? '' : starsTxt(q.star), { tc: red, ts: 62, uid: 'pst', ...(q.genre === 'rest' ? {} : dash) }));
   if (ed) add(TXT(X + 66, Y + 166, W - 132, 104, '', { uid: 'prbE', ...dash }));
   add(mk(q.later ? 'ui-sribbon1-yellow' : 'ui-sribbon1-blue', X + 76, Y + 172, { w: W - 152, h: 92, text: ribbonOf(q), tc: '#fff', st: 'small', ts: 40, uid: 'prb' }));
-  add(TXT(X + 40, Y + 286, W - 80, 170, inlineEdit === 'pti' ? '' : q.title ? fold(q.title, 12) : 'タップして書く', { st: 'h2', ts: 46, tc: q.title ? ink : dark ? '#9c8a6c' : '#a8957c', uid: 'pti', hand: 1, ...dash }));
+  add(TXT(X + 40, Y + 286, W - 80, 170, inlineEdit === 'pti' ? '' : q.title ? (q.title.length > 22 ? wrap(q.title, 13, 3) : fold(q.title, 11)) : 'タップして書く', { st: 'h2', ts: q.title && q.title.length > 22 ? 38 : 46, tc: q.title ? ink : dark ? '#9c8a6c' : '#a8957c', uid: 'pti', hand: 1, ...dash }));
   add(TXT(X + 40, Y + 462, W - 80, 50, DIV, { tc: red, ts: 40, uid: 'pdv' }));
   if (ed) add(TXT(cx - 170, Y + 514, 340, 262, '', { uid: 'pavE', ...dash }));
   add(mk(G.face, cx - 154, Y + 500, { s: 1.2, uid: 'pav' })); add(mk(R.icon, cx + 50, Y + 636, { s: 1.7, uid: 'plo' }));
@@ -907,7 +909,7 @@ function buildJournal() {
   const lines = logs.length ? logs.length : 1, ph = Math.max(300, 150 + lines * 64 + 30);
   out.push(mk('ui-paper', 30, y0, { w: 732, h: ph, uid: 'rec' }));
   out.push(TXT(64, y0 + 30, 400, 64, `${dd.getMonth() + 1}月${dd.getDate()}日（${WD[dd.getDay()]}）`, { st: 'h2', ta: 'left', ts: 38, uid: 'recd' }));
-  if (logs.length) logs.forEach((l, i) => { const y = y0 + 110 + i * 64; out.push(mk(GENRES[l.genre].icon, 64, y, { s: 0.75, uid: 'rli' + i })); if (l.genre !== 'rest') out.push(TXT(124, y, 230, 48, starsTxt(l.star), { tc: '#b83a2e', ts: 26, ta: 'left', uid: 'rls' + i })); out.push(TXT(l.genre === 'rest' ? 124 : 350, y, l.genre === 'rest' ? 600 : 380, 48, wrap(l.title, l.genre === 'rest' ? 18 : 12, 1), { st: 'body', ta: 'left', ts: 30, uid: 'rlt' + i })); });
+  if (logs.length) logs.forEach((l, i) => { const y = y0 + 110 + i * 64; out.push(mk(GENRES[l.genre].icon, 64, y, { s: 0.75, uid: 'rli' + i })); if (l.genre !== 'rest') out.push(TXT(124, y, 230, 48, starsTxt(l.star), { tc: '#b83a2e', ts: 26, ta: 'left', uid: 'rls' + i })); out.push(TXT(l.genre === 'rest' ? 124 : 350, y, l.genre === 'rest' ? 600 : 380, 48, wrap(l.title, l.genre === 'rest' ? 17 : 11, 1), { st: 'body', ta: 'left', ts: 30, uid: 'rlt' + i })); });
   else if (st.restDays[st.jsel]) { out.push(mk(FACE.calm, 50, y0 + 96, { s: 0.42, uid: 'rlf' })); out.push(TXT(184, y0 + 112, 540, 96, pickBy(st.jsel, RESTED), { st: 'body', ts: 28, ta: 'left', uid: 'rln', hand: 1 })); }
   else if (st.jsel < st.today && quietOn(st.jsel)) { const D = dayDiary(st.jsel); out.push(mk(D.face, 50, y0 + 96, { s: 0.42, uid: 'rlf' })); out.push(TXT(184, y0 + 112, 540, 96, D.text, { st: 'body', ts: 28, ta: 'left', uid: 'rln', hand: 1 })); }
   else out.push(TXT(64, y0 + 120, 660, 120, st.jsel > st.today ? 'まだ来ていない日。' : st.jsel === st.today ? 'クエストをクリアすると、ここに残るよ。' : 'まだアプリを使う前の日。', { st: 'body', uid: 'rln', hand: 1 }));
