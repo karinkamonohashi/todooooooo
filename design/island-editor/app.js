@@ -427,6 +427,7 @@ function setScreens(name, bottom) { const P = E.PAGES.find((p) => p.name === nam
 // ---- ホーム ----
 // 会話の窓は、相棒（島の上のポーン）かゴブリンをタップしたときだけ出す
 let homeLines = [], homeI = 0, tapCount = [], homeOpen = false, homeT = 0;
+const DOOR = [0.3, 0.62]; // 家の絵の中で、ドアの上のあたり（「!」を出す所）
 const resting = () => !!st.restDays[st.today];
 function openTalk(lines) { homeLines = lines; homeI = 0; homeOpen = true; keepOpen(); }
 function keepOpen() { clearTimeout(homeT); homeT = setTimeout(() => { homeOpen = false; if (E.S.name === 'ホーム') refresh(); }, 15000); }
@@ -534,11 +535,11 @@ function buildHome() {
     const news = (st.cleared || []).length || st.inbox.length; // 話したいことがある（クエストのこと・お知らせ）→ 赤い「!」。タップすると話す
     if (x && x.where === 'home') { // 家の中：島にはいない。家をタップすると声だけ
       o = o.filter((y) => y !== pawn); setOn(house, 'house');
-      if (news) { const hb = E.box(house), p = E.w2s(hb.x + hb.w * 0.5, hb.y); o.push(setOn(mk('ui-tbtn-round-red', p.x - 24, p.y - 20, { ...BANG, uid: 'newsBang', fx: 'bob' }), 'house')); }
+      if (news) { const hb = E.box(house), p = E.w2s(hb.x + hb.w * DOOR[0], hb.y + hb.h * DOOR[1]); o.push(setOn(mk('ui-tbtn-round-red', p.x - 24, p.y - 48, { ...BANG, uid: 'newsBang', fx: 'bob' }), 'house')); }
     } else if (news) { // その場で待っている（歩き回らない）
       const r = E.RT.get(pawn.uid); if (r) { pawn.x = Math.round(r.px); pawn.y = Math.round(r.py); }
       pawn.act = 'stay'; pawn.anim = 'idle'; setOn(pawn, 'talk');
-      const p = E.w2s(pawn.x, pawn.y); o.push(setOn(mk('ui-tbtn-round-red', p.x - 24, p.y - 170, { ...BANG, uid: 'newsBang', fx: 'bob' }), 'talk'));
+      const pb = E.box(pawn), p = E.w2s(pawn.x, pb.y + pb.top); o.push(setOn(mk('ui-tbtn-round-red', p.x - 24, p.y - 52, { ...BANG, uid: 'newsBang', fx: 'bob' }), 'talk'));
     } else {
       setOn(pawn, 'talk');
       // しごとの時間だけ働く（同じ物ばかりにしない）。コーヒーや星を見るときは、その場で。ひまなときは、家のまわりをのんびり
@@ -555,12 +556,13 @@ function buildHome() {
 }
 
 // ---- 掲示板 ----
-// 受注中：今日やるもの（今日中・毎日・今日の曜日の毎週・今日までの予定）と、しめきりのあるもの全部（近い順）
-const onToday = (q) => q.due === 'today' || q.due === 'daily' || (q.due === 'week' && (q.days || []).includes(todayWd())) || (q.due === 'date' && q.date <= st.today) || q.due === 'by';
+// 受注中：今日やるもの（今日中・毎日・今日の曜日の毎週・今日までの予定）と、しめきりまで7日以内のもの（近い順）。8日以上先のしめきりは「予定」に
+const BY_NEAR = 7, byNear = (q) => q.due === 'by' && q.by <= addDays(st.today, BY_NEAR);
+const onToday = (q) => q.due === 'today' || q.due === 'daily' || (q.due === 'week' && (q.days || []).includes(todayWd())) || (q.due === 'date' && q.date <= st.today) || byNear(q);
 const sortKey = (q) => (q.due === 'by' ? q.by : st.today);
-// 予定：先の日にちの予定と、毎週のもの
-const onPlan = (q) => q.due === 'week' || q.due === 'someday' || (q.due === 'date' && q.date > st.today);
-const boardList = (tab) => { const l = st.quests.filter((q) => (tab === 'later' ? q.later : !q.later && !q.done && (tab === 'week' ? onPlan(q) : onToday(q)))); if (tab === 'today') l.sort((a, b) => sortKey(a).localeCompare(sortKey(b))); if (tab === 'week') l.sort((a, b) => (a.date || '9').localeCompare(b.date || '9')); return l; };
+// 予定：先の日にちの予定と、毎週のもの、まだ先のしめきり
+const onPlan = (q) => q.due === 'week' || q.due === 'someday' || (q.due === 'date' && q.date > st.today) || (q.due === 'by' && !byNear(q));
+const boardList = (tab) => { const l = st.quests.filter((q) => (tab === 'later' ? q.later : !q.later && !q.done && (tab === 'week' ? onPlan(q) : onToday(q)))); if (tab === 'today') l.sort((a, b) => sortKey(a).localeCompare(sortKey(b))); if (tab === 'week') l.sort((a, b) => (a.date || a.by || '9').localeCompare(b.date || b.by || '9')); return l; };
 const CARD = ['16ouz6a', 'cxcncih', 'ay0gwy1', 'f07t87e', 'hr6ixco', '6lc5hhq', 'q7vjc81', '8gegj51', 'rcrool5', 'ly4echu', 'tkdh01s', '86to8f4', 'j271x5c', 'ypj5nj5', 'vgipp5n'];
 function cardObjs(tpl, q, x, y, tag) {
   const base = CARD.map((u) => byU(tpl, u)), p0 = base[0], list = shift(base, x - p0.x, y - p0.y, tag), g = (u) => list[CARD.indexOf(u)];
@@ -605,7 +607,7 @@ function buildBoard() {
   Object.assign(rest, { x: 546, w: 210 });
   out.forEach((o) => { const r1 = ['3drscuh', 'qj09llt', 'xtier77'].includes(o.uid), r2 = ['vfvevm8', 'topWrite', 'topNote'].includes(o.uid); if (r1 || r2) Object.assign(o, { y: r1 ? 210 : 302, h: 80, ts: 28, tsDone: 1 }); if (r1) Object.assign(o, { x: o.tx, w: o.tw }); if (o.uid === 'xtier77') { o.ts = 24; o.alpha = bag ? 1 : 0.8; } }); // 高さ80：字のまわりに少しゆとり。かばんは小さく、少しひかえめに
   const foot = byU(tpl, 'uno2lxj'); foot.y = 349 + boardH + 4;
-  foot.text = bag ? 'とっておいたクエスト。紙をタップして「またやる」で\n受注中にもどせます。「もういいよ」で手放せます。' : tab === 'week' ? '日にちを決めたクエスト・毎週のクエスト・いつかやるもの。\nその日になると「受注中」に出てきます。' : 'しめきりのあるクエストは、終わるまでここに並びます。\nしめきりが近いものほど上に。';
+  foot.text = bag ? 'とっておいたクエスト。紙をタップして「またやる」で\n受注中にもどせます。「もういいよ」で手放せます。' : tab === 'week' ? '日にちを決めたクエスト・毎週・いつか・先のしめきり。\nその日（しめきりは7日前）になると「受注中」に出てきます。' : 'しめきりまで7日以内のクエストは、ここに並びます。\nしめきりが近いものほど上に。';
   foot.ts = 26; foot.tsDone = 1; foot.x = 10; foot.w = 760; // 下の説明は1行26字あるので13px
   out.push(foot); setScreens('掲示板', foot.y + foot.h + 40);
   return out;
