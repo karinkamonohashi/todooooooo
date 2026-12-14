@@ -264,17 +264,38 @@ const ASIDE = {
   gob: [W('たいまつ、きのう消えかけた。\n本人は気づいてない。', 'smile'), W('ゴブリンくん、毎朝いちばんに\n掲示板見てる。', 'smile')],
 };
 const withAside = (t, k) => (Math.random() < 0.25 && ASIDE[k] ? t.concat([pick(ASIDE[k])]) : t);
-// ときどき、深いこと。相棒の暮らし（ゆっくり・まつ・島のことば）から出てくることだけ。教訓にしないで、相棒の話で終わる
-// 1週間に1回まで、なかよし2から。合う場面があるときだけ
+// ときどき、深いこと。名言の芯を、相棒の暮らしのことばに置きかえて言う（そのまま引用しない）。教訓で終わらず、相棒の話で終わる
+// 疲れの種類ごと：がんばり・人間関係・将来のあせり・仕事。最近の依頼書から、いまのきみに近いものを選ぶ。3日に1回まで
+const DEEP = {
+  hard: [ // がんばりすぎ
+    [L('修道士さんが前に言ってた。', 'calm'), L('「やることやったら、あとは\nそっと心配しとけばいい」', 'calm'), L('……そっと心配するの、\nボク得意。', 'smile')], // 勝海舟
+    [L('ボクの古い時計、止まったら\nちょっと休ませるの。', 'calm'), L('そしたら、また動く。\n……きみも、たぶんそう。', 'calm')], // アン・ラモット（少し電源を抜けば、たいていまた動く）
+    [L('パン生地ってね、\nほっといてる時間にふくらむの。', 'calm'), L('……ボク、あの時間が\nいちばん好き。', 'calm')],
+  ],
+  people: [ // 人間関係
+    [L('ゴブリンくん、たいまつ\nぜったい離さないでしょ。', 'calm'), L('でも、手をはなしたほうが\n楽になるものも、あると思う。', 'calm')], // ヘッセ（手放すことで強くなれる）
+    [L('ボクとひつじのボス、なかよく\nなるのに1年かかった。', 'calm'), L('……時間かけてもいい相手だけ、\nそばにいればいいと思う。', 'calm')], // サン＝テグジュペリ（バラのために費やした時間）
+    [L('行商人さんに、ギター\n下手って言われた。', 'calm'), L('でも、それは行商人さんの\n感想だから。ボクのじゃない。', 'smile')], // アドラー（他人の課題）
+  ],
+  future: [ // 将来のあせり・人とくらべる
+    [L('ボク、ギター始めたの、\nみんなよりずっとおそい。', 'calm'), L('でも、おそく始めた人の曲も、\nちゃんと曲になるよ。', 'calm')],
+    [L('釣り人さんの島の木、\nうちのより大きいんだって。', 'calm'), L('……知らなくても木は育つから、\nもう聞かないことにした。', 'smile')], // ルーズベルト（比較は喜びを奪う）
+    [L('あした晴れるか、\n島のだれにもわからない。', 'calm'), L('だから島のみんな、\nあしたの心配はあしたする。', 'calm')], // 明日は明日の風が吹く
+  ],
+  work: [ // 仕事
+    [L('今日の木ひろい、3本でやめた。\n4本目は、あしたの分。', 'calm'), L('……ぜんぶ今日やったら、\nあしたがひまになるし。', 'smile')], // 老子（足るを知る）
+    [L('ひつじってね、つかれる前に\n寝ころぶんだよ。', 'calm'), L('……かしこいと思う。', 'smile')],
+    [L('行商人さんがね、いやな日は\n遠くから見るといいって。', 'calm'), L('近くだと大変でも、遠くからだと\nちょっと笑えるんだって。', 'calm')], // チャップリン（ロングショットなら喜劇）
+  ],
+};
+const RE_PEOPLE = /電話|連絡|返信|メール|LINE|ライン|飲み会|面談|上司|先輩|後輩|友|家族|親|彼|謝|相談|集まり/;
+const RE_FUTURE = /就活|転職|面接|ES|履歴書|試験|資格|勉強|受験|将来|貯金|課題|レポート|論文/;
 function deepTalk() {
-  if (bondLv() < 2 || (st.deepDay && addDays(st.deepDay, 7) > st.today) || Math.random() > 0.35) return null;
-  const h = hourNow(), y = st.days[st.days.length - 2], gap = y ? Math.round((parse(st.today) - parse(y)) / 864e5) : 0, c = [];
-  if (y && dayTotal(y) >= 12) c.push([L('パン生地ってね、\nほっといてる時間にふくらむんだよ。', 'calm'), L('……ボク、あの時間が\nいちばん好き。', 'calm')]);
-  if (gap >= 3) c.push([L('ボク、むかし\n「おそい」って言われてた。', 'calm'), L('でも島の木、ボクよりおそく\n育つのに、文句言われない。', 'calm')]);
-  if (h >= 22 || h < 4) c.push([L('ボクが知ってる中で、いちばん\nがんばってる人、たぶんきみ。', 'calm'), L('……ほかに知ってる人、\nあんまりいないけど。', 'smile')]);
-  if (boardList('later').length) c.push([L('「また今度」の依頼書、\nたるの中で、ちゃんと待ってるよ。', 'calm'), L('待つのは、島のみんな得意だから。', 'smile')]);
-  c.push([L('島のことばには、\n「えらい」がないの。', 'calm'), L('でも「まだとちゅう」は、\n10個くらいある。', 'calm'), L('……みんな、ずっと\nとちゅうなんだと思う。', 'calm')]);
-  st.deepDay = st.today; save(); return pick(c);
+  if (bondLv() < 1 || (st.deepDay && addDays(st.deepDay, 3) > st.today) || Math.random() > 0.35) return null;
+  const y = st.days[st.days.length - 2], recent = st.log.filter((l) => l.date >= addDays(st.today, -3) && l.genre !== 'rest'), tt = recent.map((l) => l.title || '').join(' ');
+  const k = (y && dayTotal(y) >= 12) || dayTotal(st.today) >= 12 ? 'hard' : RE_PEOPLE.test(tt) || recent.some((l) => l.genre === 'people') ? 'people' : RE_FUTURE.test(tt) || recent.some((l) => l.genre === 'study') ? 'future' : recent.some((l) => l.genre === 'work') ? 'work' : pick(Object.keys(DEEP));
+  st.deepSeen = st.deepSeen || []; const pool = DEEP[k].filter((x) => !st.deepSeen.includes(x[0].t)), t = pick(pool.length ? pool : DEEP[k]);
+  st.deepSeen.push(t[0].t); if (st.deepSeen.length > 9) st.deepSeen.shift(); st.deepDay = st.today; save(); return deep(t);
 }
 /* ================= 相棒のくらし（時間ごとの「いまやってること」） =================
    相棒は、こちらと同じ時間を生きている。ギターを1時間練習するなら、その1時間はギターの話。
