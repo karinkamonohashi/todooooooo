@@ -393,13 +393,15 @@ function think(o, c, r, dt) {
     if (g) { const q = RT.get(g.uid); r.state = 'fight'; r.job = null; r.fightT = 0.9 + dieDur(); r.flip = q.px < r.px; setAnim(r, c.anims.work_knife ? 'work_knife' : c.def);
       q.state = 'hit'; q.hitWait = 0.9; q.flip = r.px < q.px; FX.push({ id: 'fx-dust-01', x: (r.px + q.px) / 2, y: q.py + 4, t: 0 }); return; }
   }
+  // 家の中：しばらくしたら、ドアから出てくる（運んだ物は家に置いてきた）
+  if (r.state === 'inside') { if ((r.inT -= dt) <= 0) { r.state = 'idle'; r.carry = ''; r.py += 8; r.rest = (3 + Math.random() * 6) * (o.restMul || 1); } return; }
   if (r.state === 'idle') {
     setAnim(r, idleAnim(o, c, r));
     if ((r.rest -= dt) > 0) return;
     if (r.carry) { r.carry = ''; r.rest = (1 + Math.random() * 2) * (o.restMul || 1); setAnim(r, idleAnim(o, c, r)); return; } // 2秒たったら置く
     // 働く：近くの石・木などへ
-    if (act === 'work' && c.worker && !r.carry && Math.random() < 0.7) {
-      const all = S.objs.filter((b) => b !== o && isOpen(b) && catOf(b.id).work && Math.hypot(b.x - o.x, b.y - o.y) < range * 2), jobs = all.filter((b) => b.uid !== r.lastJob); if (!jobs.length) r.lastJob = null; // さっきと同じ物は、続けてやらない（ほかになければ、いちど散歩をはさむ）
+    if (act === 'work' && c.worker && !r.carry && Math.random() < (o.workP ?? 0.7)) {
+      const all = S.objs.filter((b) => b !== o && isOpen(b) && !b.hide && catOf(b.id).work && Math.hypot(b.x - o.x, b.y - o.y) < range * 2), jobs = all.filter((b) => b.uid !== r.lastJob); if (!jobs.length) r.lastJob = null; // さっきと同じ物は、続けてやらない（ほかになければ、いちど散歩をはさむ）
       for (let k = 0; k < 6 && jobs.length; k++) {
         const b = jobs[Math.floor(Math.random() * jobs.length)], bc = catOf(b.id), side = Math.random() < 0.5 ? -1 : 1;
         const tx = b.x + side * (bc.fw * 0.22 + 22), ty = b.y + 6;
@@ -417,6 +419,7 @@ function think(o, c, r, dt) {
     const [tx, ty] = r.target, dx = tx - r.px, dy = ty - r.py, d = Math.hypot(dx, dy), sp = (c.speed || 22) * (o.spd || 1) * dt;
     if (d < sp) {
       r.px = tx; r.py = ty;
+      if (r.goHome) { r.goHome = false; r.state = 'inside'; r.inT = (o.homeT || 25) * (0.7 + Math.random() * 0.6); return; } // 家に着いたら、中に入る
       if (r.job) { r.state = 'work'; r.workT = 3 + Math.random() * 4; r.flip = r.job.face < 0; const tool = WORK_TOOL[r.job.kind]; setAnim(r, c.anims['work_' + tool] ? 'work_' + tool : c.anims.work_hammer ? 'work_hammer' : c.def); }
       else { r.state = 'idle'; r.rest = r.carry ? 2 : (3 + Math.random() * 6) * (o.restMul || 1); } // restMul：のんびり屋は長く休む // 運んできた物は、止まってから2秒持ったまま
       return;
@@ -427,7 +430,7 @@ function think(o, c, r, dt) {
   }
   if (r.state === 'work') {
     const b = S.objs.find((x) => x.uid === r.job.obj); if (b) rt(b).hitT = 0.4;
-    if ((r.workT -= dt) <= 0) { r.carry = CARRY[r.job.kind] && c.anims['run_' + CARRY[r.job.kind]] ? CARRY[r.job.kind] : ''; r.job = null; r.state = 'walk'; r.target = clearLine(r.px, r.py, o.x, o.y, L, o.swim, o) ? [o.x, o.y] : [r.px, r.py + 1]; }
+    if ((r.workT -= dt) <= 0) { r.carry = CARRY[r.job.kind] && c.anims['run_' + CARRY[r.job.kind]] ? CARRY[r.job.kind] : ''; r.job = null; r.state = 'walk'; if (o.home && r.carry) { r.target = o.home; r.goHome = true; } else r.target = clearLine(r.px, r.py, o.x, o.y, L, o.swim, o) ? [o.x, o.y] : [r.px, r.py + 1]; } // o.home：運んだ物を家に持って帰る
   }
 }
 function frame(o, c, r, dt) {
@@ -587,7 +590,7 @@ function loop(now) {
     const K = o.s || 1, x = Math.round(r.px - (c.fw * K) / 2), y = Math.round(r.py - c.foot * K);
     const alpha = o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : layerOf(o, c) === 'sky' && mode !== 'play' ? 0.75 : 1;
     if (r.inWater) { ctx.save(); ctx.beginPath(); ctx.rect(x - 2, y - 2, c.fw * K + 4, c.foot * K - 14 + 2); ctx.clip(); }
-    if (r.state === 'gone') { if (r.inWater) ctx.restore(); ctx.restore(); continue; }
+    if (r.state === 'gone' || r.state === 'inside') { if (r.inWater) ctx.restore(); ctx.restore(); continue; } // inside：家の中にいる（見えない）
     if (r.state === 'dying') {
       if (gobDeath() === 'meat') { const mc = catOf('res-m'), sp = mc.anims.spawn, t = r.dieT, fr = Math.floor(t * sp.fps), an = fr < sp.n ? sp : mc.anims.idle;
         drawSprite(an.src, an, fr < sp.n ? fr : 0, Math.round(r.px - (mc.fw * K) / 2), Math.round(r.py - mc.foot * K), mc, false, alpha, K); }
