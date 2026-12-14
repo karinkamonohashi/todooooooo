@@ -263,7 +263,7 @@ function meta() {
 const LIFE = [
   { k: 'sleep', from: 0, to: 6.5, where: 'home', busy: 2, name: 'ねてる',
     start: [L('（家の中から）\n「……もう、ねるね……」', 'calm')], mid: [L('……\n（返事がない。ねているみたい）', 'calm'), L('「……むにゃ。\nスープ、おかわり……」', 'calm')], end: [L('「……ん……\nもうすぐ朝……？」', 'calm')],
-    short: [L('「……ぐう」', 'calm'), L('（寝がえりの音がした）', 'calm')], quiet: [L('……\n（ぐっすりねている）', 'calm')] },
+    short: [L('「……ぐう」', 'calm'), L('（寝がえりの音がした）', 'calm')], quiet: [L('……\n（ぐっすりねている）', 'calm'), L('（家の中は、しんとしている）', 'calm'), L('「……すぅ……すぅ……」', 'calm')] },
   { k: 'coffee', from: 6.5, to: 7.5, where: 'island', busy: 0, name: '朝のコーヒー',
     start: [L('おはよ。いま、お湯わかしてる。', 'calm')], mid: [L('朝のコーヒー、\nいちばんすきな時間。', 'smile'), L('きみも、なにか\nあったかいの飲んだ？', 'smile')], end: [L('よし、目がさめてきた。', 'smile')],
     short: [L('ん？\nコーヒーのむ？', 'smile'), L('ふー、ふー。\n（さましている）', 'calm')], quiet: [L('……\n（湯気をながめている）', 'calm')] },
@@ -292,16 +292,36 @@ const lifePhase = (x) => { const r = (hourF() - x.from) / (x.to - x.from); retur
 // 話しかけた回数（本当の時間で10分のあいだ）。人は、何度も話しかけられたら返事が短くなる
 let talkLog = [];
 function talkN() { const n = Date.now(); talkLog = talkLog.filter((t) => n - t < 10 * 60e3); talkLog.push(n); return talkLog.length; }
-const BUSY_AT = [[5, 8], [3, 6], [3, 5]]; // busy ごとに［短くなる回数, だまる回数］
+const BUSY_AT = [[5, 8], [3, 6], [3, 5]]; // busy ごとに［短くなる回数, だまる回数］。だまったあと2回でおれる
+// 同じ返事が続かないように
+let lastT = '';
+function pickNo(list) { const l = list.filter((x) => x.t !== lastT); const r = pick(l.length ? l : list); lastT = r.t; return r; }
+// だまっているときの、ちょっとした動き（毎回ちがう）
+const QUIET_ANY = [L('……\n（ちらっとこっちを見た）', 'calm'), L('……\n（聞こえないふりをしている）', 'smile'), L('……\n（ちょっと口がゆるんでる）', 'shy'), L('……\n（背中を向けた）', 'calm')];
+// 何度も話しかけたら、とうとうおれる（そのあとは、また最初から）
+const GIVE = {
+  sleep: [[L('……ん……？\nなに……こんな時間に……', 'calm'), L('……ねむれないの……？\nボクもちょっと起きてよっか……', 'calm'), L('……ぐう。', 'calm')], [L('……もー……\nおきちゃったじゃん……', 'worry'), L('……おやすみ。\nきみも、ねてね……', 'calm')]],
+  nap: [[L('……ふぁ。\nもー、おきちゃった。', 'worry'), L('ひるねのじゃまをするのは、\nきみくらいだよ。', 'smile')]],
+  guitar: [[L('もー！ 気になって\n練習できないよ。', 'worry'), L('……じゃあ、\n1曲だけきいてく？', 'shy'), L('♪～\n（ちょっと上手になってる）', 'smile')], [L('わかった、わかった。\nちょっと休憩。', 'smile'), L('なにか話したいこと\nあったの？', 'smile')]],
+  knit: [[L('あっ、目、とばした。\n……きみのせいだよ。', 'worry'), L('……うそ。\nちょっと休憩しよっか。', 'smile')]],
+  read: [[L('……しおり、はさんだ。\nなあに？', 'smile'), L('かまってほしいんでしょ。\nわかってるよ。', 'shy')]],
+  bread: [[L('（ドアがあいた）\n「もー、こなだらけだよ」', 'worry'), L('「焼けたら、\nいちばんにあげるから」', 'smile')]],
+  coffee: [[L('はい、きみのぶんも。\n（コーヒーをいれてくれた）', 'smile')]],
+  bed: [[L('……もうちょっとだけ、\nおしゃべりする？', 'shy')]],
+  free: [[L('もー、さっきから\nどうしたの？', 'smile'), L('さみしいの？\n……ボクもちょっとね。', 'shy')], [L('つんつん返し！', 'wow'), L('……ふふ。\nおあいこね。', 'smile')], [L('そんなに呼ぶなら、\nいっしょにぼーっとしよ。', 'calm'), L('……\n（となりに座った）', 'calm')]],
+};
+let lifeBreak = 0; // おれたあとは、しばらく休憩（島にいるときだけ。ふつうにおしゃべりできる）
+function giveIn(k) { talkLog = []; if (!['sleep', 'nap', 'bread'].includes(k) && k !== 'free') lifeBreak = Date.now() + 5 * 60e3; const g = GIVE[k] || GIVE.free; return deep(pick(g)); }
 function lifeLines(x, n) {
   const [a, b] = BUSY_AT[x.busy];
-  if (n >= b) return [pick(x.quiet)];
-  if (n >= a) return [pick(x.short)];
-  return [pick(x[lifePhase(x)])];
+  if (n >= b + 2) return giveIn(x.k);
+  if (n >= b) return [pickNo(x.quiet.concat(x.where === 'home' ? [] : QUIET_ANY))];
+  if (n >= a) return [pickNo(x.short)];
+  const ph = lifePhase(x); return [pickNo(x[ph].concat(ph === 'mid' ? [] : x.mid))];
 }
-// ひまなとき：何度も話しかけると、だんだん短く
-const FREE_SHORT = [L('ん？', 'smile'), L('なあに？', 'smile'), L('ふふ。\nどうしたの？', 'shy'), L('……ボクの顔、\nなにかついてる？', 'shy')];
-const FREE_QUIET = [L('……\n（ぼーっと空を見ている）', 'calm'), L('……\n（鼻歌をうたっている）', 'calm'), L('……\n（ひつじを数えている）', 'calm')];
+// ひまなとき：何度も話しかけると、だんだん短く → だまる → おれる
+const FREE_SHORT = [L('ん？', 'smile'), L('なあに？', 'smile'), L('ふふ。\nどうしたの？', 'shy'), L('……ボクの顔、\nなにかついてる？', 'shy'), L('はいはい、\nここにいるよ。', 'smile'), L('呼んだ？', 'smile')];
+const FREE_QUIET = [L('……\n（ぼーっと空を見ている）', 'calm'), L('……\n（鼻歌をうたっている）', 'calm'), L('……\n（ひつじを数えている）', 'calm')].concat(QUIET_ANY);
 
 /* ================= お客さん（曜日と時間で、島に来るキャラが変わる） =================
    いつもゴブリンがいた場所に来る。days：曜日、from〜to：時間。上から順に見て、最初に合ったもの。だれもいない時間もある */
@@ -406,12 +426,13 @@ function closeTalk() { clearTimeout(homeT); homeOpen = false; homeLines = []; }
 function nextLines() {
   const ib = st.inbox.shift(); if (ib) { save(); return inboxLines(ib); }
   const cl = !resting() && clearLines(); if (cl) return cl;
-  const n = talkN(), x = lifeNow();
+  const n = talkN(), x0 = lifeNow(), x = x0 && Date.now() < lifeBreak && x0.where === 'island' ? null : x0;
   // その日はじめて：あいさつ。何かしている最中なら、2つめはいまやっていることの話（寝ているときは、あいさつしない）
   if (st.greeted !== st.today && !(x && x.busy === 2 && x.where === 'home')) { st.greeted = st.today; save(); const g = greet(); return x ? [g[0], pick(x[lifePhase(x)])] : g; }
   if (x) return lifeLines(x, n);
-  if (n >= 7) return [pick(FREE_QUIET)];
-  if (n >= 4) return [pick(FREE_SHORT)];
+  if (n >= 9) return giveIn('free');
+  if (n >= 7) return [pickNo(FREE_QUIET)];
+  if (n >= 4) return [pickNo(FREE_SHORT)];
   return pickFresh(chatter());
 }
 // ゴブリン：ほんとうは相棒の敵。無口だけど、ひょうきんでにくめない。たまに相棒がつっこむ
