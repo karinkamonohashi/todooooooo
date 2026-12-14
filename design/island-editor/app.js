@@ -427,7 +427,8 @@ function setScreens(name, bottom) { const P = E.PAGES.find((p) => p.name === nam
 // ---- ホーム ----
 // 会話の窓は、相棒（島の上のポーン）かゴブリンをタップしたときだけ出す
 let homeLines = [], homeI = 0, tapCount = [], homeOpen = false, homeT = 0;
-const DOOR = [0.3, 0.62]; // 家の絵の中で、ドアの上のあたり（「!」を出す所）
+// 話したいことがあるときの吹き出し：しっぽの先（wx, wy：島の上の位置）から右上に出る。島の絵と同じ大きさのドットで
+function talkBub(wx, wy) { const p = E.w2s(wx, wy), z = E.w2s(wx + 100, wy).x - p.x > 0 ? (E.w2s(wx + 100, wy).x - p.x) / 100 : 1; return mk('ui-talk', p.x - 3 * z, p.y - 34 * z, { s: z, uid: 'newsBang', fx: 'bob' }); }
 const resting = () => !!st.restDays[st.today];
 function openTalk(lines) { homeLines = lines; homeI = 0; homeOpen = true; keepOpen(); }
 function keepOpen() { clearTimeout(homeT); homeT = setTimeout(() => { homeOpen = false; if (E.S.name === 'ホーム') refresh(); }, 15000); }
@@ -535,11 +536,11 @@ function buildHome() {
     const news = (st.cleared || []).length || st.inbox.length; // 話したいことがある（クエストのこと・お知らせ）→ 赤い「!」。タップすると話す
     if (x && x.where === 'home') { // 家の中：島にはいない。家をタップすると声だけ
       o = o.filter((y) => y !== pawn); setOn(house, 'house');
-      if (news) { const hb = E.box(house), p = E.w2s(hb.x + hb.w * DOOR[0], hb.y + hb.h * DOOR[1]); o.push(setOn(mk('ui-tbtn-round-red', p.x - 24, p.y - 48, { ...BANG, uid: 'newsBang', fx: 'bob' }), 'house')); }
+      if (news) { const hb = E.box(house); o.push(setOn(talkBub(hb.x + hb.w * 0.8, hb.y + hb.h * 0.3), 'house')); }
     } else if (news) { // その場で待っている（歩き回らない）
       const r = E.RT.get(pawn.uid); if (r) { pawn.x = Math.round(r.px); pawn.y = Math.round(r.py); }
       pawn.act = 'stay'; pawn.anim = 'idle'; setOn(pawn, 'talk');
-      const pb = E.box(pawn), p = E.w2s(pawn.x, pb.y + pb.top); o.push(setOn(mk('ui-tbtn-round-red', p.x - 24, p.y - 52, { ...BANG, uid: 'newsBang', fx: 'bob' }), 'talk'));
+      const pb = E.box(pawn); o.push(setOn(talkBub(pawn.x + 12, pb.y + pb.top + 8), 'talk'));
     } else {
       setOn(pawn, 'talk');
       // しごとの時間だけ働く（同じ物ばかりにしない）。コーヒーや星を見るときは、その場で。ひまなときは、家のまわりをのんびり
