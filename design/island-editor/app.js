@@ -760,8 +760,8 @@ function buildClear() {
   lootT.text = `相棒のおみやげ（今日は${MOODS[clr.mood].name}）`;
   if (clr.loot) { coin.id = RES[clr.loot.r].icon; coinT.text = `${RES[clr.loot.r].name} ×${clr.loot.n}`; } else { coin.hide = 1; coinT.text = '今日は見つからなかった'; coinT.x = 110; coinT.w = 280; coinT.st = 'small'; }
   heart.id = 'ui-icon06'; bondT.text = `なかよし +${clr.bond}`;
-  av.id = FACE[clr.face]; say.text = clr.extra || 'おつかれさま！'; // くわしい話は、島にもどってから相棒がする
-  close.text = '島にもどる'; setOn(close, 'go', 'ホーム');
+  av.id = FACE[clr.face]; say.text = clr.extra || 'おつかれさま！'; // くわしい話は、つぎに島にもどったとき相棒がする
+  close.text = '閉じる'; // 掲示板にもどる。相棒の話は、つぎに島にもどったとき
   // 「どれくらい大変だった？」は聞かない：質問と4つのボタンを消して、結果を上につめる
   const drop = new Set([qq, ...btns]), DY = -340;
   const out = o.filter((x) => !drop.has(x));
