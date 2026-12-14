@@ -531,8 +531,14 @@ function buildHome() {
     o = o.filter((x) => x !== pawn); setOn(house, 'house');
   } else if (pawn) {
     const x = lifeCur();
+    const news = (st.cleared || []).length || st.inbox.length; // 話したいことがある（クエストのこと・お知らせ）→ 赤い「!」。タップすると話す
     if (x && x.where === 'home') { // 家の中：島にはいない。家をタップすると声だけ
       o = o.filter((y) => y !== pawn); setOn(house, 'house');
+      if (news) { const hb = E.box(house), p = E.w2s(hb.x + hb.w * 0.5, hb.y); o.push(setOn(mk('ui-tbtn-round-red', p.x - 24, p.y - 20, { ...BANG, uid: 'newsBang', fx: 'bob' }), 'house')); }
+    } else if (news) { // その場で待っている（歩き回らない）
+      const r = E.RT.get(pawn.uid); if (r) { pawn.x = Math.round(r.px); pawn.y = Math.round(r.py); }
+      pawn.act = 'stay'; pawn.anim = 'idle'; setOn(pawn, 'talk');
+      const p = E.w2s(pawn.x, pawn.y); o.push(setOn(mk('ui-tbtn-round-red', p.x - 24, p.y - 170, { ...BANG, uid: 'newsBang', fx: 'bob' }), 'talk'));
     } else {
       setOn(pawn, 'talk');
       // しごとの時間だけ働く（同じ物ばかりにしない）。コーヒーや星を見るときは、その場で。ひまなときは、家のまわりをのんびり
@@ -1079,7 +1085,7 @@ function refresh() {
   E.S.objs = objs; E.fixPage(E.S); E.scroll = E.scroll;
   save();
 }
-function go(name, opts = {}) { hideInput(); OV = []; BUB = []; clearTimeout(bubT); E.go(name); if (name === 'ホーム' && (st.cleared || []).length && !resting()) openTalk(clearLines()); refresh(); if (opts.scroll) E.scroll = opts.scroll; } // クエストを終えて島にもどったら、相棒から話しかけてくる
+function go(name, opts = {}) { hideInput(); OV = []; BUB = []; clearTimeout(bubT); E.go(name); refresh(); if (opts.scroll) E.scroll = opts.scroll; } 
 
 /* ================= 押したとき ================= */
 function topOn(under) { for (let i = under.length - 1; i >= 0; i--) if (under[i].on) return under[i]; return null; }
@@ -1097,7 +1103,7 @@ function hitOn(under, p) {
 function talkStep() { if (homeI < homeLines.length - 1) { homeI++; keepOpen(); } else closeTalk(); refresh(); }
 function talk(_, o) {
   if (homeOpen) return talkStep();
-  const fromPawn = o && o.id === 'u-pawn-blue';
+  const fromPawn = o && (o.id === 'u-pawn-blue' || o.uid === 'newsBang');
   if (!fromPawn) return;
   const now = Date.now(); tapCount = tapCount.filter((t) => now - t < 4000); tapCount.push(now);
   if (fromPawn && tapCount.length >= 6) { tapCount = []; openTalk([L('さっきからつんつんしてる？\nくすぐったいよ。', 'shy')]); return refresh(); }
