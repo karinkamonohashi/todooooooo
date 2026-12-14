@@ -1116,7 +1116,7 @@ function talk(_, o) {
   const now = Date.now(); tapCount = tapCount.filter((t) => now - t < 4000); tapCount.push(now);
   if (fromPawn && tapCount.length >= 6) { tapCount = []; openTalk([L('さっきからつんつんしてる？\nくすぐったいよ。', 'shy')]); return refresh(); }
   const rp = E.RT.get((E.S.objs.find((x) => x.id === 'u-pawn-blue') || {}).uid); // しごとの物を置きに、家の中にいるとき
-  if (rp && rp.state === 'inside' && !(st.cleared || []).length && !st.inbox.length) { openTalk([pick([L('（家の中から）\n「いま、まきを\n置いてるとこー」', 'smile'), L('（家の中から）\n「ちょっと休けい中～」', 'calm'), L('（家の中から、\nゴトゴト音がする）', 'calm')])]); return refresh(); }
+  if (rp && rp.state === 'inside' && !(st.cleared || []).length && !st.inbox.length) { openTalk([pick([L('（家の中から）\n「とってきた物、\nしまってるとこー」', 'smile'), L('（家の中から）\n「ちょっと休けい中～」', 'calm'), L('（家の中から、\nゴトゴト音がする）', 'calm')])]); return refresh(); }
   openTalk(nextLines(), 'pawn');
   refresh();
 }
