@@ -265,26 +265,32 @@ const LIFE = [
     start: [L('（家の中から）\n「……もう、ねるね……」', 'calm')], mid: [L('……\n（返事がない。ねているみたい）', 'calm'), L('「……むにゃ。\nスープ、おかわり……」', 'calm')], end: [L('「……ん……\nもうすぐ朝……？」', 'calm')],
     short: [L('「……ぐう」', 'calm'), L('（寝がえりの音がした）', 'calm')], quiet: [L('……\n（ぐっすりねている）', 'calm'), L('（家の中は、しんとしている）', 'calm'), L('「……すぅ……すぅ……」', 'calm')] },
   { k: 'coffee', from: 6.5, to: 7.5, where: 'island', busy: 0, name: '朝のコーヒー',
-    start: [L('おはよ。いま、お湯わかしてる。', 'calm')], mid: [L('朝のコーヒー、\nいちばんすきな時間。', 'smile'), L('きみも、なにか\nあったかいの飲んだ？', 'smile')], end: [L('よし、目がさめてきた。', 'smile')],
+    start: [L('おはよ。外でコーヒー\nのむのが、すきなの。', 'calm')], mid: [L('朝のコーヒー、\nいちばんすきな時間。', 'smile'), L('きみも、なにか\nあったかいの飲んだ？', 'smile')], end: [L('よし、目がさめてきた。', 'smile')],
     short: [L('ん？\nコーヒーのむ？', 'smile'), L('ふー、ふー。\n（さましている）', 'calm')], quiet: [L('……\n（湯気をながめている）', 'calm')] },
+  { k: 'work', from: 9, to: 10, where: 'island', busy: 1, name: '島のしごと', act: 'work',
+    start: [L('さて、島のしごと\nしてこよっと。', 'smile')], mid: [L('まき、だいぶ\nたまってきたよ。', 'smile'), L('ふう。いい汗かいた。', 'smile')], end: [L('今日のぶんは、\nこれでおしまい。', 'smile')],
+    short: [L('ん、いま手がはなせない。', 'calm'), L('よいしょっ……と。', 'calm')], quiet: [L('……\n（せっせと働いている）', 'calm')] },
   { k: 'bread', from: 10, to: 11, days: [2, 4, 6], where: 'home', busy: 1, name: 'パン作り',
     start: [L('（家の中から）\n「いまからパン焼くよー」', 'smile')], mid: [L('「いまパン生地\nこねてるの。あとでね」', 'smile'), L('（パンを焼く、\nいいにおいがする）', 'calm')], end: [L('「焼けたー！\nあとでひとつあげる」', 'smile')],
     short: [L('「手がこなだらけなの～」', 'shy'), L('「もうちょっと\nまってて～」', 'smile')], quiet: [L('（コトコト……\nいそがしそう）', 'calm')] },
-  { k: 'nap', from: 13, to: 13.75, where: 'island', busy: 2, name: 'おひるね',
-    start: [L('ふあ……\nちょっとだけ、ねるね。', 'calm')], mid: [L('……すぅ……\n（木かげでねている）', 'calm')], end: [L('……ん。\nよくねた。', 'calm')],
-    short: [L('……むにゃ。', 'calm')], quiet: [L('……\n（起きる気配はない）', 'calm')] },
-  { k: 'knit', from: 15, to: 16, where: 'island', busy: 1, name: '編みもの',
-    start: [L('編みもの、つづきやろっと。', 'smile')], mid: [L('いま、マフラーの\nいいところなの。', 'smile'), L('ひと目、ふた目……\nあ、まちがえた。', 'shy')], end: [L('今日はここまで。\nちょっと長くなったよ。', 'smile')],
-    short: [L('ん、ちょっと待って。\nいま数えてるの。', 'calm'), L('ひと目、ふた目……', 'calm')], quiet: [L('……\n（目を数えるのに夢中）', 'calm')] },
-  { k: 'guitar', from: 19, to: 20, where: 'island', busy: 2, name: 'ギター練習',
-    start: [L('よし、ギター練習するか。', 'smile'), L('今日も1時間、\nがんばるぞ。', 'smile')], mid: [L('いまFのコード。\n指がつりそう……', 'shy'), L('ここのところ、\nなんかいも間違えるの。', 'calm'), L('ちょっとずつ、\n音がきれいになってきた。', 'smile')], end: [L('ふー、1時間やった。\nちょっとうまくなった気がする。', 'smile')],
-    short: [L('ん？ いま弾いてる。', 'calm'), L('あとちょっとだけ\n練習させて。', 'shy')], quiet: [L('……♪\n（聞こえてないみたい）', 'calm'), L('♪～\n（夢中で弾いている）', 'calm')] },
-  { k: 'read', from: 22, to: 23, where: 'island', busy: 1, name: '読書',
-    start: [L('ねる前に、\nちょっと本よも。', 'calm')], mid: [L('いまね、旅のお話\nよんでるの。', 'smile'), L('この本の主人公、\nちょっときみに似てる。', 'shy')], end: [L('……ふあ。\nねむくなってきた。', 'calm')],
-    short: [L('ん……いいところ。', 'calm'), L('あと1ページだけ。', 'shy')], quiet: [L('……\n（本に夢中）', 'calm')] },
-  { k: 'bed', from: 23, to: 24, where: 'island', busy: 1, name: 'ねるじゅんび',
-    start: [L('そろそろ、ねる\nじゅんびしよっかな。', 'calm')], mid: [L('きみも、\nあったかくしてねてね。', 'calm')], end: [L('おやすみ。\nまたあしたね。', 'calm')],
-    short: [L('……ねむい。', 'calm')], quiet: [L('……\n（うとうとしている）', 'calm')] },
+  { k: 'knit', from: 15, to: 16, where: 'home', busy: 1, name: '編みもの',
+    start: [L('（家の中から）\n「編みもの、つづきやろっと」', 'smile')], mid: [L('「いま、マフラーの\nいいところなの」', 'smile'), L('「ひと目、ふた目……\nあ、まちがえた」', 'shy')], end: [L('「今日はここまで。\nちょっと長くなったよ」', 'smile')],
+    short: [L('「ん、ちょっと待って。\nいま数えてるの」', 'calm'), L('「ひと目、ふた目……」', 'calm')], quiet: [L('（家の中は、\nしずか）', 'calm'), L('（編み棒の、\nカチカチいう音）', 'calm')] },
+  { k: 'work2', from: 16.5, to: 17.5, where: 'island', busy: 1, name: '島のしごと', act: 'work',
+    start: [L('夕方のしごと、\nしてこよっと。', 'smile')], mid: [L('明るいうちに、\nやっちゃわないとね。', 'calm')], end: [L('ふう、おしまい。\nゆうごはん、なににしよ。', 'smile')],
+    short: [L('ん、いま手がはなせない。', 'calm'), L('よいしょっ……と。', 'calm')], quiet: [L('……\n（せっせと働いている）', 'calm')] },
+  { k: 'guitar', from: 19, to: 20, where: 'home', busy: 2, name: 'ギター練習',
+    start: [L('（家の中から）\n「よし、ギター練習するか」', 'smile')], mid: [L('「いまFのコード。\n指がつりそう……」', 'shy'), L('（家の中から、\nつっかえつっかえのギター）', 'calm'), L('「ちょっとずつ、\n音がきれいになってきた」', 'smile')], end: [L('「ふー、1時間やった。\nちょっとうまくなったかも」', 'smile')],
+    short: [L('「ん？ いま弾いてる」', 'calm'), L('「あとちょっとだけ\n練習させて」', 'shy')], quiet: [L('♪～\n（家の中から、ギターの音）', 'calm'), L('（同じところを、\nなんかいも弾いている）', 'calm')] },
+  { k: 'stars', from: 21, to: 22, where: 'island', busy: 0, name: '星をみる',
+    start: [L('外、すずしいね。\nちょっと星みてる。', 'calm')], mid: [L('あの星、いつも\nあそこにあるんだ。', 'calm'), L('……そっちの空にも、\n星、見えてる？', 'calm')], end: [L('さて、中に入ろっと。', 'calm')],
+    short: [L('しー。\nいま流れ星まってるの。', 'calm'), L('ん？', 'calm')], quiet: [L('……\n（空を見上げている）', 'calm')] },
+  { k: 'read', from: 22, to: 23, where: 'home', busy: 1, name: '読書',
+    start: [L('（家の中から）\n「ねる前に、ちょっと本よも」', 'calm')], mid: [L('「いまね、旅のお話\nよんでるの」', 'smile'), L('「この本の主人公、\nちょっときみに似てる」', 'shy')], end: [L('「……ふあ。\nねむくなってきた」', 'calm')],
+    short: [L('「ん……いいところ」', 'calm'), L('「あと1ページだけ」', 'shy')], quiet: [L('（ページをめくる音）', 'calm'), L('（家の中は、しずか）', 'calm')] },
+  { k: 'bed', from: 23, to: 24, where: 'home', busy: 1, name: 'ねるじゅんび',
+    start: [L('（家の中から）\n「そろそろ、ねるじゅんび」', 'calm')], mid: [L('「きみも、\nあったかくしてねてね」', 'calm')], end: [L('「おやすみ。\nまたあしたね」', 'calm')],
+    short: [L('「……ねむい」', 'calm')], quiet: [L('（あかりが、\nひとつ消えた）', 'calm')] },
 ];
 const lifeDay = (x) => !x.days || x.days.includes(now().getDay());
 function lifeNow() { const h = hourF(); return LIFE.find((x) => lifeDay(x) && h >= x.from && h < x.to) || null; }
@@ -301,17 +307,19 @@ const QUIET_ANY = [L('……\n（ちらっとこっちを見た）', 'calm'), L(
 // 何度も話しかけたら、とうとうおれる（そのあとは、また最初から）
 const GIVE = {
   sleep: [[L('……ん……？\nなに……こんな時間に……', 'calm'), L('……ねむれないの……？\nボクもちょっと起きてよっか……', 'calm'), L('……ぐう。', 'calm')], [L('……もー……\nおきちゃったじゃん……', 'worry'), L('……おやすみ。\nきみも、ねてね……', 'calm')]],
-  nap: [[L('……ふぁ。\nもー、おきちゃった。', 'worry'), L('ひるねのじゃまをするのは、\nきみくらいだよ。', 'smile')]],
-  guitar: [[L('もー！ 気になって\n練習できないよ。', 'worry'), L('……じゃあ、\n1曲だけきいてく？', 'shy'), L('♪～\n（ちょっと上手になってる）', 'smile')], [L('わかった、わかった。\nちょっと休憩。', 'smile'), L('なにか話したいこと\nあったの？', 'smile')]],
-  knit: [[L('あっ、目、とばした。\n……きみのせいだよ。', 'worry'), L('……うそ。\nちょっと休憩しよっか。', 'smile')]],
-  read: [[L('……しおり、はさんだ。\nなあに？', 'smile'), L('かまってほしいんでしょ。\nわかってるよ。', 'shy')]],
-  bread: [[L('（ドアがあいた）\n「もー、こなだらけだよ」', 'worry'), L('「焼けたら、\nいちばんにあげるから」', 'smile')]],
+  guitar: [[L('「もー！ 気になって\n練習できないよ」', 'worry'), L('（ドアがあいて、\n相棒が出てきた）', 'smile'), L('……ちょっと休憩。\nなにか話したかったの？', 'shy')]],
+  knit: [[L('「あっ、目、とばした。\n……きみのせいだよ」', 'worry'), L('（ドアがあいて、\n相棒が出てきた）', 'smile'), L('……うそ。\nちょっと休憩しよっか。', 'smile')]],
+  work: [[L('ふう。じゃあ、\nちょっと休憩しよっか。', 'smile')]], work2: [[L('もー、しごとにならないよ。\n……休憩ね。', 'smile')]],
+  stars: [[L('流れ星、見のがしちゃった。\n……まあいっか。', 'smile'), L('いっしょに見る？', 'shy')]],
+  read: [[L('「……しおり、はさんだ」', 'smile'), L('（ドアがあいて、\n相棒が出てきた）', 'smile'), L('かまってほしいんでしょ。\nわかってるよ。', 'shy')]],
+  bread: [[L('（ドアがあいた）\n「もー、こなだらけだよ」', 'worry'), L('焼けるまで、\nちょっと休憩。', 'smile')]],
   coffee: [[L('はい、きみのぶんも。\n（コーヒーをいれてくれた）', 'smile')]],
-  bed: [[L('……もうちょっとだけ、\nおしゃべりする？', 'shy')]],
+  bed: [[L('（ドアがあいた）\n「……もうちょっとだけ、\nおしゃべりする？」', 'shy')]],
   free: [[L('もー、さっきから\nどうしたの？', 'smile'), L('さみしいの？\n……ボクもちょっとね。', 'shy')], [L('つんつん返し！', 'wow'), L('……ふふ。\nおあいこね。', 'smile')], [L('そんなに呼ぶなら、\nいっしょにぼーっとしよ。', 'calm'), L('……\n（となりに座った）', 'calm')]],
 };
-let lifeBreak = 0; // おれたあとは、しばらく休憩（島にいるときだけ。ふつうにおしゃべりできる）
-function giveIn(k) { talkLog = []; if (!['sleep', 'nap', 'bread'].includes(k) && k !== 'free') lifeBreak = Date.now() + 5 * 60e3; const g = GIVE[k] || GIVE.free; return deep(pick(g)); }
+let lifeBreak = 0; // おれたあとは、しばらく休憩（家にいたら出てくる。ふつうにおしゃべりできる）
+const lifeCur = () => (Date.now() < lifeBreak ? null : lifeNow());
+function giveIn(k) { talkLog = []; if (k !== 'sleep' && k !== 'free') lifeBreak = Date.now() + 5 * 60e3; const g = GIVE[k] || GIVE.free; return deep(pick(g)); }
 function lifeLines(x, n) {
   const [a, b] = BUSY_AT[x.busy];
   if (n >= b + 2) return giveIn(x.k);
@@ -386,12 +394,12 @@ function clearTalk(c) {
 // いまの相棒のようすに合わせる（寝ていたら寝言、家の中なら声だけ、何かしていたら手を止めて）
 function clearLines() {
   const list = st.cleared || []; st.cleared = []; save(); if (!list.length) return null;
-  const c = list[list.length - 1], x = lifeNow(), key = shortTitle(c.title || '');
-  if (x && (x.k === 'sleep' || x.k === 'nap')) return [L(`（寝言）\n「……${key}……えらい……」`, 'calm')];
+  const c = list[list.length - 1], x = lifeCur(), key = shortTitle(c.title || '');
+  if (x && x.k === 'sleep') return [L(`（寝言）\n「……${key}……えらい……」`, 'calm')];
   let a = clearTalk(c);
   if (list.length >= 2) a.unshift(L(`${list.length}つもやったんだね。\nおつかれさま。`, 'wow'));
   if (x && x.where === 'home') a = [L(`（家の中から）\n「${key}、おわったの？\nえらいよー」`, 'smile')];
-  else if (x && x.busy) { const pre = { guitar: '（ギターの手を止めて）', knit: '（編みものの手を止めて）', read: '（本から顔を上げて）', bed: '（あくびしながら）' }[x.k]; if (pre) a[0] = L(pre + '\n' + a[0].t.replace(/\n/g, ''), a[0].f); }
+  else if (x && x.busy) { const pre = { work: '（しごとの手を止めて）', work2: '（しごとの手を止めて）' }[x.k]; if (pre) a[0] = L(pre + '\n' + a[0].t.replace(/\n/g, ''), a[0].f); }
   return a;
 }
 function reaction(star, q) {
@@ -426,7 +434,7 @@ function closeTalk() { clearTimeout(homeT); homeOpen = false; homeLines = []; }
 function nextLines() {
   const ib = st.inbox.shift(); if (ib) { save(); return inboxLines(ib); }
   const cl = !resting() && clearLines(); if (cl) return cl;
-  const n = talkN(), x0 = lifeNow(), x = x0 && Date.now() < lifeBreak && x0.where === 'island' ? null : x0;
+  const n = talkN(), x = lifeCur();
   // その日はじめて：あいさつ。何かしている最中なら、2つめはいまやっていることの話（寝ているときは、あいさつしない）
   if (st.greeted !== st.today && !(x && x.busy === 2 && x.where === 'home')) { st.greeted = st.today; save(); const g = greet(); return x ? [g[0], pick(x[lifePhase(x)])] : g; }
   if (x) return lifeLines(x, n);
@@ -522,12 +530,15 @@ function buildHome() {
   if (resting()) {
     o = o.filter((x) => x !== pawn); setOn(house, 'house');
   } else if (pawn) {
-    const x = lifeNow();
+    const x = lifeCur();
     if (x && x.where === 'home') { // 家の中：島にはいない。家をタップすると声だけ
       o = o.filter((y) => y !== pawn); setOn(house, 'house');
     } else {
       setOn(pawn, 'talk');
-      if (x && x.busy) { pawn.act = 'stay'; pawn.anim = 'idle'; } // 何かしている最中は、その場で
+      // しごとの時間だけ働く（同じ物ばかりにしない）。コーヒーや星を見るときは、その場で。ひまなときは、家のまわりをのんびり
+      if (x && x.act === 'work') { pawn.act = 'work'; pawn.wander = 110; pawn.restMul = 2; }
+      else if (x) { pawn.act = 'stay'; pawn.anim = 'idle'; }
+      else { pawn.act = 'wander'; pawn.wander = 50; pawn.restMul = 3; }
     }
   }
   // お客さん：いつもゴブリンがいた場所に、曜日と時間で来るキャラが変わる。だれもいない時間もある
@@ -1410,7 +1421,7 @@ window.ISE_APP = {
   need: new Set([...TPL.pages.flatMap((P) => P.objs.map((o) => o.id)), ...DECOS.map((d) => d.id), ...VISIT.map((v) => v.id), 'dead', 'res-m', 'res-w', 'res-g']),
   ready(api) { E = api; go('ホーム'); requestAnimationFrame(applyAnims); if (st.music) document.addEventListener('pointerdown', () => Music.set(true), { once: true }); setInterval(() => st.music && Music.set(true), 60000); // 時間帯が変わったら曲も変わる
     let lifeKey = ''; setInterval(() => { // 日付・相棒のくらし・お客さんが変わったら、ホームを描きなおす
-      const k = ((lifeNow() || {}).k || '') + '|' + ((visitNow() || {}).k || '');
+      const k = ((lifeCur() || {}).k || '') + '|' + ((visitNow() || {}).k || '');
       if (rollover()) { homeLines = []; lifeKey = k; if (E.S.name === 'ホーム') refresh(); return; }
       if (k !== lifeKey) { lifeKey = k; if (E.S.name === 'ホーム' && !homeOpen && !OV.length) refresh(); } }, 5e3); },
   down(under, p) { const o = hitOn(OV.length ? under.filter((x) => OV.includes(x) || x.fix) : under, p); if (o && /btn|tbtn/.test(o.id)) E.press(o); },

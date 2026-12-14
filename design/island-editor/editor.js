@@ -395,14 +395,14 @@ function think(o, c, r, dt) {
   if (r.state === 'idle') {
     setAnim(r, idleAnim(o, c, r));
     if ((r.rest -= dt) > 0) return;
-    if (r.carry) { r.carry = ''; r.rest = 1 + Math.random() * 2; setAnim(r, idleAnim(o, c, r)); return; } // 2秒たったら置く
+    if (r.carry) { r.carry = ''; r.rest = (1 + Math.random() * 2) * (o.restMul || 1); setAnim(r, idleAnim(o, c, r)); return; } // 2秒たったら置く
     // 働く：近くの石・木などへ
     if (act === 'work' && c.worker && !r.carry && Math.random() < 0.7) {
-      const jobs = S.objs.filter((b) => b !== o && isOpen(b) && catOf(b.id).work && Math.hypot(b.x - o.x, b.y - o.y) < range * 2);
+      const all = S.objs.filter((b) => b !== o && isOpen(b) && catOf(b.id).work && Math.hypot(b.x - o.x, b.y - o.y) < range * 2), jobs = all.filter((b) => b.uid !== r.lastJob); if (!jobs.length) r.lastJob = null; // さっきと同じ物は、続けてやらない（ほかになければ、いちど散歩をはさむ）
       for (let k = 0; k < 6 && jobs.length; k++) {
         const b = jobs[Math.floor(Math.random() * jobs.length)], bc = catOf(b.id), side = Math.random() < 0.5 ? -1 : 1;
         const tx = b.x + side * (bc.fw * 0.22 + 22), ty = b.y + 6;
-        if (walkable(tx, ty, L, o.swim, o) && clearLine(r.px, r.py, tx, ty, L, o.swim, o)) { r.target = [tx, ty]; r.job = { obj: b.uid, kind: bc.work, face: -side }; r.state = 'walk'; return; }
+        if (walkable(tx, ty, L, o.swim, o) && clearLine(r.px, r.py, tx, ty, L, o.swim, o)) { r.target = [tx, ty]; r.job = { obj: b.uid, kind: bc.work, face: -side }; r.lastJob = b.uid; r.state = 'walk'; return; }
       }
     }
     for (let k = 0; k < 15; k++) {
@@ -417,7 +417,7 @@ function think(o, c, r, dt) {
     if (d < sp) {
       r.px = tx; r.py = ty;
       if (r.job) { r.state = 'work'; r.workT = 3 + Math.random() * 4; r.flip = r.job.face < 0; const tool = WORK_TOOL[r.job.kind]; setAnim(r, c.anims['work_' + tool] ? 'work_' + tool : c.anims.work_hammer ? 'work_hammer' : c.def); }
-      else { r.state = 'idle'; r.rest = r.carry ? 2 : 3 + Math.random() * 6; } // 運んできた物は、止まってから2秒持ったまま
+      else { r.state = 'idle'; r.rest = r.carry ? 2 : (3 + Math.random() * 6) * (o.restMul || 1); } // restMul：のんびり屋は長く休む // 運んできた物は、止まってから2秒持ったまま
       return;
     }
     r.px += (dx / d) * sp; r.py += (dy / d) * sp; r.flip = dx < 0;
