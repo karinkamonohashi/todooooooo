@@ -368,7 +368,7 @@ const QW = [
   [/掃除|そうじ|片付|片づ|整理|ゴミ|ごみ/, [[L('片づけたんだ。\nボクの家も、そろそろあぶない。', 'normal')]]],
   [/料理|ごはん|ご飯|自炊|弁当/, [[L('なに作ったの？', 'normal')], [L('いいな。\nこっちは今日もパン。', 'calm')]]],
   [/買い物|かいもの|スーパー/, [[L('何買ったの？\nこっちは、金曜しか店が来ない。', 'normal')]]],
-  [/病院|歯医者|通院|検診/, [[L('病院？\n……どっか悪いの？', 'worry')]]],
+  [/病院|歯医者|通院|検診/, [[L('病院、行ってきたんだ。\n……だいじょうぶだった？', 'worry')]]],
   [/電話|連絡|返信|メール|LINE|ライン/, [[L('返事って、\nつい「あとで」ってなるよね。', 'normal')]]],
   [/ジム|筋トレ|運動|ランニング|散歩|ストレッチ|ヨガ/, [[L('ボク、かけっこで\nひつじに負けたことある。', 'normal')], [L('どこまで行ったの？', 'normal')]]],
   [/風呂|ふろ|シャワー/, [[L('おふろかあ。\nこっちは川しかない。', 'normal')]]],
@@ -382,25 +382,25 @@ const QW = [
 // 適当に書いた題名：短すぎる・同じ字のくり返し・ひらがな1〜2字・記号だけ
 const sloppy = (t) => { const s = t.replace(/\s/g, ''); return s.length <= 1 || /^(.)\1+$/.test(s) || /^[ぁ-んー]{1,2}$/.test(s) || /^[ｗwW笑!！?？.。、・ー〜~]+$/.test(s) || /^(やる|あれ|これ|なにか|なんか|とりあえず|てきとう|適当|test|てすと|テスト)$/.test(s); };
 const shortTitle = (t) => (t.length > 9 ? t.slice(0, 8) + '…' : t);
-const PLAIN = [L('おー、終わったんだ。', 'normal'), L('あ、ひとつ消えた。', 'normal'), L('おつかれ。', 'calm'), L('終わった？\nじゃあ、ボクはパン焼く。', 'normal'), L('ふーん、終わったんだ。', 'normal'), L('あ、掲示板、\nちょっと空いた。', 'normal')];
+const PLAIN = [L('おかえり。\n……終わったんだ。よかった。', 'smile'), L('おつかれさま。\nお茶、いれよっか。', 'calm'), L('終わった？\nじゃあ、ちょっと休も。', 'smile'), L('おー、終わったんだ。\nよかったね。', 'smile'), L('ひとつ終わったね。\nこっちおいでよ、ひなたあったかい。', 'calm'), L('おつかれさま。\nパン焼けたら、半分あげる。', 'smile')];
 function clearTalk(c) {
   const t = c.title || '', m = QW.find(([re]) => re.test(t)), h = hourF();
   if (c.genre === 'rest') return [pick([L('ゆっくりできた？', 'calm'), L('休みの日の依頼か。\nいいね。', 'calm')])];
-  if (sloppy(t)) return [L(`「${shortTitle(t)}」……\nこれ、訳のせい？　書いたほう？`, 'smile')];
-  if (h >= 23 || h < 4) return [pick([L('え、いまやってたの？\nもう夜だよ。', 'wow'), L('こんな時間に。\nボクも、まだ起きてたけど。', 'calm')])];
+  if (sloppy(t)) return [L(`「${shortTitle(t)}」……\nふふ。いそがしかったんだね。`, 'smile')];
+  if (h >= 23 || h < 4) return [pick([L('こんな時間まで……\nねむくない？', 'worry'), L('おつかれさま。\nボクも起きてた。星見てた。', 'calm')])];
   const r = Math.random();
   if (m && r < 0.35) return deep(pick(m[1]));
-  if (r < 0.45) return [L(`「${shortTitle(t)}」……\n訳がへんで、何のことかわからない。`, 'normal')];
+  if (r < 0.45) return [L(`「${shortTitle(t)}」……訳がへんで\nよくわからないけど、終わったならよかった。`, 'smile')];
   return [pickNo(PLAIN)];
 }
 // いまの相棒のようすに合わせる（寝ていたら返事なし、家の中なら声だけ、何かしていたら、そっちが先）
 function clearLines() {
   const list = st.cleared || []; st.cleared = []; save(); if (!list.length) return null;
   const c = list[list.length - 1], x = lifeCur();
-  if (x && x.k === 'sleep') return [L('（ねてる。\n返事はない）', 'calm')];
-  if (x && x.where === 'home') return [L('（家の中から）\n「え、なに？　……あ、終わったの？」', 'normal')];
+  if (x && x.k === 'sleep') return [L('（ねてる。\n……むにゃ、おつかれ……）', 'calm')];
+  if (x && x.where === 'home') return [L('（家の中から）\n「あ、終わったの？　おつかれさまー」', 'smile')];
   let a = clearTalk(c);
-  if (list.length >= 3) a = [L('今日、なんか多いね。', 'normal')];
+  if (list.length >= 3) a = [L('今日、いっぱいだったね。\nちょっと座ろ。', 'calm')];
   if (x && x.busy) { const pre = { work: 'ちょっと待って、\nこれ運んでから。', work2: 'ちょっと待って、\nこれ運んでから。', guitar: 'あ、いまFのとこ。\n……で、なに？' }[x.k]; if (pre) a.unshift(L(pre, 'normal')); }
   return a;
 }
@@ -414,7 +414,7 @@ function recallLine() {
   return pick([L(`そういえば、きのうの\n「${k}」って、何だったの？`, 'normal'), L(`きのうの「${k}」、\nあれ、けっきょくどうなった？`, 'normal')]);
 }
 // クリアのあと掲示板で出るひとこと用（ほめない・★の話をしない）
-function reaction(star, q) { return [pick(['おつかれ。', 'ひとつ終わった。', 'おー。']), 'normal']; }
+function reaction(star, q) { return [pick(['おつかれさま。', 'ひとつ終わったね。', 'よかった。']), 'normal']; }
 
 /* ================= 部品を作る小道具 ================= */
 let UID = 0;
@@ -1139,7 +1139,7 @@ function clearQuest() {
   setTimeout(() => { E.S.objs.forEach((o) => !o.fix && anim(o.uid, { alpha: [1, 0] }, 260)); anim('stamp', { alpha: [1, 0] }, 260); }, 700);
   setTimeout(() => {
     clr = { qid: q.id, title: q.title, genre: q.genre, star: q.star, chosen: false }; feel(q.star); // 書いたときの★のまま
-    const lt = clr.loot ? `${RES[clr.loot.r].name}を${clr.loot.n > 1 ? clr.loot.n + 'こ' : ''}ひろったよ。` : 'おつかれ。';
+    const lt = clr.loot ? `${RES[clr.loot.r].name}を${clr.loot.n > 1 ? clr.loot.n + 'こ' : ''}ひろったよ。` : 'おつかれさま。';
     go('掲示板'); say(clr.extra ? lt + '\n' + clr.extra : lt, clr.extra ? 'shy' : 'smile', clr.extra ? 3400 : 2400);
   }, 980);
 }
