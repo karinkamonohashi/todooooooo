@@ -1,10 +1,14 @@
 // Cloudflare で動かす設定
 // - dist-pwa/（tools/build-pwa.py で組み立てたアプリ版）をそのまま配る
+// - /api/auth/・/api/sync/ は、パスキーでログインして島の記録をしまう（worker/sync.js）
 // - /api/ だけは worker/index.js が受けて、Workers AI（無料枠）で手紙を書く
 {
   "name": "todooo",
   "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
   "assets": { "directory": "./dist-pwa", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
-  "ai": { "binding": "AI" }
+  "ai": { "binding": "AI" },
+  // 島の記録とパスキーの倉庫（Durable Objects・SQLite。無料枠で使える。管理画面での準備はいらない）
+  "durable_objects": { "bindings": [{ "name": "STORE", "class_name": "Store" }] },
+  "migrations": [{ "tag": "v1", "new_sqlite_classes": ["Store"] }]
 }

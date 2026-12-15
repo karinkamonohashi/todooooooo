@@ -77,7 +77,7 @@ function load() { try { st = JSON.parse(localStorage.getItem(LS)); } catch (e) {
   fixQuests(); }
 // 前の形のクエストを今の形に：1回きりの「今週」は、その週の土曜までのしめきりに。毎週は必ず曜日がある
 function fixQuests() { st.quests.forEach((q) => { if (q.due === 'week' && !q.repeat) { q.due = 'by'; q.by = addDays(weekOf(q.created || st.today || todayKey()), 6); delete q.days; } if (q.due === 'week' && !(q.days && q.days.length)) q.days = [parse(q.created || st.today || todayKey()).getDay()]; }); }
-function save() { try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) {} }
+function save() { try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) {} syncLater(); }
 
 const usualStar = () => { const a = st.starsUsed.slice(-12); if (!a.length) return 4; const c = {}; a.forEach((s) => (c[s] = (c[s] || 0) + 1)); return +Object.entries(c).sort((x, y) => y[1] - x[1] || y[0] - x[0])[0][0]; };
 const bondLv = () => BOND.filter((b) => st.bond >= b).length; // 1～
@@ -1517,11 +1517,12 @@ function openMusic() {
 }
 function openSettings() {
   const lv = bondLv(), hearts = '♥'.repeat(lv) + '♡'.repeat(Math.max(0, BOND.length - lv));
-  const B = [['music', '音楽をえらぶ'], ['sfx', `押したときの音：${st.sfx === false ? 'なし' : 'あり'}`], ['job', 'ふだんのことを答えなおす'], ['aiT', `手紙にクエスト名：${st.aiTitles === false ? '使わない' : '使う'}`]]
+  const B = (CAN_SYNC ? [['acct', SM.tok ? 'ログイン中' : 'ログインして記録を守る']] : []).concat([['music', '音楽をえらぶ'], ['sfx', `押したときの音：${st.sfx === false ? 'なし' : 'あり'}`], ['job', 'ふだんのことを答えなおす'], ['aiT', `手紙にクエスト名：${st.aiTitles === false ? '使わない' : '使う'}`]])
     .concat(DEMO ? [['demo', 'デモ：時間をうごかす'], ['sample', 'お試しの記録を入れる'], ['aiTry', 'デモ：AIの手紙']] : [], [['reset', 'はじめからにする'], ['close', '閉じる']]);
   modal({ title: '設定', text: `なかよし度　${hearts}\n日付は朝${DAY_START}時に変わります。` + (window.TODO_VER ? `\n版　${window.TODO_VER}` : ''), buttons: B.map(([k, text]) => ({ text, wide: true, red: k === 'reset', yellow: k === 'close' })), h: 1000 });
   modal.cur.done = (i) => {
     const k = B[i][0];
+    if (k === 'acct') { closeModal(); return openAccount(); }
     if (k === 'music') { closeModal(); return openMusic(); }
     if (k === 'sfx') { st.sfx = st.sfx === false; save(); closeModal(); return openSettings(); }
     if (k === 'job') { closeModal(); return askJob(); }
@@ -1529,7 +1530,7 @@ function openSettings() {
     if (k === 'aiT') { st.aiTitles = st.aiTitles === false; save(); closeModal(); return openSettings(); }
     if (k === 'aiTry') { closeModal(); const wk = weekOf(addDays(st.today, -7)); if (st.ai) delete st.ai['w:' + wk]; return openWeek(weekOf(addDays(st.today, -7))); }
     if (k === 'sample') { sampleData(); closeModal(); return say('先月と今月に、お試しの記録を入れたよ。\n日誌で見てみて。', 'smile', 3000); }
-    if (k === 'reset') { closeModal(); modal({ title: 'はじめから', face: 'worry', text: '記録も島の飾りも\nぜんぶ消えるよ。いい？', buttons: [{ text: '消す', red: true }, { text: 'やめる' }], h: 520 }); modal.cur.done = (j) => { if (j === 0) { st = fresh(); clkReal(); rollover(); homeLines = []; closeModal(); go('ホーム'); } else closeModal(); }; return; }
+    if (k === 'reset') { closeModal(); modal({ title: 'はじめから', face: 'worry', text: SM.tok ? '記録も島の飾りも\nしまってある記録も\nぜんぶ消えるよ。いい？' : '記録も島の飾りも\nぜんぶ消えるよ。いい？', buttons: [{ text: '消す', red: true }, { text: 'やめる' }], h: 520 }); modal.cur.done = (j) => { if (j === 0) { st = fresh(); clkReal(); rollover(); homeLines = []; closeModal(); go('ホーム'); } else closeModal(); }; return; }
     closeModal();
   };
 }
@@ -1592,8 +1593,99 @@ const Music = (() => {
   } };
 })();
 
+/* ================= 記録の保管（パスキーでログイン） ================= */
+// ログインすると、島の記録を Cloudflare の倉庫にもしまう（worker/sync.js）。スマホを変えても、アプリを入れなおしても、もどせる
+// SM：この端末のメモ { tok：ログインのしるし, base：倉庫の記録の時刻（最後にそろえた時）, h：その時の記録のしるし（ハッシュ）, at：最後にしまった時刻 }
+// 「まだしまっていない変更がある」＝ いまの記録のしるしが h とちがう
+const SYNC_KEY = 'todo.sync';
+const CAN_SYNC = /^https?:$/.test(location.protocol) && !!window.PublicKeyCredential && (/\.workers\.dev$/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
+let SM = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (e) { return {}; } })(), syncT = null, syncBusy = false, openClean = false;
+const fnv = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + t.length; };
+const isDirty = () => fnv(JSON.stringify(st)) !== SM.h;
+const smSave = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(SM)); } catch (e) {} };
+const b64u = (buf) => { let s = ''; new Uint8Array(buf).forEach((x) => (s += String.fromCharCode(x))); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+const unb64u = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); };
+function api(path, body, ms = 12000) {
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms), h = { 'content-type': 'application/json' }; if (SM.tok) h.authorization = 'Bearer ' + SM.tok;
+  return fetch(path, { method: 'POST', headers: h, body: JSON.stringify(body || {}), signal: ac.signal, keepalive: JSON.stringify(body || {}).length < 60000 })
+    .then((r) => r.json().catch(() => ({})).then((j) => ({ ok: r.ok, status: r.status, ...j }))).catch(() => ({ ok: false, status: 0 })).finally(() => clearTimeout(t));
+}
+// 変えたら、少し待ってからしまう（続けて変えた時は、まとめて1回）
+function syncLater() { if (!CAN_SYNC || !SM.tok) return; clearTimeout(syncT); syncT = setTimeout(syncPush, 2500); }
+async function syncPush(force) {
+  if (!SM.tok || syncBusy) return; clearTimeout(syncT);
+  const j = JSON.stringify(st), h = fnv(j); if (!force && h === SM.h) return true; // 変わっていなければ、しまわない
+  syncBusy = true; const ts = Date.now(), r = await api('/api/sync/put', { ts, base: SM.base || 0, state: j, force: !!force });
+  syncBusy = false;
+  if (r.ok) { SM.base = ts; SM.h = h; SM.at = ts; smSave(); return true; }
+  if (r.status === 401) { SM = {}; smSave(); return false; } // ログインが切れた
+  if (r.status === 409) return syncPull(); // ほかの端末で変わっていた
+  return false; // つながらない時は、次に変えた時か、次に開いた時にまた
+}
+// 倉庫の記録を見て、そろえる
+async function syncPull() {
+  if (!SM.tok) return; const r = await api('/api/sync/get'), clean = openClean; openClean = false;
+  if (r.status === 401) { SM = {}; smSave(); return; }
+  if (!r.ok) return;
+  if (!r.state) return syncPush(true); // 倉庫が空：この端末の記録をしまう
+  if (r.ts === SM.base) return isDirty() ? syncPush() : undefined; // ほかで変わっていない
+  if (clean || !isDirty() || fnv(r.state) === fnv(JSON.stringify(st))) return adopt(r); // この端末は変えていない（開いただけ）：倉庫のほうにそろえる
+  // 両方で変わっていた（めったにない）：どっちを残すか聞く
+  modal({ title: '記録が2つある', face: 'worry', text: 'ほかの端末と、この端末で\nべつべつに記録が進んでたみたい。\nどっちを残す？', buttons: [{ text: 'この端末の記録', wide: true }, { text: 'しまってある記録', wide: true }], h: 700 });
+  modal.cur.done = (i) => { closeModal(); if (i === 0) syncPush(true); else adopt(r); };
+}
+function adopt(r) {
+  let s; try { s = JSON.parse(r.state); } catch (e) { return; } if (!s || s.v !== 1) return;
+  st = s; fixQuests(); const j = JSON.stringify(st); try { localStorage.setItem(LS, j); } catch (e) {} SM.base = r.ts; SM.h = fnv(r.state); SM.at = r.ts; smSave();
+  if (rollover()) syncLater(); homeLines = []; if (!modal.cur) go(E.S ? E.S.name : 'ホーム'); else refresh();
+}
+const hasRecords = () => st.log.some((l) => !l.sample) || st.quests.map((q) => q.title).join() !== fresh().quests.map((q) => q.title).join(); // はじめのままなら「記録なし」
+// パスキーを作る（はじめて）／使う（もう作ってある）
+async function passkey(make) {
+  modal({ title: 'ログイン', face: 'calm', text: make ? '鍵を作ってるよ…' : '鍵をたしかめてるよ…', h: 400 });
+  const fail = (t) => { closeModal(); modal({ title: 'ログイン', face: 'worry', text: t, buttons: [{ text: '閉じる' }], h: 560 }); };
+  try {
+    if (make) {
+      const s = await api('/api/auth/reg-start'); if (!s.ok) return fail('つながらなかった。\nあとでもう一回ためしてみて。');
+      const d = new Date(), name = `冒険日誌 ${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+      const c = await navigator.credentials.create({ publicKey: { challenge: unb64u(s.challenge), rp: { name: '冒険日誌', id: s.rpId }, user: { id: unb64u(s.uid), name, displayName: name },
+        pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, attestation: 'none', timeout: 120000 } });
+      const f = await api('/api/auth/reg-finish', { clientDataJSON: b64u(c.response.clientDataJSON), attestationObject: b64u(c.response.attestationObject) });
+      if (!f.ok) return fail('鍵を作れなかった。\nもう一回ためしてみて。');
+      SM = { tok: f.token, base: 0 }; smSave();
+      await syncPush(true); closeModal(); return say('ログインしたよ。\nこれからは、記録を\n島の外にもしまっておくね。', 'smile', 3600);
+    }
+    const s = await api('/api/auth/login-start'); if (!s.ok) return fail('つながらなかった。\nあとでもう一回ためしてみて。');
+    const c = await navigator.credentials.get({ publicKey: { challenge: unb64u(s.challenge), rpId: s.rpId, userVerification: 'preferred', timeout: 120000 } });
+    const f = await api('/api/auth/login-finish', { id: c.id, clientDataJSON: b64u(c.response.clientDataJSON), authenticatorData: b64u(c.response.authenticatorData), signature: b64u(c.response.signature) });
+    if (!f.ok) return fail(f.status === 401 ? 'この鍵は、見つからなかった。\n「はじめて」から作ってみて。' : 'うまくいかなかった。\nもう一回ためしてみて。');
+    SM = { tok: f.token, base: 0 }; smSave();
+    const r = await api('/api/sync/get'); closeModal();
+    if (!r.state) { await syncPush(true); return say('ログインしたよ。\nこの端末の記録を、しまっておいたよ。', 'smile', 3200); }
+    if (!hasRecords()) { adopt(r); return say('おかえり。\nしまってあった記録を出したよ。', 'smile', 3200); }
+    modal({ title: 'どっちの記録？', face: 'calm', text: 'しまってある記録と、\nこの端末の記録があるよ。\nどっちを使う？', buttons: [{ text: 'しまってある記録', wide: true }, { text: 'この端末の記録', wide: true }], h: 700 });
+    modal.cur.done = (i) => { closeModal(); if (i === 0) { adopt(r); say('しまってあった記録を出したよ。', 'smile', 2600); } else { syncPush(true).then(() => say('この端末の記録を、しまっておいたよ。', 'smile', 2600)); } };
+  } catch (e) { closeModal(); /* 顔認証をやめた時など：なにも言わない */ }
+}
+function openAccount() {
+  if (!SM.tok) {
+    modal({ title: 'ログイン', face: 'calm', text: '顔認証でログインすると、\n記録を島の外にも\nしまっておけるよ。\nスマホを変えても、もどせる。\nパスワードはいらない。', buttons: [{ text: 'はじめて（鍵を作る）', wide: true }, { text: 'もう作ってある', wide: true }, { text: 'やめる', wide: true, yellow: true }], h: 900 });
+    modal.cur.done = (i) => { if (i === 2) return closeModal(); passkey(i === 0); };
+    return;
+  }
+  const at = SM.at ? new Date(SM.at) : null, when = at ? `${at.getMonth() + 1}/${at.getDate()} ${p2(at.getHours())}:${p2(at.getMinutes())}` : 'まだ';
+  modal({ title: 'ログイン中', face: 'smile', text: `記録は、変えるたびに\n島の外にもしまってるよ。\n最後にしまった時\n${when}${isDirty() ? '\n（まだしまえてない変更あり）' : ''}`, buttons: [{ text: 'いましまう', wide: true }, { text: 'ログアウト', wide: true, red: true }, { text: '閉じる', wide: true, yellow: true }], h: 900 });
+  modal.cur.done = async (i) => {
+    if (i === 0) { const ok = await syncPush(); closeModal(); return say(ok ? 'しまったよ。' : 'いまは、つながらないみたい。\nあとで自動でしまうね。', ok ? 'smile' : 'worry', 2400); }
+    if (i === 1) { closeModal(); modal({ title: 'ログアウト', face: 'worry', text: 'この端末の記録は、そのまま残るよ。\nしまってある記録も消えない。\nログアウトする？', buttons: [{ text: 'する', red: true }, { text: 'やめる' }], h: 600 });
+      modal.cur.done = async (j) => { closeModal(); if (j !== 0) return; if (isDirty()) await syncPush(); await api('/api/auth/logout'); SM = {}; smSave(); say('ログアウトしたよ。', 'calm', 2000); }; return; }
+    closeModal();
+  };
+}
+document.addEventListener('visibilitychange', () => { if (!SM.tok) return; if (document.hidden) { if (isDirty()) syncPush(); } else syncPull(); }); // 閉じる時にしまう・開いた時にそろえる
+
 /* ================= つなぐ ================= */
-load(); rollover(); st.quests.forEach((q) => { if (!q.created) q.created = st.today; }); st.opens = st.openDay === st.today ? (st.opens || 0) + 1 : 1; st.openDay = st.today; save();
+load(); try { openClean = !!SM.tok && fnv(localStorage.getItem(LS) || '') === SM.h; } catch (e) {} rollover(); st.quests.forEach((q) => { if (!q.created) q.created = st.today; }); st.opens = st.openDay === st.today ? (st.opens || 0) + 1 : 1; st.openDay = st.today; save(); if (SM.tok) setTimeout(syncPull, 800); // 開いただけ（日付の切りかえなど）の変更は、ほかの端末の記録より弱い
 window.ISE_APP = {
   peace: true,
   boldUme: true, // うめぼしを少し太く（読みやすさ）
@@ -1624,5 +1716,5 @@ window.ISE_APP = {
     hideInput(); // 書きかけの入力は、どこを押してもまず確定（スマホは画面を押しても入力欄が閉じないことがある）
     const under = OV.length ? tap.under.filter((o) => OV.includes(o) || o.fix) : tap.under, o = hitOn(under, tap.p); if (!o) return; const f = ACT[o.on]; if (f) { if (o.on !== 'noop') Click.play(); f(o.arg, o, tap.p); } },
 };
-window.__todo = { get st() { return st; }, get draft() { return draft; }, ACT, clkSet, lifeNow, visitNow, nextLines, openDemo, now, refresh, go, rollover, say, openMusic, get E() { return E; } };
+window.__todo = { get st() { return st; }, get draft() { return draft; }, ACT, clkSet, lifeNow, visitNow, nextLines, openDemo, now, refresh, go, rollover, say, openMusic, openAccount, passkey, syncPush, syncPull, get SM() { return SM; }, get E() { return E; } };
 })();
