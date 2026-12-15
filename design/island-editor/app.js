@@ -1162,17 +1162,25 @@ let UIFONT = (() => { try { return new URLSearchParams(location.search).get('uf'
 const HAND = (o) => { o.hand = 1; return o; };
 function typeScale(o) { if (!o.text || o.text === ' ' || o.tsDone) return; const S = STY[o.st];
   if (!o.hand && UIFONT !== 'umeboshi' && !/[★☆━◆]/.test(o.text) && (o.font || (S && S.font) || FONT0) === 'umeboshi') o.font = UIFONT; o.ts = fsz(o.ts || (S && S.ts.phone) || 32, o.font || (S && S.font) || FONT0); o.tsDone = 1; }
-// 矢印はどこでも緑の1種類（左向きは反転）。四角いボタンにのった矢印・×は、ボタンの面のまんなかに置く
-const ART_C = { 'ui-icon07': [32.5, 33.5], 'ui-icon09': [31.5, 32.5] }; // 絵の、見えている部分のまんなか（64四方の中で）
+// 矢印：「次・前」は緑の1種類（左向きは反転）。「もどる」だけは赤い曲がった矢印（BACK）
+// 四角いボタンにのった矢印・×は、ボタンの面のまんなかに。横長の「島にもどる」は、左に矢印・残りのまんなかに字（どちらも枠の内側）
+const ART_C = { 'ui-icon07': [32.5, 33.5], 'ui-icon08': [31, 33], 'ui-icon09': [31.5, 32.5] }; // 絵の、見えている部分のまんなか（64四方の中で）
+const BACK = new Set(['229wk6w', 'i3snj37', '7yjrlhw', '163fklz']); // 日誌・紙・メモ・ショップ・掲示板の「もどる」
 function arrowFix(objs) {
   const btns = objs.filter((o) => /^ui2-btn/.test(o.id) && !o.hide);
-  objs.forEach((o) => {
-    if (o.id === 'ui-icon08') { o.id = 'ui-icon07'; o.flip = !o.flip; }
+  objs.slice().forEach((o) => {
+    if (o.id === 'ui-icon08' && !BACK.has(o.uid)) { o.id = 'ui-icon07'; o.flip = !o.flip; }
     if (!ART_C[o.id] || o.hide) return;
     const s = o.s || 1, [ax, ay] = ART_C[o.id], cx = o.x + 32 * s, cy = o.y + 32 * s;
-    const B = btns.find((b) => { const d = E.box(b); return cx > d.x && cx < d.x + d.w && cy > d.y && cy < d.y + d.h && d.w < d.h * 1.8; });
+    const B = btns.find((b) => { const d = E.box(b); return cx > d.x && cx < d.x + d.w && cy > d.y && cy < d.y + d.h; });
     if (!B) return; const d = E.box(B);
-    o.x = Math.round(d.x + d.w / 2 - (o.flip ? 64 - ax : ax) * s); o.y = Math.round(d.y + d.h * 0.42 - ay * s); // ボタンの下のふちの厚みぶん、少し上
+    if (d.w < d.h * 1.8) { if (BACK.has(o.uid)) { const k = (d.h * 0.44) / 50; o.s = k; return Object.assign(o, { x: Math.round(d.x + d.w / 2 - ax * k), y: Math.round(d.y + d.h * 0.42 - ay * k) }); } // もどるの矢印は、枠の内側に収まる大きさに
+      o.x = Math.round(d.x + d.w / 2 - (o.flip ? 64 - ax : ax) * s); o.y = Math.round(d.y + d.h * 0.42 - ay * s); return; } // ボタンの下のふちの厚みぶん、少し上
+    if (!BACK.has(o.uid)) return;
+    const k = (d.h * 0.46) / 50, L = d.x + 26, R = L + 54 * k + 10; // 矢印の絵は高さ50。ボタンの高さの半分に
+    Object.assign(o, { s: k, x: Math.round(L - 4 * k), y: Math.round(d.y + d.h * 0.42 - ay * k) });
+    const t = String(B.text || '').trim(); if (!t) return;
+    B.text = ''; objs.splice(objs.indexOf(B) + 1, 0, TXT(R, d.y, d.x + d.w - 20 - R, Math.round(d.h * 0.84), t, { st: B.st, ts: B.ts, tsDone: 1, font: B.font, tc: B.tc, pad: 0, uid: B.uid + 'L', on: B.on, arg: B.arg }));
   });
 }
 function refresh() {
