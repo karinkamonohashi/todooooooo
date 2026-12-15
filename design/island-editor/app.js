@@ -1101,7 +1101,7 @@ function calDraw(first) {
 const inp = () => document.getElementById('appInput');
 let inlineEdit = null, placeIn = null; // inlineEdit：いま書いている欄（その欄の紙の字を消して、入力欄の字だけ見せる）
 // 入力欄を、紙の上の欄にぴったり重ねる。スマホでキーボードが出て画面が動いても、置きなおす
-function placeAt(el, boxObj, c) { const put = () => { const r0 = E.cv.getBoundingClientRect(), z = r0.width / E.cv.width, r = { left: r0.left + E.ox * z, top: r0.top + E.oy * z }, sy = boxObj.fix ? 0 : E.scroll; // 左右にのばした分（E.ox）もずらす
+function placeAt(el, boxObj, c) { const put = () => { const r0 = E.cv.getBoundingClientRect(), z = r0.width / E.cv.width, r = { left: r0.left + E.ox * z, top: r0.top }, sy = boxObj.fix ? 0 : E.scroll; // 左右にのばした分（E.ox）もずらす
   Object.assign(el.style, { left: r.left + window.scrollX + c.x * z + 'px', top: r.top + window.scrollY + (c.y - sy) * z + 'px', width: c.w * z + 'px', height: c.h * z + 'px', fontSize: c.fs * z + 'px', lineHeight: c.lh ? c.lh * z + 'px' : '' }); };
   put(); placeIn = put; }
 addEventListener('resize', () => placeIn && placeIn()); if (window.visualViewport) { visualViewport.addEventListener('resize', () => placeIn && placeIn()); visualViewport.addEventListener('scroll', () => placeIn && placeIn()); }
