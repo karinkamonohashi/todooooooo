@@ -6,6 +6,7 @@ const TPL = window.TODO_PAGES;
 const deep = (x) => JSON.parse(JSON.stringify(x));
 const tplOf = (n) => TPL.pages.find((p) => p.name === n);
 if (!tplOf('メモ帳')) TPL.pages.push({ ...deep(tplOf('クエストの紙')), name: 'メモ帳' }); // ただのメモを書いておくページ（見た目はクエストの紙と同じ木の板）
+['クエストの紙', 'メモ帳'].forEach((n) => (tplOf(n).bg = '#3b2a20')); // 板のページは、掲示板と同じこげ茶の地（板が短くても、下が海に見えない）
 let E = null; // 描画エンジン（editor.js が渡してくれる）
 
 /* ================= 決まりごと（あとで変えやすいように、ここにまとめる） ================= */
@@ -1035,7 +1036,7 @@ function buildShop() {
   nt.text = st.shopTab === 'reward' ? 'ごほうびと値段は、自分で決められます。\n名前をタップすると直せます。' : '飾りを買うと、島のどこかに置かれます。'; nt.h = 80; nt.y = note.y + 35; nt.ts = 32; nt.tsDone = 1;
   out.push(note, nt);
   const bottom = note.y + note.h + 40; setScreens('ショップ', bottom);
-  const n = Math.ceil(bottom / 1350); const bgs = []; for (let k = 0; k < n; k++) bg.forEach((o) => bgs.push({ ...deep(o), y: o.y + k * 1350, uid: o.uid + k }));
+  const n = Math.ceil(bottom / 1350); const bgs = []; for (let k = -1; k < n; k++) [0, -390, 390].forEach((dx, j) => bg.forEach((o) => bgs.push({ ...deep(o), x: o.x + dx, y: o.y + k * 1350, uid: o.uid + k + 'h' + j }))); // 左右にのばした画面でも、板のつづきが見えるように
   return [...bgs, ...out];
 }
 
