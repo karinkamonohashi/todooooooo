@@ -1051,7 +1051,7 @@ function say(text, face = 'smile', ms = 2600) {
 }
 function modal({ title, text, face, buttons, input, h }) {
   const H = h || 640, y0 = Math.round((PH - H) / 2) - 60;
-  OV = [mk('ui-text', -600, 0, { w: 1980, h: PH, dim: 'rgba(24,16,12,.55)', fix: 1, uid: 'ovDim', on: 'noop' }), mk('ui-paper', 50, y0, { w: 680, h: H, fix: 1, uid: 'ovP', on: 'noop' })];
+  OV = [mk('ui-text', -600, -400, { w: 1980, h: PH + 800, dim: 'rgba(24,16,12,.55)', fix: 1, uid: 'ovDim', on: 'noop' }), mk('ui-paper', 50, y0, { w: 680, h: H, fix: 1, uid: 'ovP', on: 'noop' })];
   if (title) OV.push(mk('ui-ribbon-yellow', 150, y0 - 50, { w: 480, h: 112, text: title, st: 'h2', fix: 1, uid: 'ovT' }));
   let y = y0 + (title ? 90 : 50);
   if (face) { OV.push(mk(FACE[face], 70, y - 20, { s: 0.55, fix: 1, uid: 'ovF' })); }
@@ -1074,7 +1074,7 @@ function calOpen(obj, f) { cal = { obj, f, ym: obj[f].slice(0, 7) }; calDraw(tru
 function calDraw(first) {
   const { obj, f, ym } = cal, [Y, M] = ym.split('-').map(Number), first1 = new Date(Y, M - 1, 1), days = new Date(Y, M, 0).getDate(), lead = first1.getDay(), rows = Math.ceil((lead + days) / 7);
   const CW = 88, CH = 84, X0 = 82, H = 300 + rows * CH + 130, y0 = Math.round((PH - H) / 2) - 40, minYm = st.today.slice(0, 7);
-  OV = [mk('ui-text', -600, 0, { w: 1980, h: PH, dim: 'rgba(24,16,12,.55)', fix: 1, uid: 'ovDim', on: 'noop' }), mk('ui-paper', 50, y0, { w: 680, h: H, fix: 1, uid: 'ovP', on: 'noop' })];
+  OV = [mk('ui-text', -600, -400, { w: 1980, h: PH + 800, dim: 'rgba(24,16,12,.55)', fix: 1, uid: 'ovDim', on: 'noop' }), mk('ui-paper', 50, y0, { w: 680, h: H, fix: 1, uid: 'ovP', on: 'noop' })];
   OV.push(mk('ui-ribbon-yellow', 150, y0 - 50, { w: 480, h: 112, text: f === 'by' ? 'いつまでに？' : 'いつやる？', st: 'h2', fix: 1, uid: 'ovT' }));
   const hy = y0 + 92, canBack = ym > minYm;
   OV.push(setOn(mk('ui2-btn3-blue', 82, hy, { w: 110, h: 72, fix: 1, uid: 'calP', alpha: canBack ? 1 : 0.35 }), canBack ? 'calMon' : 'noop', -1), setOn(mk('ui-icon08', 117, hy + 14, { s: 0.6, fix: 1, uid: 'calPi', alpha: canBack ? 1 : 0.35 }), canBack ? 'calMon' : 'noop', -1));
@@ -1100,7 +1100,7 @@ function calDraw(first) {
 const inp = () => document.getElementById('appInput');
 let inlineEdit = null, placeIn = null; // inlineEdit：いま書いている欄（その欄の紙の字を消して、入力欄の字だけ見せる）
 // 入力欄を、紙の上の欄にぴったり重ねる。スマホでキーボードが出て画面が動いても、置きなおす
-function placeAt(el, boxObj, c) { const put = () => { const r0 = E.cv.getBoundingClientRect(), z = r0.width / E.cv.width, r = { left: r0.left + E.ox * z, top: r0.top }, sy = boxObj.fix ? 0 : E.scroll; // 左右にのばした分（E.ox）もずらす
+function placeAt(el, boxObj, c) { const put = () => { const r0 = E.cv.getBoundingClientRect(), z = r0.width / E.cv.width, r = { left: r0.left + E.ox * z, top: r0.top + E.oy * z }, sy = boxObj.fix ? 0 : E.scroll; // 左右にのばした分（E.ox）もずらす
   Object.assign(el.style, { left: r.left + window.scrollX + c.x * z + 'px', top: r.top + window.scrollY + (c.y - sy) * z + 'px', width: c.w * z + 'px', height: c.h * z + 'px', fontSize: c.fs * z + 'px', lineHeight: c.lh ? c.lh * z + 'px' : '' }); };
   put(); placeIn = put; }
 addEventListener('resize', () => placeIn && placeIn()); if (window.visualViewport) { visualViewport.addEventListener('resize', () => placeIn && placeIn()); visualViewport.addEventListener('scroll', () => placeIn && placeIn()); }
@@ -1391,7 +1391,7 @@ const ACT = {
   del() { const lt = (st.quests.find((x) => x.id === cur) || {}).later; modal(lt ? { title: 'もういいよ？', face: 'calm', text: 'かばんから出して、\nそっと手放すね。', buttons: [{ text: '手放す', red: true }, { text: 'やめる' }], h: 500 } : { title: '消す？', face: 'normal', text: 'この紙をはがすね。\n（記録には何も残らないよ）', buttons: [{ text: 'はがす', red: true }, { text: 'やめる' }], h: 500 }); modal.cur.done = (i) => { if (i === 0) { st.quests = st.quests.filter((x) => x.id !== cur); save(); go('掲示板'); } else closeModal(); }; },
   feel, fine(_, o, p) { if (!clr || !clr.chosen) return; const n = Math.max(1, Math.min(8, Math.ceil(((p.x - o.x) / o.w) * 8))); feel(n); },
   // 書く
-  input(_, o) { showInput(o, draft.title, (v) => { draft.title = v; refresh(); }, { pad: 32, ts: o.ts, uid: 'titleBox' }); },
+  input(_, o) { showInput(o, draft.title, (v) => { draft.title = v; refresh(); }, { pad: 32, ts: o.ts, ta: 'center', fit: true, uid: 'titleBox' }); },
   memo(_, o) { showMemo(o, draft.memo, (v) => { draft.memo = v; refresh(); }); },
   peMemo(_, o) { showMemo(o, pe.memo, (v) => { pe.memo = v; refresh(); pulse('pmo'); }); },
   due(k) { setDue(draft, k); refresh(); },
