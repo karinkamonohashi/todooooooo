@@ -1,8 +1,12 @@
 // 冒険日誌：Cloudflare の中継役
 // - /api/letter：週・月のふりかえりの手紙を、相棒の口調で書く
 // - /api/reply ：手紙へのきみの返事に、相棒が1回だけ返す
+// - /api/auth/・/api/sync/：パスキーでログインして、島の記録をしまう（sync.js）
 // - それ以外   ：アプリのファイル（dist-pwa）をそのまま返す
 // AI は Cloudflare Workers AI（無料枠）。送った内容は学習に使われない。キーはいらない。
+
+import { Store, handleSync } from './sync.js';
+export { Store };
 
 const MODELS = ['@cf/google/gemma-3-12b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast']; // 上から順に試す
 
@@ -77,6 +81,7 @@ export default {
     const url = new URL(req.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
     if (req.method !== 'POST') return json({ error: 'method' }, 405);
+    if (url.pathname.startsWith('/api/auth/') || url.pathname.startsWith('/api/sync/')) return handleSync(url.pathname, req, env, json); // ログインと記録の保管（sync.js）
     const raw = await req.text(); if (raw.length > 6000) return json({ error: 'too large' }, 413);
     let d; try { d = JSON.parse(raw); } catch (e) { return json({ error: 'bad json' }, 400); }
     if (!env.AI) return json({ error: 'no ai' }, 503);
