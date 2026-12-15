@@ -45,6 +45,7 @@ for size in (180, 192, 512):
 # 2b) 起動画面：アイコンを押した瞬間に iPhone が出す絵（機種ごとの大きさ）と、ページの起動画面（#splash）を同じ見た目に
 #     顔 104×96・題 28px・あいだ 18、まとまりの中心は画面の高さの45%（app.html の #splash と同じ数字）
 DEV = [(320, 568, 2), (375, 667, 2), (375, 812, 3), (414, 896, 2), (414, 896, 3), (390, 844, 3), (428, 926, 3), (393, 852, 3), (430, 932, 3), (402, 874, 3), (420, 912, 3), (440, 956, 3)]
+SB = {(320, 568): 20, (375, 667): 20, (375, 812): 44, (414, 896): 44, (390, 844): 47, (428, 926): 47, (393, 852): 54, (430, 932): 54, (402, 874): 62, (420, 912): 62, (440, 956): 62}
 if Image:
     from PIL import ImageFont, ImageDraw
     face = Image.open(SRC / 'ts/faces.png').convert('RGBA').crop((256 + 56, 47, 256 + 212, 191))
@@ -55,7 +56,8 @@ if Image:
     title(2).save(ICON / 'title.png')
     for w, h, d in DEV:
         im = Image.new('RGBA', (w * d, h * d), BG); fw, fh = 104 * d, 96 * d; t = title(d)
-        tot = fh + 18 * d + t.height; top = int(h * d * 0.45 - tot / 2)
+        sb = SB.get((w, h), 47)  # 時計の黒い帯：ページはその下から始まるので、#splash（ページの45%）と同じ位置になるよう帯の分ずらす
+        tot = fh + 18 * d + t.height; top = int((sb + (h - sb) * 0.45) * d - tot / 2)
         im.alpha_composite(face.resize((fw, fh), Image.NEAREST), ((w * d - fw) // 2, top))
         im.alpha_composite(t, ((w * d - t.width) // 2, top + fh + 18 * d))
         im.convert('RGB').save(ICON / f'launch-{w}x{h}@{d}.png', optimize=True)
