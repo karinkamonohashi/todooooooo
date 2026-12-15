@@ -15,7 +15,7 @@ except ImportError:
 
 SRC = pathlib.Path(__file__).resolve().parent.parent
 OUT = SRC.parent.parent / 'dist-pwa'
-NAME, SHORT, BG = '冒険日誌 Todooo', '冒険日誌', '#2a201a'
+NAME, SHORT, BG = '冒険日誌 Todooo', '冒険日誌', '#241a14'  # BG は起動画面・島のまわりと同じ色
 PROD = False  # True にすると、お試し用のボタンとデモの時計が消える
 
 if OUT.exists():
@@ -41,6 +41,26 @@ if Image:
         im.convert('RGB').save(ICON / f'icon-{size}.png')
 for size in (180, 192, 512):
     shutil.copy(ICON / f'icon-{size}.png', OUT / f'icon-{size}.png')
+
+# 2b) 起動画面：アイコンを押した瞬間に iPhone が出す絵（機種ごとの大きさ）と、ページの起動画面（#splash）を同じ見た目に
+#     顔 104×96・題 28px・あいだ 18、まとまりの中心は画面の高さの45%（app.html の #splash と同じ数字）
+DEV = [(320, 568, 2), (375, 667, 2), (375, 812, 3), (414, 896, 2), (414, 896, 3), (390, 844, 3), (428, 926, 3), (393, 852, 3), (430, 932, 3), (402, 874, 3), (420, 912, 3), (440, 956, 3)]
+if Image:
+    from PIL import ImageFont, ImageDraw
+    face = Image.open(SRC / 'ts/faces.png').convert('RGBA').crop((256 + 56, 47, 256 + 212, 191))
+    def title(k):
+        f = ImageFont.truetype(str(SRC / 'fonts/umeboshi_zatumemo.ttf'), 28 * k)
+        x0, y0, x1, y1 = f.getbbox(SHORT); im = Image.new('RGBA', (x1 - x0 + 4 * k, 40 * k), (0, 0, 0, 0))
+        ImageDraw.Draw(im).text((2 * k - x0, (40 * k - (y1 - y0)) // 2 - y0), SHORT, font=f, fill='#e9dcc0'); return im
+    title(2).save(ICON / 'title.png')
+    for w, h, d in DEV:
+        im = Image.new('RGBA', (w * d, h * d), BG); fw, fh = 104 * d, 96 * d; t = title(d)
+        tot = fh + 18 * d + t.height; top = int(h * d * 0.45 - tot / 2)
+        im.alpha_composite(face.resize((fw, fh), Image.NEAREST), ((w * d - fw) // 2, top))
+        im.alpha_composite(t, ((w * d - t.width) // 2, top + fh + 18 * d))
+        im.convert('RGB').save(ICON / f'launch-{w}x{h}@{d}.png', optimize=True)
+shutil.copytree(ICON, OUT / 'pwa')
+LAUNCH = '\n'.join(f'<link rel="apple-touch-startup-image" media="(device-width: {w}px) and (device-height: {h}px) and (-webkit-device-pixel-ratio: {d}) and (orientation: portrait)" href="pwa/launch-{w}x{h}@{d}.png">' for w, h, d in DEV)
 
 # 3) マニフェスト
 (OUT / 'manifest.webmanifest').write_text(json.dumps({
@@ -77,6 +97,7 @@ head = f"""<!doctype html>
 <meta name="theme-color" content="{BG}">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
+{LAUNCH}
 <script>window.TODO_PROD = {1 if PROD else 0};</script>
 <style>html, body {{ background: {BG}; overscroll-behavior: none; }} canvas {{ -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }}</style>
 </head>
