@@ -12,8 +12,8 @@ let E = null; // 描画エンジン（editor.js が渡してくれる）
 const DAY_START = 4; // 朝4時で日付が変わる
 const GENRES = { // is：絵の大きさの補正（人の顔の絵は160四方なので、0.4倍でほかの64四方の絵と同じ大きさ。顔は少し小さめに0.36）
   work: { name: '仕事', icon: 'ui-icon05', res: 'g', face: 'ui-avatar06' }, study: { name: '勉強', icon: 'ui-gicon-sprout', res: 'g', face: 'ui-avatar14' }, life: { name: '暮らし', icon: 'ui-icon01', res: 'w', face: 'ui-avatar07' },
-  body: { name: '健康', icon: 'ui-gicon-pumpkin', res: 'w', face: 'ui-avatar03' }, people: { name: '交流', icon: 'ui-gicon-person', is: 0.36, res: 'm', face: 'ui-avatar20' }, hobby: { name: '趣味', icon: 'ui-gicon-mushroom', res: 'm', face: 'ui-avatar09' },
-  rest: { name: '休み', icon: 'ui-icon12', res: 'm', face: 'ui-avatar12' }, other: { name: 'その他', icon: 'ui-icon07', res: 'w', face: 'ui-avatar17' },
+  body: { name: '健康', icon: 'ui-gicon-pumpkin', res: 'w', face: 'ui-avatar03' }, people: { name: '交流', icon: 'ui-gicon-person', is: 0.36, res: 'm', face: 'ui-avatar20' }, hobby: { name: '趣味', icon: 'ui-icon12', res: 'm', face: 'ui-avatar09' },
+  rest: { name: '休み', icon: 'ui-gicon-sleep', is: 0.36, res: 'm', face: 'ui-avatar12' }, other: { name: 'その他', icon: 'ui-gicon-mushroom', res: 'w', face: 'ui-avatar17' },
 };
 const gIco = (k, x, y, s, extra = {}) => mk(GENRES[k].icon, x, y, { ...extra, s: s * (GENRES[k].is || 1) }); // ジャンルの絵
 const GKEYS = Object.keys(GENRES);
@@ -1156,6 +1156,19 @@ let UIFONT = (() => { try { return new URLSearchParams(location.search).get('uf'
 const HAND = (o) => { o.hand = 1; return o; };
 function typeScale(o) { if (!o.text || o.text === ' ' || o.tsDone) return; const S = STY[o.st];
   if (!o.hand && UIFONT !== 'umeboshi' && !/[★☆━◆]/.test(o.text) && (o.font || (S && S.font) || FONT0) === 'umeboshi') o.font = UIFONT; o.ts = fsz(o.ts || (S && S.ts.phone) || 32, o.font || (S && S.font) || FONT0); o.tsDone = 1; }
+// 矢印はどこでも緑の1種類（左向きは反転）。四角いボタンにのった矢印・×は、ボタンの面のまんなかに置く
+const ART_C = { 'ui-icon07': [32.5, 33.5], 'ui-icon09': [31.5, 32.5] }; // 絵の、見えている部分のまんなか（64四方の中で）
+function arrowFix(objs) {
+  const btns = objs.filter((o) => /^ui2-btn/.test(o.id) && !o.hide);
+  objs.forEach((o) => {
+    if (o.id === 'ui-icon08') { o.id = 'ui-icon07'; o.flip = !o.flip; }
+    if (!ART_C[o.id] || o.hide) return;
+    const s = o.s || 1, [ax, ay] = ART_C[o.id], cx = o.x + 32 * s, cy = o.y + 32 * s;
+    const B = btns.find((b) => { const d = E.box(b); return cx > d.x && cx < d.x + d.w && cy > d.y && cy < d.y + d.h && d.w < d.h * 1.8; });
+    if (!B) return; const d = E.box(B);
+    o.x = Math.round(d.x + d.w / 2 - (o.flip ? 64 - ax : ax) * s); o.y = Math.round(d.y + d.h * 0.42 - ay * s); // ボタンの下のふちの厚みぶん、少し上
+  });
+}
 function refresh() {
   const n = E.S.name, objs = (BUILD[n] ? BUILD[n]() : from(n)).concat(BUB, OV);
   objs.forEach(typeScale);
@@ -1163,6 +1176,7 @@ function refresh() {
   // 動きの途中の値を引きつぐ
   const old = new Map(E.S.objs.map((o) => [o.uid, o]));
   ANIMS.forEach((a) => { const o = objs.find((x) => x.uid === a.uid), p = old.get(a.uid); if (o && p) Object.keys(a.props).forEach((k) => (o[k] = p[k])); });
+  arrowFix(objs);
   E.S.objs = objs; E.fixPage(E.S); E.scroll = E.scroll; stepAnims(performance.now()); // 出てくる物は、最初の1こまから動きのはじめの形で（一瞬ぜんぶ見えてから消えるチカチカを防ぐ）
   save();
 }
