@@ -100,7 +100,7 @@ head = f"""<!doctype html>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 {LAUNCH}
-<script>window.TODO_PROD = {1 if PROD else 0};</script>
+<script>window.TODO_PROD = {1 if PROD else 0}; window.TODO_VER = '{ver[:6]}';</script>
 <style>html, body {{ background: {BG}; overscroll-behavior: none; }} canvas {{ -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }}</style>
 </head>
 <body>
