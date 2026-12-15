@@ -243,6 +243,7 @@ async function boot() {
   const need = APPMODE && APPMODE.need; // アプリでは、使う物の絵だけ読む
   CAT.forEach((c) => { if (need && c.kind !== 'ui' && !need.has(c.id)) return; Object.values(c.anims).forEach((a) => a.src && names.add(a.src)); if (c.fx) Object.values(c.fx).forEach((s) => names.add(s)); if (c.slice) names.add(c.slice.src); if (c.bar) names.add(c.bar.src); });
   await Promise.all([...names].map(async (n) => (IMG[n] = await loadImg(`ts/${n}.png`))));
+  if (APPMODE && APPMODE.tint) try { APPMODE.tint(CAT, IMG); } catch (e) {} // アプリ側で絵の色を少し直す（ボタンの水色など）
   CAT.push({ id: 'ui-text', g: 'UI・紙と板', label: '文字だけ', kind: 'ui', layer: 'sky', def: 'idle', pause: 0, fw: 240, fh: 64, foot: 64, top: 0, text: 1, virtual: 1, slice: null, anims: { idle: { src: '', n: 1, fps: 8, row: 0 } } });
   if (APPMODE) return bootApp();
   PAGES = ls.get('pages', null);
@@ -329,6 +330,8 @@ function footRect(o) { const c = catOf(o.id), k = o.s || 1, w = c.fw * 0.36 * k,
 function walkable(x, y, L, swim, self) {
   const g = ground(x, y);
   if (g < 0 || (g === 0 && !swim)) return false;
+  // 体の横はば：足もとだけでなく左右も見る（羊が崖の面や高い所に体半分めりこまないように）
+  if (self) { const m = Math.min(26, catOf(self.id).fw * 0.2 * (self.s || 1)); for (const px of [x - m, x + m]) { const g2 = ground(px, y); if (g2 < 0 || (g2 === 0 && !swim) || (g2 !== SLOPE && g !== SLOPE && g2 !== g)) return false; } }
   if (x < 8 || y < 8 || x > islW() - 8 || y > islH() - 4) return false;
   for (const b of S.objs) { if (b === self || !catOf(b.id).block || !isOpen(b)) continue; const r = footRect(b); if (x > r.x0 && x < r.x1 && y > r.y0 && y < r.y1) return false; }
   return true;
@@ -376,6 +379,7 @@ function think(o, c, r, dt) {
     if (r.state === 'gone') { if ((r.goneT -= dt) <= 0) { r.state = 'idle'; r.px = o.x; r.py = o.y; r.rest = 2; FX.push({ id: 'fx-dust-02', x: o.x, y: o.y, t: 0 }); } return; }
     return;
   }
+  if (mode === 'play' && o.freeze) { setAnim(r, idleAnim(o, c, r)); return; } // 一時停止：いまの場所・持ち物・行き先はそのまま（話しかけられたとき）
   if (mode !== 'play' || c.kind !== 'char' || act === 'stay') { r.px = o.x; r.py = o.y; r.state = 'idle'; r.carry = ''; setAnim(r, idleAnim(o, c, r)); r.flip = o.flip; return; }
   const range = o.wander || 60;
   // 村人：ゴブリンにぶつかったら、ナイフで切る → 砂ぼこり → ゴブリンが消えたら肉を持って走る
@@ -389,17 +393,19 @@ function think(o, c, r, dt) {
     if (g) { const q = RT.get(g.uid); r.state = 'fight'; r.job = null; r.fightT = 0.9 + dieDur(); r.flip = q.px < r.px; setAnim(r, c.anims.work_knife ? 'work_knife' : c.def);
       q.state = 'hit'; q.hitWait = 0.9; q.flip = r.px < q.px; FX.push({ id: 'fx-dust-01', x: (r.px + q.px) / 2, y: q.py + 4, t: 0 }); return; }
   }
+  // 家の中：しばらくしたら、ドアから出てくる（運んだ物は家に置いてきた）
+  if (r.state === 'inside') { if ((r.inT -= dt) <= 0) { r.state = 'idle'; r.carry = ''; r.py += 8; r.rest = (3 + Math.random() * 6) * (o.restMul || 1); } return; }
   if (r.state === 'idle') {
     setAnim(r, idleAnim(o, c, r));
     if ((r.rest -= dt) > 0) return;
-    if (r.carry) { r.carry = ''; r.rest = 1 + Math.random() * 2; setAnim(r, idleAnim(o, c, r)); return; } // 2秒たったら置く
+    if (r.carry) { r.carry = ''; r.rest = (1 + Math.random() * 2) * (o.restMul || 1); setAnim(r, idleAnim(o, c, r)); return; } // 2秒たったら置く
     // 働く：近くの石・木などへ
-    if (act === 'work' && c.worker && !r.carry && Math.random() < 0.7) {
-      const jobs = S.objs.filter((b) => b !== o && isOpen(b) && catOf(b.id).work && Math.hypot(b.x - o.x, b.y - o.y) < range * 2);
+    if (act === 'work' && c.worker && !r.carry && Math.random() < (o.workP ?? 0.7)) {
+      const all = S.objs.filter((b) => b !== o && isOpen(b) && !b.hide && catOf(b.id).work && Math.hypot(b.x - o.x, b.y - o.y) < range * 2), jobs = all.filter((b) => b.uid !== r.lastJob); if (!jobs.length) r.lastJob = null; // さっきと同じ物は、続けてやらない（ほかになければ、いちど散歩をはさむ）
       for (let k = 0; k < 6 && jobs.length; k++) {
         const b = jobs[Math.floor(Math.random() * jobs.length)], bc = catOf(b.id), side = Math.random() < 0.5 ? -1 : 1;
         const tx = b.x + side * (bc.fw * 0.22 + 22), ty = b.y + 6;
-        if (walkable(tx, ty, L, o.swim, o) && clearLine(r.px, r.py, tx, ty, L, o.swim, o)) { r.target = [tx, ty]; r.job = { obj: b.uid, kind: bc.work, face: -side }; r.state = 'walk'; return; }
+        if (walkable(tx, ty, L, o.swim, o) && clearLine(r.px, r.py, tx, ty, L, o.swim, o)) { r.target = [tx, ty]; r.job = { obj: b.uid, kind: bc.work, face: -side }; r.lastJob = b.uid; r.state = 'walk'; return; }
       }
     }
     for (let k = 0; k < 15; k++) {
@@ -413,8 +419,9 @@ function think(o, c, r, dt) {
     const [tx, ty] = r.target, dx = tx - r.px, dy = ty - r.py, d = Math.hypot(dx, dy), sp = (c.speed || 22) * (o.spd || 1) * dt;
     if (d < sp) {
       r.px = tx; r.py = ty;
+      if (r.goHome) { r.goHome = false; r.state = 'inside'; r.inT = (o.homeT || 25) * (0.7 + Math.random() * 0.6); return; } // 家に着いたら、中に入る
       if (r.job) { r.state = 'work'; r.workT = 3 + Math.random() * 4; r.flip = r.job.face < 0; const tool = WORK_TOOL[r.job.kind]; setAnim(r, c.anims['work_' + tool] ? 'work_' + tool : c.anims.work_hammer ? 'work_hammer' : c.def); }
-      else { r.state = 'idle'; r.rest = r.carry ? 2 : 3 + Math.random() * 6; } // 運んできた物は、止まってから2秒持ったまま
+      else { r.state = 'idle'; r.rest = r.carry ? 2 : (3 + Math.random() * 6) * (o.restMul || 1); } // restMul：のんびり屋は長く休む // 運んできた物は、止まってから2秒持ったまま
       return;
     }
     r.px += (dx / d) * sp; r.py += (dy / d) * sp; r.flip = dx < 0;
@@ -423,7 +430,7 @@ function think(o, c, r, dt) {
   }
   if (r.state === 'work') {
     const b = S.objs.find((x) => x.uid === r.job.obj); if (b) rt(b).hitT = 0.4;
-    if ((r.workT -= dt) <= 0) { r.carry = CARRY[r.job.kind] && c.anims['run_' + CARRY[r.job.kind]] ? CARRY[r.job.kind] : ''; r.job = null; r.state = 'walk'; r.target = clearLine(r.px, r.py, o.x, o.y, L, o.swim, o) ? [o.x, o.y] : [r.px, r.py + 1]; }
+    if ((r.workT -= dt) <= 0) { r.carry = CARRY[r.job.kind] && c.anims['run_' + CARRY[r.job.kind]] ? CARRY[r.job.kind] : ''; r.job = null; r.state = 'walk'; if (o.home && r.carry) { r.target = o.home; r.goHome = true; } else r.target = clearLine(r.px, r.py, o.x, o.y, L, o.swim, o) ? [o.x, o.y] : [r.px, r.py + 1]; } // o.home：運んだ物を家に持って帰る
   }
 }
 function frame(o, c, r, dt) {
@@ -478,7 +485,7 @@ function drawUI(o, c, alpha) {
   if (pressed) { const pid = pressedId(o.id); if (pid) c = catOf(pid); }
   const b0 = box(o); ctx.save();
   if (o.zs != null && o.zs !== 1) { ctx.translate(o.zx || 0, o.zy || 0); ctx.scale(o.zs, o.zs); ctx.translate(-(o.zx || 0), -(o.zy || 0)); } // まとめて拡大（アプリの紙をひらく動き）
-  const t = foamT + hash(o.uid) * 6.28;
+  const t = foamT + hash(o.ph || o.uid) * 6.28; // ph：同じ値のものは、そろって動く
   if (o.fx === 'bob') ctx.translate(0, Math.round(Math.sin(t * 1.6) * 4));
   if (o.fx === 'pulse') { const k = 1 + Math.max(0, Math.sin(t * 3)) * 0.08; ctx.translate(b0.cx, b0.y + b0.h / 2); ctx.scale(k, k); ctx.translate(-b0.cx, -(b0.y + b0.h / 2)); }
   if (o.fx === 'sway') { ctx.translate(b0.cx, b0.y); ctx.rotate(Math.sin(t * 1.2) * 0.035); ctx.translate(-b0.cx, -b0.y); }
@@ -521,8 +528,10 @@ function drawUIInner(o, c, alpha) {
     const st = styleOf(o), size = o.ts || (st && (st.ts[curDev()] || st.ts.phone)) || 32, lines = String(o.text).split('\n'), lh = size * 1.35, pad = o.pad ?? (c.virtual ? 0 : Math.max(16, size * 0.6));
     ctx.save(); ctx.globalAlpha = alpha; ctx.font = fontCss(o.font || (st && st.font) || S.font || APP.font, size); ctx.fillStyle = o.tc || (st && st.tc) || c.tc || '#4a3527'; ctx.textBaseline = 'middle';
     ctx.textAlign = o.ta === 'left' ? 'left' : 'center'; const tx = o.ta === 'left' ? b.x + pad : b.x + b.w / 2;
-    let ty = b.y + b.h / 2 - ((lines.length - 1) * lh) / 2 - (c.bar ? 0 : size * 0.06);
-    for (const ln of lines) { ctx.fillText(ln, tx, ty, Math.max(10, b.w - pad * (o.ta === 'left' ? 1 : 2))); ty += lh; }
+    let ty = b.y + b.h / 2 - ((lines.length - 1) * lh) / 2 - (c.bar ? 0 : size * 0.06) + (APPMODE && APPMODE.textDy ? APPMODE.textDy(o, b.h) : 0); // ボタンの絵は下にふちがあるので、字は「面」のまんなかへ
+    const fam = o.font || (st && st.font) || S.font || APP.font, thick = APPMODE && APPMODE.boldUme && fam === 'umeboshi' && !/[★☆━◆◇]|- -/.test(o.text); // ★や区切りの線は太くしない // うめぼしは線が細いので、同じ色の細い線を重ねて少し太く
+    if (thick) { ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.03; ctx.strokeStyle = ctx.fillStyle; }
+    for (const ln of lines) { const mw = Math.max(10, b.w - pad * (o.ta === 'left' ? 1 : 2)); if (thick) ctx.strokeText(ln, tx, ty, mw); ctx.fillText(ln, tx, ty, mw); ty += lh; }
     ctx.restore();
   }
 }
@@ -581,7 +590,7 @@ function loop(now) {
     const K = o.s || 1, x = Math.round(r.px - (c.fw * K) / 2), y = Math.round(r.py - c.foot * K);
     const alpha = o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : layerOf(o, c) === 'sky' && mode !== 'play' ? 0.75 : 1;
     if (r.inWater) { ctx.save(); ctx.beginPath(); ctx.rect(x - 2, y - 2, c.fw * K + 4, c.foot * K - 14 + 2); ctx.clip(); }
-    if (r.state === 'gone') { if (r.inWater) ctx.restore(); ctx.restore(); continue; }
+    if (r.state === 'gone' || r.state === 'inside') { if (r.inWater) ctx.restore(); ctx.restore(); continue; } // inside：家の中にいる（見えない）
     if (r.state === 'dying') {
       if (gobDeath() === 'meat') { const mc = catOf('res-m'), sp = mc.anims.spawn, t = r.dieT, fr = Math.floor(t * sp.fps), an = fr < sp.n ? sp : mc.anims.idle;
         drawSprite(an.src, an, fr < sp.n ? fr : 0, Math.round(r.px - (mc.fw * K) / 2), Math.round(r.py - mc.foot * K), mc, false, alpha, K); }
