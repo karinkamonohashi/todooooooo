@@ -278,7 +278,7 @@ function bootApp() {
   mode = 'play'; playScroll = 0; rebuildGround(); fitZoom(); addEventListener('resize', fitZoom); requestAnimationFrame(loop);
   const api = {
     get S() { return S; }, get PAGES() { return PAGES; }, get scroll() { return playScroll; }, set scroll(v) { playScroll = Math.max(0, Math.min(scrollMax(), v)); },
-    get zoom() { return zoom; }, cv, catOf, dims, box, uid, RT, FX, toast, scrollMax, fixPage, rebuildGround, rt, deep,
+    get zoom() { return zoom; }, get ox() { return OX; }, cv, catOf, dims, box, uid, RT, FX, toast, scrollMax, fixPage, rebuildGround, rt, deep,
     go(name, keepScroll) { const j = PAGES.findIndex((P) => P.name === name); if (j < 0) return false; pageI = j; S = PAGES[j]; resetRT(); if (!keepScroll) playScroll = 0; rebuildGround(); fitZoom(); return true; },
     setPages(list) { PAGES = list.map(fixPage); const j = PAGES.findIndex((P) => P.name === S.name); pageI = Math.max(0, j); S = PAGES[pageI]; },
     press(o) { PRESS = o ? { uid: o.uid } : null; },
@@ -551,6 +551,7 @@ function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; foamT += dt;
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = isScreen() ? S.bg || WATER : WATER; ctx.fillRect(0, 0, cv.width, cv.height);
+  ctx.save(); ctx.translate(OX, 0); // アプリで左右にのばした分
   const C = camOf(S), K0 = kOf(), ff = Math.floor(foamT * 8) % 16, sy = SY();
   ctx.save(); ctx.translate(0, -sy); // スクロール
   ctx.save(); ctx.scale(K0, K0); ctx.translate(-C.x, -C.y);
@@ -626,6 +627,7 @@ function loop(now) {
     ctx.restore(); }
   if (drag && drag.marquee && drag.moved) { ctx.save(); ctx.fillStyle = 'rgba(255,79,163,.08)'; ctx.strokeStyle = '#ff4fa3'; ctx.lineWidth = Math.max(2, 2 / zoom); ctx.setLineDash([10, 6]); const x = Math.min(drag.sx, drag.ex), y = Math.min(drag.sy, drag.ey), w = Math.abs(drag.ex - drag.sx), h = Math.abs(drag.ey - drag.sy); ctx.fillRect(x, y, w, h); ctx.strokeRect(x, y, w, h); ctx.restore(); }
   if (mode === 'ground' && hover) { const w = wp(hover), N = brush === 3 ? 1 : APP.grid || 1, gx = Math.floor(w.cx / N) * N, gy = Math.floor(w.cy / N) * N; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect((gx * TILE - C.x) * K0 + 1.5, (gy * TILE - C.y) * K0 + 1.5, TILE * N * K0 - 3, TILE * N * K0 - 3); }
+  ctx.restore(); // のばした分ここまで
   requestAnimationFrame(loop);
 }
 // 時間帯：島（地面・水・島の物）だけに色をかける。UI はそのまま
@@ -633,7 +635,7 @@ function applyTime(tm, lights) {
   if (tm === 'day') return;
   const W = cv.width, H = cv.height; ctx.save();
   const T = { morning: [['multiply', 'rgb(255,246,232)', 1], ['soft-light', 'rgba(255,214,170,0.35)', 1]], evening: [['multiply', 'rgb(240,190,186)', 0.9], ['soft-light', 'rgba(255,140,70,0.28)', 1]], night: [['multiply', 'rgb(78,92,156)', 0.92], ['screen', 'rgba(40,60,120,0.12)', 1]] }[tm] || [];
-  for (const [op, col, a] of T) { ctx.globalCompositeOperation = op; ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillRect(0, -H, W, H * 6); }
+  for (const [op, col, a] of T) { ctx.globalCompositeOperation = op; ctx.globalAlpha = a; ctx.fillStyle = col; ctx.fillRect(-OX, -H, W, H * 6); }
   if (tm === 'evening' || tm === 'night') { // 火のまわりだけ明るく（ゆっくりゆらぐ）
     ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = 1;
     const C = camOf(S), k0 = kOf(); for (const it of lights) { const K = it.o.s || 1, x = (it.r.px - C.x) * k0, y = (it.r.py - C.y - 20 * K) * k0, rr = (tm === 'night' ? 150 : 100) * K * k0 * (1 + Math.sin(foamT * 2 + x) * 0.04);
@@ -1022,11 +1024,12 @@ function setMode(m) {
 }
 function afterChange(ground) { setTimeout(renderStageBar); $('timeSel').value = S.time || 'day'; if (ground) rebuildGround(); document.body.classList.toggle('is-screen', isScreen()); $('mapW').value = S.w; $('mapH').value = S.h; $('tileColor').value = S.color; $('name').value = S.name; renderProps(); save(); }
 function save() { if (sel && sel.preset && S.objs.includes(sel)) pullPreset(sel); PAGES[pageI] = S; ls.set('pages', PAGES); ls.set('pageI', pageI); }
-function fitZoom() { if (APPMODE) { zoom = Math.min(innerWidth / pxW(), innerHeight / devOf(S).h); cv.width = pxW(); cv.height = pxH(); cv.style.width = pxW() * zoom + 'px'; cv.style.height = devOf(S).h * zoom + 'px'; return; } const r = $('stage').getBoundingClientRect(); zoom = Math.max(0.1, Math.min(1.5, Math.floor(Math.min((r.width - 80) / pxW(), (r.height - 80) / pxH()) * 20) / 20)); applyZoom(); }
+let OX = 0; // アプリ：画面が横に広いときは、キャンバスを左右にのばして、はみ出た分は島や背景の続きを見せる（中身は OX だけ右へ）
+function fitZoom() { if (APPMODE) { const H = devOf(S).h, zH = innerHeight / H, extra = Math.max(0, Math.floor(innerWidth / zH - pxW()) & ~1); zoom = extra ? zH : Math.min(innerWidth / pxW(), zH); OX = extra / 2; cv.width = pxW() + extra; cv.height = pxH(); cv.style.width = cv.width * zoom + 'px'; cv.style.height = H * zoom + 'px'; return; } const r = $('stage').getBoundingClientRect(); zoom = Math.max(0.1, Math.min(1.5, Math.floor(Math.min((r.width - 80) / pxW(), (r.height - 80) / pxH()) * 20) / 20)); applyZoom(); }
 function applyZoom() { cv.style.width = pxW() * zoom + 'px'; cv.style.height = pxH() * zoom + 'px'; $('zLabel').textContent = Math.round(zoom * 100) + '%'; }
 
 /* ---------- 操作 ---------- */
-const pos = (e) => { const r = cv.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * cv.width, y = ((e.clientY - r.top) / r.height) * cv.height + SY(); return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
+const pos = (e) => { const r = cv.getBoundingClientRect(); const x = ((e.clientX - r.left) / r.width) * cv.width - OX, y = ((e.clientY - r.top) / r.height) * cv.height + SY(); return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
 const wp = (p) => { const C = camOf(S), k = kOf(), x = p.x / k + C.x, y = p.y / k + C.y; return { x, y, cx: Math.floor(x / TILE), cy: Math.floor(y / TILE) }; };
 const inBox = (o, p) => { if (o.fix && SY()) p = { ...p, y: p.y - SY() }; const b = box(o); if (catOf(o.id).kind === 'ui') return p.x >= b.x && p.x <= b.x + b.w && p.y >= b.y && p.y <= b.fy; const w = wp(p); return hitPixel(o, w.x, w.y); };
 // ---- そろえる補助：ドラッグ中に、画面のまんなか・はし・ほかの物のはしやまんなかに吸いつく（Ctrl を押している間は吸いつかない）----
