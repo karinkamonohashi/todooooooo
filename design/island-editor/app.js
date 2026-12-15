@@ -1150,6 +1150,18 @@ function refresh() {
   E.S.objs = objs; E.fixPage(E.S); E.scroll = E.scroll;
   save();
 }
+// 字の読みこみ待ち：開いた直後に「ちがう字 → いつもの字」と切りかわって見えないよう、
+// 使う字をぜんぶ先に読みこんでから画面を出す（最長2.5秒。こえたらそのまま出す）
+function fontGate() {
+  const cv = document.getElementById('cv'); if (!cv || !document.fonts) return;
+  cv.style.opacity = '0';
+  const show = () => { cv.style.transition = 'opacity .25s ease-out'; cv.style.opacity = '1'; };
+  const chars = (t) => [...new Set(t)].filter((c) => c > ' ').join('');
+  const pageTxt = TPL.pages.flatMap((P) => P.objs.map((o) => o.text || '')).join('') + '0123456789０１２３４５６７８９日目月火水木金土（）／・ー！？…';
+  const load = (txt) => Promise.all([['800', 'M PLUS Rounded 1c'], ['400', 'umeboshi'], ['700', 'Kaisei Decol']].map(([w, f]) => document.fonts.load(`${w} 32px "${f}"`, txt).catch(() => {})));
+  const first = fetch('app.js').then((r) => r.text()).then((src) => chars(pageTxt + src)).catch(() => chars(pageTxt)).then(load);
+  Promise.race([first, new Promise((r) => setTimeout(r, 2500))]).then(() => requestAnimationFrame(show));
+}
 function go(name, opts = {}) { hideInput(); OV = []; BUB = []; clearTimeout(bubT); E.go(name); refresh(); if (opts.scroll) E.scroll = opts.scroll; } 
 
 /* ================= 押したとき ================= */
@@ -1497,7 +1509,7 @@ window.ISE_APP = {
   }, // 村人がゴブリンをたおして肉にする動きはなし（ゴブリンも島の住人）
   pages: deep(TPL.pages), app: TPL.app,
   need: new Set([...TPL.pages.flatMap((P) => P.objs.map((o) => o.id)), ...DECOS.map((d) => d.id), ...VISIT.map((v) => v.id), ...Object.values(FACE), 'dead', 'res-m', 'res-w', 'res-g']),
-  ready(api) { E = api; go('ホーム'); requestAnimationFrame(applyAnims); if (st.music) document.addEventListener('pointerdown', () => Music.set(true), { once: true }); setInterval(() => st.music && Music.set(true), 60000); // 時間帯が変わったら曲も変わる
+  ready(api) { E = api; go('ホーム'); requestAnimationFrame(applyAnims); fontGate(); if (st.music) document.addEventListener('pointerdown', () => Music.set(true), { once: true }); setInterval(() => st.music && Music.set(true), 60000); // 時間帯が変わったら曲も変わる
     let lifeKey = ''; setInterval(() => { // 日付・相棒のくらし・お客さんが変わったら、ホームを描きなおす
       const k = ((lifeCur() || {}).k || '') + '|' + ((visitNow() || {}).k || '');
       if (rollover()) { homeLines = []; lifeKey = k; if (E.S.name === 'ホーム') refresh(); return; }
