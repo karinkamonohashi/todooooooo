@@ -779,7 +779,7 @@ let noteCur = null, noteWriting = false; // 書いているあいだは、紙の
 const notes = () => st.notes || (st.notes = []);
 function buildNotes() {
   const back = from('クエストの紙').filter((o) => ['o152pvz', 'i3snj37'].includes(o.uid)), o = [mk('ui-wood', -20, 150, { w: 820, h: 1600, uid: 'nwood' }), ...back];
-  o.push(mk('ui-ribbon-red', 150, 36, { w: 480, h: 128, text: 'メモ帳', st: 'h1', uid: 'nrib' }));
+  o.push(mk('ui-ribbon-red', 110, 36, { w: 560, h: 128, text: 'メモ帳', st: 'h1', ts: 40, uid: 'nrib' }));
   const n = noteCur && notes().find((x) => x.id === noteCur);
   if (!n) { // 一覧
     noteCur = null; back.forEach((b) => setOn(b, 'go', '掲示板'));
@@ -849,7 +849,7 @@ function newDraft(q) { draft = q ? { ...deep(q), edit: true } : { title: '', due
 function buildWrite() {
   const o = from('クエストを書く'); if (!draft) newDraft();
   setOn(byU(o, 'vuzvcrc'), 'go', '掲示板'); setOn(byU(o, 'gonfhk9'), 'go', '掲示板');
-  byU(o, 'vegg0bx').text = draft.edit ? '編集' : 'クエストを書く';
+  { const r = byU(o, 'vegg0bx'); r.text = draft.edit ? '編集' : 'クエストを書く'; r.x = 110; r.w = 560; r.ts = 40; } // 字は帯の幅の7割以内（7文字×40＝280／560）
   const t = byU(o, '7u9x4w5'); t.text = inlineEdit === 'titleBox' ? '' : draft.title ? wrap(draft.title, 16, 1) : 'タップして書く'; t.tc = draft.title ? '#4a3527' : '#a8957c'; setOn(t, 'input'); t.uid = 'titleBox'; t.hand = 1;
   // いつ？：今日中・予定（この日にやる）・しめきり（この日までに）・くり返す の4つ
   const dueNow = draft.due === 'daily' || draft.due === 'week' ? 'rep' : draft.due; byU(o, 'axsyt2q').text = 'いつ？';
