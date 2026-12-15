@@ -8,7 +8,10 @@
 使い方：python3 tools/build-pwa.py  → ../../dist-pwa/ ができる
 """
 import json, shutil, hashlib, pathlib
-from PIL import Image
+try:
+    from PIL import Image  # アイコンを作りなおすときだけ使う（Cloudflare の組み立てでは、しまってある pwa/ のアイコンを使う）
+except ImportError:
+    Image = None
 
 SRC = pathlib.Path(__file__).resolve().parent.parent
 OUT = SRC.parent.parent / 'dist-pwa'
@@ -24,14 +27,19 @@ for f in ['pages.js', 'app-pages.js', 'app.js', 'editor.js']:
 for d in ['ts', 'fonts', 'music', 'sfx']:
     shutil.copytree(SRC / d, OUT / d)
 
-# 2) アイコン：相棒の笑顔を、海の色の正方形に（ドット絵なので拡大は最近傍）
-face = Image.open(SRC / 'ts/faces.png').convert('RGBA').crop((256 + 56, 47, 256 + 212, 191))
+# 2) アイコン：相棒の笑顔を、海の色の正方形に（ドット絵なので拡大は最近傍）。作ったものは pwa/ にしまっておく
+ICON = SRC / 'pwa'
+if Image:
+    ICON.mkdir(exist_ok=True)
+    face = Image.open(SRC / 'ts/faces.png').convert('RGBA').crop((256 + 56, 47, 256 + 212, 191))
+    for size in (180, 192, 512):
+        im = Image.new('RGBA', (size, size), '#47aba9')
+        k = max(1, int(size * 0.78 / face.width))
+        f2 = face.resize((face.width * k, face.height * k), Image.NEAREST)
+        im.alpha_composite(f2, ((size - f2.width) // 2, (size - f2.height) // 2 + size // 40))
+        im.convert('RGB').save(ICON / f'icon-{size}.png')
 for size in (180, 192, 512):
-    im = Image.new('RGBA', (size, size), '#47aba9')
-    k = max(1, int(size * 0.78 / face.width))
-    f2 = face.resize((face.width * k, face.height * k), Image.NEAREST)
-    im.alpha_composite(f2, ((size - f2.width) // 2, (size - f2.height) // 2 + size // 40))
-    im.convert('RGB').save(OUT / f'icon-{size}.png')
+    shutil.copy(ICON / f'icon-{size}.png', OUT / f'icon-{size}.png')
 
 # 3) マニフェスト
 (OUT / 'manifest.webmanifest').write_text(json.dumps({
@@ -42,7 +50,7 @@ for size in (180, 192, 512):
 
 # 4) オフライン：一度開いたら、電波がなくても開ける（版が変わったら全部取りなおす）
 files = sorted(str(p.relative_to(OUT)) for p in OUT.rglob('*') if p.is_file())
-ver = hashlib.sha1(b''.join((OUT / f).read_bytes()[:4096] + str((OUT / f).stat().st_size).encode() for f in files) + (SRC / 'app.html').read_bytes()).hexdigest()[:10]
+ver = hashlib.sha1(b''.join(hashlib.sha1((OUT / f).read_bytes()).digest() for f in files) + (SRC / 'app.html').read_bytes()).hexdigest()[:10]
 core = ['./', 'index.html', 'manifest.webmanifest'] + [f for f in files if not f.startswith('music/')]
 (OUT / 'sw.js').write_text(f"""const V = 'todooo-{ver}', CORE = {json.dumps(core, ensure_ascii=False)};
 self.addEventListener('install', (e) => {{ e.waitUntil(caches.open(V).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); }});
@@ -74,7 +82,12 @@ head = f"""<!doctype html>
 <body>
 """
 tail = """
-<script>if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));</script>
+<script>// 新しい版が置かれていたら、開いたときにすぐ入れかえる（記録はそのまま）
+if ('serviceWorker' in navigator) addEventListener('load', () => {
+  const had = !!navigator.serviceWorker.controller; let done = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
+});</script>
 </body>
 </html>
 """
