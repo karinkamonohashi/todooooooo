@@ -1,0 +1,6 @@
+// Cloudflare で動かす設定：dist-pwa/（tools/build-pwa.py で組み立てたアプリ版）を、そのまま配るだけ
+{
+  "name": "todooo",
+  "compatibility_date": "2026-12-01",
+  "assets": { "directory": "./dist-pwa" }
+}
