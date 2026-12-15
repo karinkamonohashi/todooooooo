@@ -1432,13 +1432,63 @@ function openWeek(wk) {
   else if (!logs.length) text = `${range}の週は、\nよく休んだ1週間だったね。\nボクも、よくねた。`;
   else text = `${range}の週は、\n「${GENRES[top[0]].name}」に力を使ったね。\nいちばん手ごわかったのは\n「${wrap(best.title, 10, 1)}」かな。\n` + (rests ? '休む日もあって、いい週だったね。' : total >= 40 ? 'けっこういっぱいの週だったね。\n来週は、ボクとのんびりしよ。' : '来週も、ここで待ってるね。');
   st.weekSeen = st.weekSeen || []; if (!st.weekSeen.includes(wk)) { st.weekSeen.push(wk); save(); }
-  modal({ title: '週のふりかえり', face: logs.length ? 'smile' : 'calm', text, buttons: [{ text: 'ありがとう' }], h: 720 }); refresh();
+  const tot = Object.values(by).reduce((a, b) => a + b, 0);
+  const data = { kind: 'week', label: range, genres: Object.entries(by).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ name: GENRES[k].name, share: Math.round((v / tot) * 100) })), rests, clears: logs.length, titles: logs.map((l) => l.title) };
+  aiLetter('w:' + wk, '週のふりかえり', logs.length ? 'smile' : 'calm', text, data);
+}
+/* ================= AIの手紙（Cloudflare Workers AI） ================= */
+// ふりかえりの手紙を、相棒が書く。つながらない時やお試し版では、いつもの手紙。返事は1回だけ
+const aiAsking = {};
+function aiFetch(path, body, ms = 9000) {
+  if (!/^https?:$/.test(location.protocol)) return Promise.resolve(null);
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms);
+  return fetch(path, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body), signal: ac.signal })
+    .then((r) => (r.ok ? r.json() : null)).then((j) => (j && j.text ? j.text : null)).catch(() => null).finally(() => clearTimeout(t));
+}
+function aiData(d) { const o = { ...d }; o.titles = st.aiTitles === false ? [] : [...new Set(d.titles)].slice(0, 8); return o; }
+function aiLetter(key, title, face, fallback, data) {
+  st.ai = st.ai || {}; const c = st.ai[key];
+  if (c) return showLetter(key, title, face);
+  if (!data.clears && !data.rests) return modal({ title, face, text: fallback, buttons: [{ text: 'ありがとう' }], h: 720 }); // 記録がない週は、いつもの手紙
+  modal({ title, face: 'calm', text: '手紙をひらいてるよ…', h: 400 });
+  const me = (aiAsking[key] = (aiAsking[key] || 0) + 1);
+  aiFetch('/api/letter', aiData(data)).then((txt) => {
+    if (me !== aiAsking[key] || !OV.some((o) => o.uid === 'ovP')) return; // 閉じた・開きなおした
+    if (txt) { st.ai[key] = { text: txt }; save(); closeModal(); return showLetter(key, title, face); }
+    closeModal(); modal({ title, face, text: fallback, buttons: [{ text: 'ありがとう' }], h: 720 });
+  });
+}
+function showLetter(key, title, face) {
+  const c = st.ai[key];
+  let text = c.text;
+  if (c.reply) text += `\n\n― きみの返事 ―\n${c.reply}` + (c.answer ? `\n\n― 相棒から ―\n${c.answer}` : '');
+  const canReply = !c.reply;
+  modal({ title, face, text, buttons: canReply ? [{ text: '返事を書く' }, { text: 'ありがとう' }] : [{ text: 'ありがとう' }], h: 720 });
+  modal.cur.done = (i) => { if (canReply && i === 0) { closeModal(); return writeReply(key, title, face); } closeModal(); };
+}
+function writeReply(key, title, face) {
+  const v = { text: '' };
+  modal({ title: '返事を書く', input: [{ kind: 'text', label: 'ひとことだけ（40字まで）', value: '' }], buttons: [{ text: '送る', yellow: true }, { text: 'やめる' }], h: 560 });
+  modal.cur.text = (i, o) => showInput(o, v.text, (val) => { v.text = val; const t = OV.find((x) => x.uid === 'ovI0'); if (t) { t.text = val || 'タップして書く'; t.tc = val ? '#4a3527' : '#a8957c'; } refresh(); });
+  const t0 = OV.find((x) => x.uid === 'ovI0'); if (t0) { t0.text = 'タップして書く'; t0.tc = '#a8957c'; refresh(); }
+  modal.cur.done = (i) => {
+    if (i !== 0) { closeModal(); return showLetter(key, title, face); }
+    if (!v.text) return;
+    const c = st.ai[key]; c.reply = v.text; save();
+    modal({ title, face: 'calm', text: '相棒が、読んでるよ…', h: 400 });
+    aiFetch('/api/reply', { letter: c.text, reply: v.text }).then((ans) => {
+      c.answer = ans || 'うん。\nちゃんと、とどいたよ。'; save();
+      if (OV.some((o) => o.uid === 'ovP')) { closeModal(); showLetter(key, title, face); }
+    });
+  };
 }
 function openLetter(ym) {
   const [Y, M] = ym.split('-').map(Number), share = monthShare(ym), top = share.slice().sort((a, b) => b[1] - a[1])[0], rests = Object.keys(st.restDays).some((d) => d.startsWith(ym) && st.restDays[d]);
   const any = share.some((s) => s[1] > 0);
   const text = !any ? `${M}月は、これから。\nのんびりいこ。` : `${M}月は「${GENRES[top[0]].name}」に\nいちばん力を使ったね。\n${rests ? '休んだ日もあったね。\nボクは、そういう日が好き。' : 'たまには、ボクといっしょに\nぼーっとしよ。'}`;
-  modal({ title: `${M}月のふりかえり`, face: 'smile', text, buttons: [{ text: 'ありがとう', yellow: true }], h: 600 });
+  const logs = st.log.filter((l) => l.date.startsWith(ym) && l.genre !== 'rest'), nr = Object.keys(st.restDays).filter((d) => d.startsWith(ym) && st.restDays[d]).length;
+  const data = { kind: 'month', label: `${M}月`, genres: share.filter((x) => x[1] > 0).sort((a, b) => b[1] - a[1]).map(([k, v]) => ({ name: GENRES[k].name, share: v })), rests: nr, clears: logs.length, titles: logs.map((l) => l.title) };
+  aiLetter('m:' + ym, `${M}月のふりかえり`, 'smile', text, data);
 }
 function openMusic() {
   const cur = st.music ? (st.track == null ? 'auto' : st.track) : 'off';
@@ -1448,8 +1498,8 @@ function openMusic() {
 }
 function openSettings() {
   const lv = bondLv(), hearts = '♥'.repeat(lv) + '♡'.repeat(Math.max(0, BOND.length - lv));
-  const B = [['music', '音楽をえらぶ'], ['sfx', `押したときの音：${st.sfx === false ? 'なし' : 'あり'}`], ['job', 'ふだんのことを答えなおす']]
-    .concat(DEMO ? [['demo', 'デモ：時間をうごかす'], ['sample', 'お試しの記録を入れる']] : [], [['reset', 'はじめからにする'], ['close', '閉じる']]);
+  const B = [['music', '音楽をえらぶ'], ['sfx', `押したときの音：${st.sfx === false ? 'なし' : 'あり'}`], ['job', 'ふだんのことを答えなおす'], ['aiT', `手紙にクエスト名：${st.aiTitles === false ? '使わない' : '使う'}`]]
+    .concat(DEMO ? [['demo', 'デモ：時間をうごかす'], ['sample', 'お試しの記録を入れる'], ['aiTry', 'デモ：AIの手紙']] : [], [['reset', 'はじめからにする'], ['close', '閉じる']]);
   modal({ title: '設定', text: `なかよし度　${hearts}\n日付は朝${DAY_START}時に変わります。`, buttons: B.map(([k, text]) => ({ text, wide: true, red: k === 'reset', yellow: k === 'close' })), h: 1000 });
   modal.cur.done = (i) => {
     const k = B[i][0];
@@ -1457,6 +1507,8 @@ function openSettings() {
     if (k === 'sfx') { st.sfx = st.sfx === false; save(); closeModal(); return openSettings(); }
     if (k === 'job') { closeModal(); return askJob(); }
     if (k === 'demo') { closeModal(); return openDemo(); }
+    if (k === 'aiT') { st.aiTitles = st.aiTitles === false; save(); closeModal(); return openSettings(); }
+    if (k === 'aiTry') { closeModal(); const wk = weekOf(addDays(st.today, -7)); if (st.ai) delete st.ai['w:' + wk]; return openWeek(weekOf(addDays(st.today, -7))); }
     if (k === 'sample') { sampleData(); closeModal(); return say('先月と今月に、お試しの記録を入れたよ。\n日誌で見てみて。', 'smile', 3000); }
     if (k === 'reset') { closeModal(); modal({ title: 'はじめから', face: 'worry', text: '記録も島の飾りも\nぜんぶ消えるよ。いい？', buttons: [{ text: '消す', red: true }, { text: 'やめる' }], h: 520 }); modal.cur.done = (j) => { if (j === 0) { st = fresh(); clkReal(); rollover(); homeLines = []; closeModal(); go('ホーム'); } else closeModal(); }; return; }
     closeModal();

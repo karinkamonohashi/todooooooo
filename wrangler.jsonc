@@ -1,6 +1,10 @@
-// Cloudflare で動かす設定：dist-pwa/（tools/build-pwa.py で組み立てたアプリ版）を、そのまま配るだけ
+// Cloudflare で動かす設定
+// - dist-pwa/（tools/build-pwa.py で組み立てたアプリ版）をそのまま配る
+// - /api/ だけは worker/index.js が受けて、Workers AI（無料枠）で手紙を書く
 {
   "name": "todooo",
+  "main": "worker/index.js",
   "compatibility_date": "2026-12-01",
-  "assets": { "directory": "./dist-pwa" }
+  "assets": { "directory": "./dist-pwa", "binding": "ASSETS", "run_worker_first": ["/api/*"] },
+  "ai": { "binding": "AI" }
 }
