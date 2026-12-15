@@ -564,6 +564,7 @@ function loop(now) {
   if (grid && mode !== 'play' && (!isScreen() || mode === 'ground' || layerEdit === 'island')) { ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.lineWidth = 1; ctx.beginPath(); const GN = 1; for (let x = 0; x <= S.w; x += GN) { ctx.moveTo(x * TILE + 0.5, 0); ctx.lineTo(x * TILE + 0.5, cv.height); } for (let y = 0; y <= S.h; y += GN) { ctx.moveTo(0, y * TILE + 0.5); ctx.lineTo(cv.width, y * TILE + 0.5); } ctx.stroke(); }
   if (isScreen() && mode !== 'play' && S.objs.some((o) => catOf(o.id).kind === 'ui')) { /* 島の広さのふち */ ctx.strokeStyle = 'rgba(255,255,255,.35)'; ctx.setLineDash([10, 8]); ctx.lineWidth = 2; ctx.strokeRect(1, 1, islW() - 2, islH() - 2); ctx.setLineDash([]); }
   ctx.restore();
+  if (OY) { ctx.save(); ctx.translate(0, sy); ctx.fillStyle = isScreen() ? S.bg || WATER : WATER; ctx.fillRect(-OX, -OY, cv.width, OY); ctx.restore(); } // 時計の帯の裏は、ページの地の色だけ（iPhoneが帯の裏をぼかすので、絵は置かない）
   // 並べる：地面に貼る → ふつう（足もとの位置＋手動の調整） → 空
   const items = [], ST = stacks();
   for (const o of S.objs) {
@@ -583,7 +584,8 @@ function loop(now) {
     if (!tinted && it.o && !it.o.ghost && /^(fire|gob-torch|goldmine-active)/.test(it.o.id)) lights.push(it);
     if (it.fx) { ctx.save(); ctx.scale(K0, K0); ctx.translate(-C.x, -C.y); drawSprite(c.anims.idle.src, c.anims.idle, it.f, Math.round(it.fx.x - c.fw / 2), Math.round(it.fx.y - c.foot), c, false, 1); ctx.restore(); continue; }
     const { o, r } = it;
-    if (c.kind === 'ui') { if (o.fix && sy) { ctx.save(); ctx.translate(0, sy); } drawUI(o, c, o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : layerEdit === 'island' && mode !== 'play' ? 0.3 : 1); if (o.fix && sy) ctx.restore(); continue; }
+    const cut = OY && !o.fix; if (cut) { ctx.save(); ctx.beginPath(); ctx.rect(-OX, sy, cv.width, cv.height); ctx.clip(); } // 帯の裏には、島の物やスクロールする物は描かない
+    if (c.kind === 'ui') { if (o.fix && sy) { ctx.save(); ctx.translate(0, sy); } drawUI(o, c, o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : layerEdit === 'island' && mode !== 'play' ? 0.3 : 1); if (o.fix && sy) ctx.restore(); if (cut) ctx.restore(); continue; }
     ctx.save(); ctx.scale(K0, K0); ctx.translate(-C.x, -C.y);
     let [a, f] = o.ghost ? [animOf(c, c.def), 0] : frame(o, c, r, dt); if (!o.ghost) r.f = f;
     let src = a.src;
@@ -591,18 +593,18 @@ function loop(now) {
     const K = o.s || 1, x = Math.round(r.px - (c.fw * K) / 2), y = Math.round(r.py - c.foot * K);
     const alpha = o.ghost ? 0.6 : !isOpen(o) || o.hide ? 0.18 : layerOf(o, c) === 'sky' && mode !== 'play' ? 0.75 : 1;
     if (r.inWater) { ctx.save(); ctx.beginPath(); ctx.rect(x - 2, y - 2, c.fw * K + 4, c.foot * K - 14 + 2); ctx.clip(); }
-    if (r.state === 'gone' || r.state === 'inside') { if (r.inWater) ctx.restore(); ctx.restore(); continue; } // inside：家の中にいる（見えない）
+    if (r.state === 'gone' || r.state === 'inside') { if (r.inWater) ctx.restore(); ctx.restore(); if (cut) ctx.restore(); continue; } // inside：家の中にいる（見えない）
     if (r.state === 'dying') {
       if (gobDeath() === 'meat') { const mc = catOf('res-m'), sp = mc.anims.spawn, t = r.dieT, fr = Math.floor(t * sp.fps), an = fr < sp.n ? sp : mc.anims.idle;
         drawSprite(an.src, an, fr < sp.n ? fr : 0, Math.round(r.px - (mc.fw * K) / 2), Math.round(r.py - mc.foot * K), mc, false, alpha, K); }
       else { const dc = catOf('dead'), A = dc.anims.idle, B = dc.anims.fade, t = r.dieT, f0 = Math.floor(t * A.fps), useA = f0 < A.n, an = useA ? A : B, fr = useA ? f0 : Math.min(B.n - 1, Math.floor((t - A.n / A.fps) * B.fps));
         drawSprite(an.src, an, fr, Math.round(r.px - (dc.fw * K) / 2), Math.round(r.py - dc.foot * K), dc, r.flip, alpha, K); }
-      if (r.inWater) ctx.restore(); ctx.restore(); continue; }
+      if (r.inWater) ctx.restore(); ctx.restore(); if (cut) ctx.restore(); continue; }
     drawSprite(src, a, f, x, y, c, r.flip, alpha, K);
     if (c.fx && c.fx[r.anim]) drawSprite(c.fx[r.anim], a, f, x, y, c, r.flip, alpha, K);
     if (r.inWater) ctx.restore();
     if (o.role && (mode === 'play' || o === sel) && !isScreen()) label(ROLE_TXT[o.role], r.px, y + c.top * K - 6);
-    ctx.restore();
+    ctx.restore(); if (cut) ctx.restore();
   }
   if (!tinted) applyTime(tm, lights);
   ctx.restore(); // スクロールここまで
@@ -1027,7 +1029,9 @@ function save() { if (sel && sel.preset && S.objs.includes(sel)) pullPreset(sel)
 let OX = 0; // アプリ：画面が横に広いときは、キャンバスを左右にのばして、はみ出た分は島や背景の続きを見せる（中身は OX だけ右へ）
 let OY = 0; // アプリ：iPhoneの時計・電池の帯の下にも絵をのばす（中身は OY だけ下へ。帯の裏は海や背景の続き）
 function safeTop() { if (window.__safeTop != null) return window.__safeTop; let d = document.getElementById('safeProbe'); if (!d) { d = document.createElement('div'); d.id = 'safeProbe'; d.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none'; document.body.appendChild(d); } return d.getBoundingClientRect().height || 0; }
-function fitZoom() { if (APPMODE) { const H = devOf(S).h, top = safeTop(), zH = (innerHeight - top) / H, extra = Math.max(0, Math.floor(innerWidth / zH - pxW()) & ~1); zoom = extra ? zH : Math.min(innerWidth / pxW(), zH); OX = extra / 2; OY = Math.round(top / zoom); cv.width = pxW() + extra; cv.height = pxH() + OY; cv.style.width = cv.width * zoom + 'px'; cv.style.height = (H + OY) * zoom + 'px'; return; } const r = $('stage').getBoundingClientRect(); zoom = Math.max(0.1, Math.min(1.5, Math.floor(Math.min((r.width - 80) / pxW(), (r.height - 80) / pxH()) * 20) / 20)); applyZoom(); }
+// iPhoneのホーム画面アプリ：時計の帯の下まで描くと、innerHeight が帯の分だけ短く出ることがある。画面の本当の高さを使う
+function viewH() { const sa = navigator.standalone && matchMedia('(orientation: portrait)').matches ? screen.height : 0; return Math.max(innerHeight, sa); }
+function fitZoom() { if (APPMODE) { const VH = viewH(); if (VH > innerHeight) Object.assign(cv.parentElement.style, { bottom: 'auto', height: VH + 'px' }); const H = devOf(S).h, top = safeTop(), zH = (VH - top) / H, extra = Math.max(0, Math.floor(innerWidth / zH - pxW()) & ~1); zoom = extra ? zH : Math.min(innerWidth / pxW(), zH); OX = extra / 2; OY = Math.round(top / zoom); cv.width = pxW() + extra; cv.height = pxH() + OY; cv.style.width = cv.width * zoom + 'px'; cv.style.height = (H + OY) * zoom + 'px'; return; } const r = $('stage').getBoundingClientRect(); zoom = Math.max(0.1, Math.min(1.5, Math.floor(Math.min((r.width - 80) / pxW(), (r.height - 80) / pxH()) * 20) / 20)); applyZoom(); }
 function applyZoom() { cv.style.width = pxW() * zoom + 'px'; cv.style.height = pxH() * zoom + 'px'; $('zLabel').textContent = Math.round(zoom * 100) + '%'; }
 
 /* ---------- 操作 ---------- */

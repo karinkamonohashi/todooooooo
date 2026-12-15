@@ -104,11 +104,11 @@ head = f"""<!doctype html>
 <body>
 """
 tail = """
-<script>// 新しい版が置かれていたら、開いたときにすぐ入れかえる（記録はそのまま）
+<script>// 新しい版が届いたら、アプリを閉じている（ほかのアプリにいる）あいだに入れかえる。使っている途中や起動画面で、急に開きなおさない（記録はそのまま）
 if ('serviceWorker' in navigator) addEventListener('load', () => {
-  const had = !!navigator.serviceWorker.controller; let done = false;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had && !done) { done = true; location.reload(); } });
-  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => { document.addEventListener('visibilitychange', () => { if (!document.hidden) r.update().catch(() => {}); }); }).catch(() => {});
+  const had = !!navigator.serviceWorker.controller; let ready = false;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (had) ready = true; if (ready && document.hidden) location.reload(); });
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => { document.addEventListener('visibilitychange', () => { if (document.hidden) { if (ready) location.reload(); } else r.update().catch(() => {}); }); }).catch(() => {});
 });</script>
 </body>
 </html>
