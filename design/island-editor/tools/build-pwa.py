@@ -2,7 +2,7 @@
 """iPhone のホーム画面に置ける「アプリ版」を dist-pwa/ に作る。
 
 - index.html：app.html に、ホーム画面用の設定（全画面・アイコン・オフライン）を足したもの
-- お試し用のボタンとデモの時計はなし（window.TODO_PROD）
+- いまはデモ版（設定にお試し用のボタンあり）。本番にするときは PROD = True に
 - アイコンは相棒の顔（faces.png の smile）を海の色の上に
 
 使い方：python3 tools/build-pwa.py  → ../../dist-pwa/ ができる
@@ -16,6 +16,7 @@ except ImportError:
 SRC = pathlib.Path(__file__).resolve().parent.parent
 OUT = SRC.parent.parent / 'dist-pwa'
 NAME, SHORT, BG = '冒険日誌 Todooo', '冒険日誌', '#2a201a'
+PROD = False  # True にすると、お試し用のボタンとデモの時計が消える
 
 if OUT.exists():
     shutil.rmtree(OUT)
@@ -76,7 +77,7 @@ head = f"""<!doctype html>
 <meta name="theme-color" content="{BG}">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
-<script>window.TODO_PROD = 1;</script>
+<script>window.TODO_PROD = {1 if PROD else 0};</script>
 <style>html, body {{ background: {BG}; overscroll-behavior: none; }} canvas {{ -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }}</style>
 </head>
 <body>
