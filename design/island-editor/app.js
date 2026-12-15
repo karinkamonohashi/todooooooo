@@ -718,12 +718,12 @@ let pe = null; // 紙の上で編集中の写し（null なら見るだけ）
 // 掲示板の紙をそのまま大きくして、細かいところ（依頼人・拾えるもの・期限・書いた日）まで見えるようにする
 function buildPaper() {
   const tpl = from('掲示板'), back = from('クエストの紙').filter((o) => ['o152pvz', 'i3snj37'].includes(o.uid)), q0 = st.quests.find((x) => x.id === cur);
-  const wood = mk('ui-wood', 24, 140, { w: 732, h: 1600, uid: 'pwood' }), o = [wood, ...back]; // 板は画面の中に、左右24ずつあけて
+  const wood = mk('ui-wood', -20, 140, { w: 820, h: 1600, uid: 'pwood' }), o = [wood, ...back]; // 板は掲示板と同じ幅（絵のふちが内側46にあるので、見た目は左右26から）
   back.forEach((b) => setOn(b, 'go', '掲示板')); if (!q0) return o;
   if (pe && pe.id !== q0.id) pe = null;
   const ed = !!pe, q = pe || q0; // 編集中は、写しの紙をそのまま書きかえる
   const today = isDark(q), dark = false, ink = '#4a3527', red = '#b83a2e'; // 紙はぜんぶ白
-  const X = 110, Y = 236, W = 560, SW = (W - 80) / 8, cx = X + W / 2, G = GENRES[q.genre], R = RES[G.res];
+  const X = 82, Y = 236, W = 616, SW = (W - 80) / 8, cx = X + W / 2, G = GENRES[q.genre], R = RES[G.res];
   const due = q.later ? `かばん（${(q.laterFrom || '').slice(5).replace('-', '/')}から）` : dueLong(q);
   const clears = st.log.filter((l) => l.qid === q.id).length;
   const rows = [['拾えるもの', R.name, R.icon], ['期限', due], ['書いた日', q.created ? `${+q.created.slice(5, 7)}月${+q.created.slice(8)}日` : '—']];
@@ -773,33 +773,34 @@ function buildPaper() {
 }
 
 // ---- メモ帳：クエストとは関係ない、ただのメモ ----
-const NOTE_FS = 32, NOTE_LH = 43.2, NOTE_N = 19; // メモ帳の字：本文の大きさ（うめぼし 16px ≒ 見た目14px）。1行19字で612幅に収まる
+const NOTE_FS = 32, NOTE_LH = 43.2, NOTE_N = 17, NOTE_X = 104, NOTE_Y = 272, NOTE_W = 572; // メモ帳の字：本文の大きさ（うめぼし 16px ≒ 見た目14px）。1行17字で572幅に収まる
+const WOOD = { x: -20, y: 144, w: 820, pad: 96 }; // メモ帳の板：掲示板と同じ幅（絵のふちは内側46。見た目の上は190）
 let noteCur = null, noteWriting = false; // 書いているあいだは、紙の上の字を消して入力欄の字だけ見せる（紙にじかに書いている見た目）
 const notes = () => st.notes || (st.notes = []);
 function buildNotes() {
-  const back = from('クエストの紙').filter((o) => ['o152pvz', 'i3snj37'].includes(o.uid)), o = [mk('ui-wood', -20, 150, { w: 820, h: 1600, uid: 'nwood' }), ...back];
+  const back = from('クエストの紙').filter((o) => ['o152pvz', 'i3snj37'].includes(o.uid)), o = [mk('ui-wood', WOOD.x, WOOD.y, { w: WOOD.w, h: 1600, uid: 'nwood' }), ...back], fit = (bottom) => { o[0].h = bottom + WOOD.pad - WOOD.y; setScreens('メモ帳', WOOD.y + o[0].h + 40); };
   o.push(mk('ui-ribbon-red', 110, 36, { w: 560, h: 128, text: 'メモ帳', st: 'h1', ts: 40, uid: 'nrib' }));
   const n = noteCur && notes().find((x) => x.id === noteCur);
   if (!n) { // 一覧
     noteCur = null; back.forEach((b) => setOn(b, 'go', '掲示板'));
-    o.push(setOn(mk('ui2-btn9-blue', 190, 220, { w: 400, h: 110, text: '＋ 新しいメモ', st: 'btn', ts: 38, uid: 'nNew' }), 'noteNew'));
+    o.push(setOn(mk('ui2-btn9-blue', 190, 236, { w: 400, h: 110, text: '＋ 新しいメモ', st: 'btn', ts: 38, uid: 'nNew' }), 'noteNew'));
     const list = notes().slice().sort((a, b) => (b.upd || '').localeCompare(a.upd || ''));
-    if (!list.length) o.push(TXT(60, 400, 660, 160, 'まだメモはありません。\n思いついたことを、なんでもどうぞ。', { st: 'body', tc: '#f3e7c4', uid: 'nEmpty' }));
-    list.forEach((x, i) => { const y = 372 + i * 176, [t, ...rest] = x.text.split('\n'), d = parse(x.upd.slice(0, 10)), tap = (z) => setOn(z, 'noteOpen', x.id);
-      o.push(tap(mk('ui-paper', 44, y, { w: 692, h: 160, uid: 'nP' + i })));
-      o.push(tap(TXT(84, y + 28, 470, 52, wrap(t || '（無題）', 13, 1), { st: 'h2', ts: 32, ta: 'left', uid: 'nT' + i, hand: 1 })));
-      o.push(tap(TXT(560, y + 30, 140, 44, `${d.getMonth() + 1}/${d.getDate()}`, { st: 'small', ts: 24, tc: '#a8957c', uid: 'nD' + i })));
-      o.push(tap(TXT(84, y + 86, 620, 44, wrap(rest.join(' ').trim(), 20, 1), { st: 'small', ts: 24, ta: 'left', tc: '#7a6450', uid: 'nB' + i, hand: 1 }))); });
-    setScreens('メモ帳', 372 + list.length * 176 + 80); o[0].h = Math.max(1600, 260 + list.length * 176 + 120);
+    if (!list.length) o.push(TXT(64, 400, 652, 120, 'まだメモはありません。\n思いついたことを、なんでもどうぞ。', { st: 'body', tc: '#f3e7c4', uid: 'nEmpty' }));
+    list.forEach((x, i) => { const y = 376 + i * 176, [t, ...rest] = x.text.split('\n'), d = parse(x.upd.slice(0, 10)), tap = (z) => setOn(z, 'noteOpen', x.id);
+      o.push(tap(mk('ui-paper', 64, y, { w: 652, h: 160, uid: 'nP' + i })));
+      o.push(tap(TXT(100, y + 28, 430, 52, wrap(t || '（無題）', 13, 1), { st: 'h2', ts: 32, ta: 'left', uid: 'nT' + i, hand: 1 })));
+      o.push(tap(TXT(540, y + 30, 140, 44, `${d.getMonth() + 1}/${d.getDate()}`, { st: 'small', ts: 24, tc: '#a8957c', uid: 'nD' + i })));
+      o.push(tap(TXT(100, y + 86, 580, 44, wrap(rest.join(' ').trim(), 20, 1), { st: 'small', ts: 24, ta: 'left', tc: '#7a6450', uid: 'nB' + i, hand: 1 }))); });
+    fit(list.length ? 376 + list.length * 176 - 16 : 520);
     return o;
   }
   back.forEach((b) => setOn(b, 'noteClose'));
   const lines = n.text ? fold(n.text, NOTE_N, 999, true).split('\n') : [], H = Math.max(900, 120 + lines.length * NOTE_LH);
-  o.push(setOn(mk('ui-paper', 44, 220, { w: 692, h: H, uid: 'nPaper' }), 'noteEdit')); o[0].h = Math.max(1600, H + 260);
-  if (!noteWriting) o.push(setOn(TXT(84, 256, 612, Math.max(1, lines.length) * NOTE_LH, lines.length ? lines.join('\n') : 'さわって書く', { st: 'body', ts: NOTE_FS, tsDone: 1, hand: 1, ta: 'left', pad: 0, tc: lines.length ? '#4a3527' : '#a8957c', uid: 'nText' }), 'noteEdit'));
-  o.push(setOn(mk('ui2-btn3-blue', 150, 220 + H + 30, { w: 230, h: 76, text: 'もどる', st: 'btn', uid: 'nBack' }), 'noteClose'));
-  o.push(setOn(mk('ui2-btn3-blue', 400, 220 + H + 30, { w: 230, h: 76, text: '消す', st: 'btn', uid: 'nDel' }), 'noteDel'));
-  setScreens('メモ帳', 220 + H + 140);
+  o.push(setOn(mk('ui-paper', 64, 236, { w: 652, h: H, uid: 'nPaper' }), 'noteEdit'));
+  if (!noteWriting) o.push(setOn(TXT(NOTE_X, NOTE_Y, NOTE_W, Math.max(1, lines.length) * NOTE_LH, lines.length ? lines.join('\n') : 'さわって書く', { st: 'body', ts: NOTE_FS, tsDone: 1, hand: 1, ta: 'left', pad: 0, tc: lines.length ? '#4a3527' : '#a8957c', uid: 'nText' }), 'noteEdit'));
+  o.push(setOn(mk('ui2-btn3-blue', 150, 236 + H + 30, { w: 230, h: 76, text: 'もどる', st: 'btn', uid: 'nBack' }), 'noteClose'));
+  o.push(setOn(mk('ui2-btn3-blue', 400, 236 + H + 30, { w: 230, h: 76, text: '消す', st: 'btn', uid: 'nDel' }), 'noteDel'));
+  fit(236 + H + 30 + 76);
   return o;
 }
 
@@ -1310,7 +1311,7 @@ const ACT = {
   noteOpen(id) { noteCur = id; E.scroll = 0; refresh(); },
   noteEdit() { const n = notes().find((x) => x.id === noteCur), P = E.S.objs.find((x) => x.uid === 'nPaper'); if (!n || !P) return;
     noteWriting = true; refresh();
-    showMemo({ x: 84, y: 256, w: 612, h: Math.min(P.h - 60, 1100) }, n.text, (v) => { noteWriting = false; if (v !== n.text) { n.text = v; n.upd = st.today + ' ' + Date.now(); save(); } refresh(); }, 3000, true); },
+    showMemo({ x: NOTE_X, y: NOTE_Y, w: NOTE_W, h: Math.min(P.h - 60, 1100) }, n.text, (v) => { noteWriting = false; if (v !== n.text) { n.text = v; n.upd = st.today + ' ' + Date.now(); save(); } refresh(); }, 3000, true); },
   noteClose() { hideInput(); st.notes = notes().filter((x) => x.text.trim()); save(); noteCur = null; E.scroll = 0; refresh(); },
   noteDel() { modal({ title: '消す？', face: 'normal', text: 'このメモを消すね。', buttons: [{ text: '消す', red: true }, { text: 'やめる' }], h: 460 }); modal.cur.done = (i) => { if (i === 0) { st.notes = notes().filter((x) => x.id !== noteCur); noteCur = null; save(); } closeModal(); }; },
   // おやすみは、掲示板の「今日は休む」ひとつから（券もここで使う）。印はどこでも相棒の寝顔
