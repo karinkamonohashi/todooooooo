@@ -71,15 +71,25 @@ LAUNCH = '\n'.join(f'<link rel="apple-touch-startup-image" media="(device-width:
 
 # 4) オフライン：一度開いたら、電波がなくても開ける（版が変わったら全部取りなおす）
 files = sorted(str(p.relative_to(OUT)) for p in OUT.rglob('*') if p.is_file())
-ver = hashlib.sha1(b''.join(hashlib.sha1((OUT / f).read_bytes()).digest() for f in files) + (SRC / 'app.html').read_bytes()).hexdigest()[:10]
-core = ['./', 'index.html', 'manifest.webmanifest'] + [f for f in files if not f.startswith('music/')]
+ver = hashlib.sha1(b''.join(hashlib.sha1((OUT / f).read_bytes()).digest() for f in files) + (SRC / 'app.html').read_bytes() + pathlib.Path(__file__).read_bytes()).hexdigest()[:10]
+core = list(dict.fromkeys(['./', 'index.html', 'manifest.webmanifest'] + [f for f in files if not f.startswith('music/')]))  # 同じ物が2回あると、しまう処理ぜんぶが失敗する
 (OUT / 'sw.js').write_text(f"""const V = 'todooo-{ver}', CORE = {json.dumps(core, ensure_ascii=False)};
 self.addEventListener('install', (e) => {{ e.waitUntil(caches.open(V).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); }});
 self.addEventListener('activate', (e) => {{ e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); }});
 self.addEventListener('fetch', (e) => {{
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
   if (e.request.headers.has('range')) return; // 音楽は、そのまま流す
-  e.respondWith(caches.match(e.request, {{ ignoreSearch: true }}).then((hit) => hit || fetch(e.request).then((r) => {{ if (r.ok && !u.pathname.includes('/music/')) {{ const c = r.clone(); caches.open(V).then((ca) => ca.put(e.request, c)); }} return r; }})));
+  const keep = (r) => {{ if (r.ok && !u.pathname.includes('/music/')) {{ const c = r.clone(); caches.open(V).then((ca) => ca.put(e.request, c)); }} return r; }};
+  // 画面のしくみ（ページ・プログラム）は、つながっていれば毎回いちばん新しいものを取りにいく。つながらない・遅い時だけ、しまっておいた物
+  const code = e.request.mode === 'navigate' || /\\.(html|js|json|webmanifest)$/.test(u.pathname) || u.pathname.endsWith('/');
+  if (code) {{
+    const net = fetch(e.request, {{ cache: 'no-cache' }}).then(keep);
+    const late = new Promise((ok) => setTimeout(ok, 4000)).then(() => caches.match(e.request, {{ ignoreSearch: true }}));
+    e.respondWith(Promise.race([net.catch(() => caches.match(e.request, {{ ignoreSearch: true }})), late.then((h) => h || net)]).then((r) => r || net));
+    return;
+  }}
+  // 絵・字・音は、しまっておいた物を使う（はやい・通信へらす）
+  e.respondWith(caches.match(e.request, {{ ignoreSearch: true }}).then((hit) => hit || fetch(e.request).then(keep)));
 }});
 """, encoding='utf-8')
 
