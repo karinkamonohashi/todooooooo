@@ -1029,8 +1029,7 @@ function save() { if (sel && sel.preset && S.objs.includes(sel)) pullPreset(sel)
 let OX = 0; // アプリ：画面が横に広いときは、キャンバスを左右にのばして、はみ出た分は島や背景の続きを見せる（中身は OX だけ右へ）
 let OY = 0; // アプリ：iPhoneの時計・電池の帯の下にも絵をのばす（中身は OY だけ下へ。帯の裏は海や背景の続き）
 function safeTop() { if (window.__safeTop != null) return window.__safeTop; let d = document.getElementById('safeProbe'); if (!d) { d = document.createElement('div'); d.id = 'safeProbe'; d.style.cssText = 'position:fixed;top:0;left:0;width:0;height:env(safe-area-inset-top,0px);visibility:hidden;pointer-events:none'; document.body.appendChild(d); } return d.getBoundingClientRect().height || 0; }
-// iPhoneのホーム画面アプリ：時計の帯の下まで描くと、innerHeight が帯の分だけ短く出ることがある。画面の本当の高さを使う
-function viewH() { const sa = navigator.standalone && matchMedia('(orientation: portrait)').matches ? screen.height : 0; return Math.max(innerHeight, sa); }
+function viewH() { return innerHeight; } // 時計の帯は iPhone にまかせる（帯の下から描く）。帯の裏に描くと iPhone がぼかし、高さもずれるため
 function fitZoom() { if (APPMODE) { const VH = viewH(); if (VH > innerHeight) Object.assign(cv.parentElement.style, { bottom: 'auto', height: VH + 'px' }); const H = devOf(S).h, top = safeTop(), zH = (VH - top) / H, extra = Math.max(0, Math.floor(innerWidth / zH - pxW()) & ~1); zoom = extra ? zH : Math.min(innerWidth / pxW(), zH); OX = extra / 2; OY = Math.round(top / zoom); cv.width = pxW() + extra; cv.height = pxH() + OY; cv.style.width = cv.width * zoom + 'px'; cv.style.height = (H + OY) * zoom + 'px'; return; } const r = $('stage').getBoundingClientRect(); zoom = Math.max(0.1, Math.min(1.5, Math.floor(Math.min((r.width - 80) / pxW(), (r.height - 80) / pxH()) * 20) / 20)); applyZoom(); }
 function applyZoom() { cv.style.width = pxW() * zoom + 'px'; cv.style.height = pxH() * zoom + 'px'; $('zLabel').textContent = Math.round(zoom * 100) + '%'; }
 
