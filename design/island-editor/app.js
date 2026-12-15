@@ -145,7 +145,7 @@ function rollover() {
 }
 
 /* ================= 相棒のことば ================= */
-const FACE = { goblin: 'ui-face-goblin', normal: 'ui-face-normal', smile: 'ui-face-smile', calm: 'ui-face-calm', wow: 'ui-face-wow', worry: 'ui-face-worry', shy: 'ui-face-shy' };
+const FACE = { goblin: 'ui-face-goblin', normal: 'ui-face-normal', smile: 'ui-face-smile', calm: 'ui-face-calm', wow: 'ui-face-wow', worry: 'ui-face-worry', shy: 'ui-face-shy', nico: 'ui-face-nico', shock: 'ui-face-shock', happy: 'ui-face-happy', plain: 'ui-face-plain', cry: 'ui-face-cry' };
 const L = (t, f = 'normal') => ({ t, f });
 // 会話：1つの「話」は何行かのセリフ（相棒とゴブリンのかけあいもある）。最近話したものは、しばらく出さない
 const season = () => { const m = now().getMonth() + 1; return m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn'; };
@@ -269,7 +269,7 @@ const withAside = (t, k) => (Math.random() < 0.25 && ASIDE[k] ? t.concat([pick(A
 const A = (t) => L(t, 'normal');
 const DEEP = {
   hard: [
-    [A('（木を運んでいたら、\n落とした）'), L('……あ。', 'wow'), L('拾えばいいか。落ちこんでても\n木は運ばれないし。', 'calm')],
+    [A('（木を運んでいたら、\n落とした）'), L('……あ。', 'shock'), L('拾えばいいか。落ちこんでても\n木は運ばれないし。', 'calm')],
     [L('きのう、がんばりすぎた。\n今日、からだが重い。', 'worry'), L('きのうのボクが、がんばったから\n今日のボクは、休む係。', 'calm')],
     [L('木ひろい、とちゅうでやめた。', 'normal'), L('つかれたらやめていいって、\nボクが決めたから。', 'calm')],
     [A('（マフラーを見ている）'), L('1目とばしてた。', 'worry'), L('……でも、遠くから見たら\nわかんない。だれも気づかない。', 'smile')],
@@ -285,8 +285,8 @@ const DEEP = {
     [L('島のみんな、ボクより\nなんでもできる。', 'worry'), L('……でも、パンはボクがいちばん。\n1個あれば、いいや。', 'smile')],
   ],
   work: [
-    [A('（パンをこがした）'), L('……こげたとこ、けずれば\n食べられる。', 'calm'), L('全部だめになったわけじゃ\nないし。', 'calm')],
-    [L('寝坊した。', 'worry'), L('からだが寝たかったんだと思う。', 'calm'), L('からだのほうが、\nボクより正直だから。', 'calm')],
+    [A('（パンをこがした）'), L('あーっ！', 'cry'), L('……こげたとこ、けずれば\n食べられる。', 'calm'), L('全部だめになったわけじゃ\nないし。', 'calm')],
+    [L('寝坊した。', 'shock'), L('からだが寝たかったんだと思う。', 'calm'), L('からだのほうが、\nボクより正直だから。', 'calm')],
     [L('木、3本のつもりが1本。', 'worry'), L('……1本でも、\n0本よりは、木。', 'smile')],
   ],
 };
@@ -373,7 +373,7 @@ function lifeLines(x, n) {
   const ph = lifePhase(x); return [pickNo(x[ph].concat(ph === 'mid' ? [] : x.mid))];
 }
 // ひまなとき：何度も話しかけると、だんだん短く → だまる → おれる
-const FREE_SHORT = [L('ん？', 'smile'), L('なあに？', 'smile'), L('ふふ。\nどうしたの？', 'shy'), L('……ボクの顔、\nなにかついてる？', 'shy'), L('はいはい、\nここにいるよ。', 'smile'), L('呼んだ？', 'smile')];
+const FREE_SHORT = [L('ん？', 'plain'), L('なあに？', 'smile'), L('ふふ。\nどうしたの？', 'shy'), L('……ボクの顔、\nなにかついてる？', 'shy'), L('はいはい、\nここにいるよ。', 'smile'), L('呼んだ？', 'plain')];
 const FREE_QUIET = [L('……\n（ぼーっと空を見ている）', 'calm'), L('……\n（鼻歌をうたっている）', 'calm'), L('……\n（ひつじを数えている）', 'calm')].concat(QUIET_ANY);
 
 /* ================= お客さん（曜日と時間で、島に来るキャラが変わる） =================
@@ -425,7 +425,7 @@ const QW = [
 // 適当に書いた題名：短すぎる・同じ字のくり返し・ひらがな1〜2字・記号だけ
 const sloppy = (t) => { const s = t.replace(/\s/g, ''); return s.length <= 1 || /^(.)\1+$/.test(s) || /^[ぁ-んー]{1,2}$/.test(s) || /^[ｗwW笑!！?？.。、・ー〜~]+$/.test(s) || /^(やる|あれ|これ|なにか|なんか|とりあえず|てきとう|適当|test|てすと|テスト)$/.test(s); };
 const shortTitle = (t) => (t.length > 9 ? t.slice(0, 8) + '…' : t);
-const PLAIN = [L('おかえり。\n……終わったんだ。よかった。', 'smile'), L('おつかれさま。\nお茶、いれよっか。', 'calm'), L('終わった？\nじゃあ、ちょっと休も。', 'smile'), L('おー、終わったんだ。\nよかったね。', 'smile'), L('ひとつ終わったね。\nこっちおいでよ、ひなたあったかい。', 'calm'), L('おつかれさま。\nパン焼けたら、半分あげる。', 'smile')];
+const PLAIN = [L('おかえり。\n……終わったんだ。よかった。', 'happy'), L('おつかれさま。\nお茶、いれよっか。', 'calm'), L('終わった？\nじゃあ、ちょっと休も。', 'smile'), L('おー、終わったんだ。\nよかったね。', 'nico'), L('ひとつ終わったね。\nこっちおいでよ、ひなたあったかい。', 'calm'), L('おつかれさま。\nパン焼けたら、半分あげる。', 'smile')];
 function clearTalk(c) {
   const t = c.title || '', m = QW.find(([re]) => re.test(t)), h = hourF();
   if (c.genre === 'rest') return [pick([L('ゆっくりできた？', 'calm'), L('休みの日の依頼か。\nいいね。', 'calm')])];
@@ -1491,7 +1491,7 @@ window.ISE_APP = {
       IMG[src] = cv; });
   }, // 村人がゴブリンをたおして肉にする動きはなし（ゴブリンも島の住人）
   pages: deep(TPL.pages), app: TPL.app,
-  need: new Set([...TPL.pages.flatMap((P) => P.objs.map((o) => o.id)), ...DECOS.map((d) => d.id), ...VISIT.map((v) => v.id), 'dead', 'res-m', 'res-w', 'res-g']),
+  need: new Set([...TPL.pages.flatMap((P) => P.objs.map((o) => o.id)), ...DECOS.map((d) => d.id), ...VISIT.map((v) => v.id), ...Object.values(FACE), 'dead', 'res-m', 'res-w', 'res-g']),
   ready(api) { E = api; go('ホーム'); requestAnimationFrame(applyAnims); if (st.music) document.addEventListener('pointerdown', () => Music.set(true), { once: true }); setInterval(() => st.music && Music.set(true), 60000); // 時間帯が変わったら曲も変わる
     let lifeKey = ''; setInterval(() => { // 日付・相棒のくらし・お客さんが変わったら、ホームを描きなおす
       const k = ((lifeCur() || {}).k || '') + '|' + ((visitNow() || {}).k || '');
