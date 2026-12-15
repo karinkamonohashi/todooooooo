@@ -908,8 +908,9 @@ function buildWrite() {
     row.forEach((b, i) => Object.assign(b, i < 3 ? { x: 70 + i * 217, y: y0, w: 206, h: 80 } : { x: 70 + (i - 3) * 325, y: y0 + 92, w: 315, h: 80 }));
     const P = E.PAGES.find((p) => p.name === 'クエストを書く'); setScreens('クエストを書く', P.screens.phone * PH - 60 + DY);
   }
-  { // 「どれくらい大変そう？（あとで変えられる）」は1行に入りきらないので、（ ）は小さく後ろに
-    const lab = byU(o, '1e6c9at'); if (lab && /（あとで変えられる）/.test(lab.text)) { lab.text = 'どれくらい大変そう？'; o.push(TXT(lab.x + 380, lab.y, 260, lab.h, 'あとで変えられるよ', { st: 'small', ts: 24, tsDone: 1, tc: '#7a6450', ta: 'left', pad: 0, uid: 'labNote' })); } }
+  { // 見出しは「難易度」だけ。下の相棒のひとことは、むずかしさの決め方を例で（日ごとに1つ）
+    const lab = byU(o, '1e6c9at'); if (lab) lab.text = '難易度';
+    const tip = byU(o, 'prepo09'); if (tip) tip.text = pickBy(st.today + 'tip', ['同じ皿洗いでも、\nつかれてる日は★8でいい。', '難易度は、\nいまのきみが決めていい。', 'ボクなら、皿洗いは★6。\n……ボク、お皿わるから。', '朝なら★2のことが、\n夜は★6。そういうもの。']); }
   return o;
 }
 
