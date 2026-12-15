@@ -3,3 +3,4 @@
 .claude/worktrees/
 design/island-editor/fonts/umeboshi_zatumemo.ttf
 design/island-editor/music/*.mp3
+dist-pwa/
