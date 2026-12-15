@@ -1056,7 +1056,7 @@ function modal({ title, text, face, buttons, input, h }) {
   let y = y0 + (title ? 90 : 50);
   if (face) { OV.push(mk(FACE[face], 70, y - 20, { s: 0.55, fix: 1, uid: 'ovF' })); }
   if (text) { const TW = face ? 490 : 600; text = text.split('\n').map((l) => fold(l, Math.floor((TW - 24) / 32), 9)).join('\n'); /* 紙の幅に合わせて折り返す（字をつぶさない） */ const n = text.split('\n').length; OV.push(TXT(face ? 220 : 90, y, TW, Math.max(80, n * 44), text, { st: 'body', ts: 30, ta: face ? 'left' : undefined, fix: 1, uid: 'ovX' })); y += Math.max(face ? 120 : 80, n * 44) + 24; }
-  if (input) { input.forEach((f, i) => { OV.push(TXT(90, y, 600, 40, f.label, { st: 'small', ts: 28, tsDone: 1, ta: 'left', pad: 0, fix: 1, uid: 'ovL' + i })); y += 46; if (f.kind === 'text') { OV.push(mk('ui-paper', 80, y, { w: 620, h: 96, text: f.value || '', st: 'body', ts: 32, tsDone: 1, fix: 1, uid: 'ovI' + i, on: 'ovInput', arg: i })); y += 112; } if (f.kind === 'price') { RKEYS.forEach((k) => { OV.push(mk(RES[k].icon, 150, y + 4, { s: 0.9, fix: 1, uid: 'ovR' + k })); OV.push(TXT(220, y + 4, 80, 58, RES[k].name, { st: 'body', ta: 'left', fix: 1, uid: 'ovN' + k })); OV.push(mk('ui2-btn-blue', 330, y, { s: 1, text: '－', st: 'btn', ts: 36, pad: 0, fix: 1, uid: 'ovm' + k, on: 'ovPrice', arg: [k, -1] })); OV.push(TXT(400, y, 90, 64, String(f.value[k] || 0), { st: 'h2', ts: 40, fix: 1, uid: 'ovv' + k })); OV.push(mk('ui2-btn-blue', 496, y, { s: 1, text: '＋', st: 'btn', ts: 36, pad: 0, fix: 1, uid: 'ovp' + k, on: 'ovPrice', arg: [k, 1] })); y += 78; }); y += 10; } }); }
+  if (input) { input.forEach((f, i) => { OV.push(TXT(90, y, 600, 40, f.label, { st: 'small', ts: 28, tsDone: 1, ta: 'left', pad: 0, fix: 1, uid: 'ovL' + i })); y += 46; if (f.kind === 'text') { OV.push(TXT(90, y, 600, 96, f.value ? fold(f.value, 13, 2) : f.ph || 'タップして書く', { st: 'h2', ts: 40, tsDone: 1, hand: 1, hl: 'rgba(214,160,72,.2)', tc: f.value ? '#4a3527' : '#a8957c', fix: 1, uid: 'ovI' + i, on: 'ovInput', arg: i })); y += 112; } /* 書くところは、紙にじかに手書き＋うすいマーカー（ほかの書く画面と同じ） */ if (f.kind === 'price') { RKEYS.forEach((k) => { OV.push(mk(RES[k].icon, 150, y + 4, { s: 0.9, fix: 1, uid: 'ovR' + k })); OV.push(TXT(220, y + 4, 80, 58, RES[k].name, { st: 'body', ta: 'left', fix: 1, uid: 'ovN' + k })); OV.push(mk('ui2-btn-blue', 330, y, { s: 1, text: '－', st: 'btn', ts: 36, pad: 0, fix: 1, uid: 'ovm' + k, on: 'ovPrice', arg: [k, -1] })); OV.push(TXT(400, y, 90, 64, String(f.value[k] || 0), { st: 'h2', ts: 40, fix: 1, uid: 'ovv' + k })); OV.push(mk('ui2-btn-blue', 496, y, { s: 1, text: '＋', st: 'btn', ts: 36, pad: 0, fix: 1, uid: 'ovp' + k, on: 'ovPrice', arg: [k, 1] })); y += 78; }); y += 10; } }); }
   (buttons || []).forEach((b, i) => { const w = b.wide ? 520 : 250, x = b.wide ? 130 : buttons.length === 1 ? 265 : i % 2 ? 400 : 130; if (b.wide || i % 2 === 0) y += i ? 96 : 10; OV.push(mk(b.sel ? 'ui2-btn3-yellow' : b.red ? 'ui2-btn3-red' : 'ui2-btn3-blue', x, y, { w, h: 80, text: b.text, st: b.sel ? 'body' : 'btn', fix: 1, uid: 'ovB' + i, on: 'ovBtn', arg: i })); });
   // 中身に合わせて紙の高さを決め、画面のまんなかに置く
   const bottom = Math.max(...OV.filter((o) => o.uid !== 'ovDim' && o.uid !== 'ovP').map((o) => o.y + (o.h || 64 * (o.s || 1)))), P = OV[1], ph = bottom - y0 + 56, dy = Math.round((PH - ph) / 2 - 40) - y0;
@@ -1114,6 +1114,11 @@ function showInput(boxObj, value, onDone, plain = null) {
   const done = () => { if (el.hidden) return; const v = el.value.trim(); el.hidden = true; placeIn = null; inlineEdit = null; el.onkeydown = el.onblur = el.oninput = null; onDone(v); };
   el.onkeydown = (e) => { if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); done(); } };
   el.onblur = done;
+}
+// 小窓の書く欄：紙の字を消して、同じ位置・同じ字で書く。書き終わったら紙にもどす
+function ovEdit(i, o, value, set, ph = 'タップして書く') {
+  showInput(o, value, (val) => { set(val); const t = OV.find((x) => x.uid === 'ovI' + i); if (t) { t.text = val ? fold(val, 13, 2) : ph; t.tc = val ? '#4a3527' : '#a8957c'; } refresh(); }, { pad: 0, ts: 40, ta: 'center', uid: 'ovI' + i, fit: true });
+  o.text = ''; refresh();
 }
 function hideInput() { const el = inp(); if (el && !el.hidden) el.blur(); const m = document.getElementById('appMemo'); if (m && !m.hidden) m.blur(); }
 // メモ：何行でも書ける。ほかの所をさわると閉じて保存
@@ -1184,15 +1189,15 @@ function refresh() {
 // 使う字をぜんぶ先に読みこんでから画面を出す（最長2.5秒。こえたらそのまま出す）
 function fontGate() {
   const cv = document.getElementById('cv'), sp = document.getElementById('splash');
-  const bye = () => { if (!sp) return; sp.style.opacity = '0'; setTimeout(() => sp.remove(), 400); }; // 起動画面は、島が出るのと同時にふわっと消す
+  const bye = () => { if (!sp) return; sp.style.opacity = '0'; setTimeout(() => sp.remove(), 700); }; // 起動画面は、島が出るのと同時にふわっと消す
   if (!cv || !document.fonts) return bye();
   cv.style.opacity = '0';
-  const show = () => { cv.style.transition = 'opacity .3s ease-out'; cv.style.opacity = '1'; bye(); };
+  const show = () => { cv.style.transition = 'opacity .6s ease-out'; cv.style.opacity = '1'; bye(); };
   const chars = (t) => [...new Set(t)].filter((c) => c > ' ').join('');
   const pageTxt = TPL.pages.flatMap((P) => P.objs.map((o) => o.text || '')).join('') + '0123456789０１２３４５６７８９日目月火水木金土（）／・ー！？…';
   const load = (txt) => Promise.all([['800', 'M PLUS Rounded 1c'], ['400', 'umeboshi'], ['700', 'Kaisei Decol']].map(([w, f]) => document.fonts.load(`${w} 32px "${f}"`, txt).catch(() => {})));
   const first = fetch('app.js').then((r) => r.text()).then((src) => chars(pageTxt + src)).catch(() => chars(pageTxt)).then(load);
-  const least = new Promise((r) => setTimeout(r, Math.max(0, 700 - performance.now()))); // 一瞬で消えてチカッとしないよう、開いてから0.7秒は出しておく
+  const least = new Promise((r) => setTimeout(r, Math.max(0, 1600 - performance.now()))); // 起動画面は1.6秒ほど見せる（一瞬で消えると、チカッとして落ち着かない）
   Promise.all([Promise.race([first, new Promise((r) => setTimeout(r, 2500))]), least]).then(() => requestAnimationFrame(show));
 }
 function go(name, opts = {}) { hideInput(); OV = []; BUB = []; clearTimeout(bubT); E.go(name); refresh(); if (opts.scroll) E.scroll = opts.scroll; } 
@@ -1280,9 +1285,8 @@ function rewardEditor(r) {
   const v = r ? { name: r.name, price: { ...r.price } } : { name: '', price: { g: 3 } };
   const open = () => {
     modal({ title: r ? 'ごほうびを直す' : 'ごほうびを足す', input: [{ kind: 'text', label: 'なにをする？（自分へのごほうび）', value: v.name || '' }, { kind: 'price', label: 'ねだん（金・木・肉の組み合わせ）', value: v.price }], buttons: r ? [{ text: 'これにする', yellow: true }, { text: '消す' }, { text: 'やめる', wide: true }] : [{ text: '足す', yellow: true }, { text: 'やめる' }], h: r ? 880 : 800 });
-    const ti = OV.find((o) => o.uid === 'ovI0'); if (!v.name) { ti.text = 'タップして書く'; ti.tc = '#a8957c'; }
     modal.cur.input_v = v;
-    modal.cur.text = (i, o) => showInput(o, v.name, (val) => { v.name = val; const t = OV.find((x) => x.uid === 'ovI0'); if (t) { t.text = val || 'タップして書く'; t.tc = val ? '#4a3527' : '#a8957c'; } refresh(); });
+    modal.cur.text = (i, o) => ovEdit(i, o, v.name, (val) => (v.name = val));
     modal.cur.price = ([k, d]) => { v.price[k] = Math.max(0, Math.min(30, (v.price[k] || 0) + d)); const t = OV.find((x) => x.uid === 'ovv' + k); if (t) t.text = String(v.price[k]); refresh(); };
     modal.cur.done = (i) => {
       if (i === 0) { if (!v.name) return say('名前を書いてね。', 'smile', 1800); if (!priceList(v.price).length) return say('ねだんを1つ以上にしてね。', 'smile', 1800);
@@ -1469,8 +1473,7 @@ function showLetter(key, title, face) {
 function writeReply(key, title, face) {
   const v = { text: '' };
   modal({ title: '返事を書く', input: [{ kind: 'text', label: 'ひとことだけ（40字まで）', value: '' }], buttons: [{ text: '送る', yellow: true }, { text: 'やめる' }], h: 560 });
-  modal.cur.text = (i, o) => showInput(o, v.text, (val) => { v.text = val; const t = OV.find((x) => x.uid === 'ovI0'); if (t) { t.text = val || 'タップして書く'; t.tc = val ? '#4a3527' : '#a8957c'; } refresh(); });
-  const t0 = OV.find((x) => x.uid === 'ovI0'); if (t0) { t0.text = 'タップして書く'; t0.tc = '#a8957c'; refresh(); }
+  modal.cur.text = (i, o) => ovEdit(i, o, v.text, (val) => (v.text = val));
   modal.cur.done = (i) => {
     if (i !== 0) { closeModal(); return showLetter(key, title, face); }
     if (!v.text) return;
