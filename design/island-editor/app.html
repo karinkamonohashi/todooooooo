@@ -107,7 +107,7 @@ body:not(.is-screen) #layerSeg { display: none !important; }
 
 /* ---- アプリとして動かすとき：島と画面だけを、ブラウザいっぱいに ---- */
 html, body { margin: 0; height: 100%; overflow: hidden; background: #241a14; overscroll-behavior: none; }
-body > .app > *:not(main), body > *:not(.app):not(script):not(#appInput):not(#appMemo):not(style) { display: none !important; }
+body > .app > *:not(main), body > *:not(.app):not(script):not(#appInput):not(#appMemo):not(#splash):not(style) { display: none !important; }
 body > .app { display: block !important; height: 100%; }
 main.stage { position: fixed !important; inset: 0; display: flex !important; align-items: center; justify-content: center; overflow: hidden !important; padding: 0 !important; background: #241a14 !important; }
 main.stage .hint { display: none !important; }
@@ -117,6 +117,13 @@ main.stage .hint { display: none !important; }
 #appInput { position: absolute; z-index: 10; border: 0; outline: 2px dashed rgba(74,53,39,.5); background: rgba(255,250,236,.92); color: #4a3527; font-family: 'umeboshi', 'M PLUS Rounded 1c', sans-serif; padding: 0 .4em; border-radius: 4px; }
 #appInput.plain { -webkit-text-stroke: .03em currentColor; background: transparent; outline: none; padding: 0; border-radius: 0; caret-color: #4a3527; }
 </style>
+<!-- 起動画面：字と絵を読みこむあいだだけ。相棒の顔と題を、静かに出す（数字は tools/build-pwa.py の起動画像と同じ） -->
+<div id="splash" style="position:fixed;inset:0;z-index:80;background:#241a14;transition:opacity .3s ease-out;pointer-events:none">
+  <div style="position:absolute;left:0;right:0;top:45%;transform:translateY(-50%);display:flex;flex-direction:column;align-items:center;gap:18px">
+    <i style="display:block;width:104px;height:96px;background:url(ts/faces.png) -208px -31.33px/1877.33px 170.67px no-repeat;image-rendering:pixelated"></i>
+    <img src="pwa/title.png" alt="冒険日誌" style="display:block;height:40px;width:auto;image-rendering:auto">
+  </div>
+</div>
 
 <div class="app">
   <header>
