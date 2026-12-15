@@ -107,6 +107,8 @@ body:not(.is-screen) #layerSeg { display: none !important; }
 
 /* ---- アプリとして動かすとき：島と画面だけを、ブラウザいっぱいに ---- */
 html, body { margin: 0; height: 100%; overflow: hidden; background: #241a14; overscroll-behavior: none; }
+html, body, main.stage, #splash { touch-action: none; } /* どこを触っても、指で拡大・ずらしができないように */
+#appInput, #appMemo { touch-action: manipulation; }
 body > .app > *:not(main), body > *:not(.app):not(script):not(#appInput):not(#appMemo):not(#splash):not(style) { display: none !important; }
 body > .app { display: block !important; height: 100%; }
 main.stage { position: fixed !important; inset: 0; display: flex !important; align-items: center; justify-content: center; overflow: hidden !important; padding: 0 !important; background: #241a14 !important; }
@@ -125,6 +127,10 @@ main.stage .hint { display: none !important; }
   </div>
 </div>
 
+<script>// iPhone は「拡大しない」の設定を無視するので、2本指のピンチとダブルタップの拡大を、ここで止める
+(() => { const no = (e) => e.preventDefault(); ['gesturestart', 'gesturechange', 'gestureend'].forEach((t) => document.addEventListener(t, no, { passive: false }));
+  document.addEventListener('touchmove', (e) => { if (e.touches.length > 1) e.preventDefault(); }, { passive: false });
+  let last = 0; document.addEventListener('touchend', (e) => { const t = Date.now(); if (t - last < 300 && !/^(INPUT|TEXTAREA)$/.test(e.target.tagName)) e.preventDefault(); last = t; }, { passive: false }); })();</script>
 <div class="app">
   <header>
     <h1>島づくりエディタ</h1>
