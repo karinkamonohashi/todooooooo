@@ -131,7 +131,6 @@ function rollover() {
     });
     st.quests = st.quests.filter((q) => !(q.done && !q.repeat) && !q.gone);
     // 何もしなかった日のつぎも、相棒は小さなおみやげを持ってくる
-    if (!logsOn(prev).length && !st.restDays[prev]) st.inbox.push({ k: 'souvenir' });
     // ★8 が続いていたら、相棒が気づかう
     const recent = st.days.slice(-3);
     if (recent.length === 3 && recent.every((d) => logsOn(d).some((l) => l.star >= 8)) && st.worried !== prev) { st.inbox.push({ k: 'worry' }); st.worried = prev; }
@@ -488,6 +487,7 @@ function openTalk(lines, who = '') { talkWho = who; homeLines = lines; homeI = 0
 function keepOpen() { clearTimeout(homeT); homeT = setTimeout(() => { homeOpen = false; if (E.S.name === 'ホーム') refresh(); }, 15000); }
 function closeTalk() { clearTimeout(homeT); homeOpen = false; homeLines = []; }
 function nextLines() {
+  st.inbox = st.inbox.filter((x) => x.k !== 'souvenir'); // 前の版の「おみやげ」は、もう出さない
   const ib = st.inbox.shift(); if (ib) { save(); return inboxLines(ib); }
   const cl = !resting() && clearLines(); if (cl) return cl;
   const n = talkN(), x = lifeCur();
@@ -555,7 +555,6 @@ function homeAwayLine() {
   ]);
 }
 function inboxLines(ib) {
-  if (ib.k === 'souvenir') { const r = pick(RKEYS); st.res[r] += 1; save(); return [L('きのうは静かな日だったね。', 'calm'), L(`散歩してたら、${RES[r].name}を拾ったよ。\nはい、おみやげ。`, 'smile')]; }
   if (ib.k === 'worry') return [L('最近ずっと大変そうだね。\nだいじょうぶ？', 'worry'), L('ちゃんとやってるの、知ってるよ。\n今日は少しゆるめにしよ。', 'calm')];
   if (ib.k === 'byOver') return [L(`「${wrap(ib.title, 10, 1)}」、\nしめきりすぎてた。\n「また今度」に入れといたよ。`, 'calm'), L('のんびりでいいからね。\nまたやれそうなときに。', 'smile')];
   if (ib.k === 'weekLetter') return [L('1週間おつかれさま。\nふりかえりの手紙、\n日誌に置いといたよ。', 'smile')];
