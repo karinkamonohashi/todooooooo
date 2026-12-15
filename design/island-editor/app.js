@@ -1183,14 +1183,17 @@ function refresh() {
 // 字の読みこみ待ち：開いた直後に「ちがう字 → いつもの字」と切りかわって見えないよう、
 // 使う字をぜんぶ先に読みこんでから画面を出す（最長2.5秒。こえたらそのまま出す）
 function fontGate() {
-  const cv = document.getElementById('cv'); if (!cv || !document.fonts) return;
+  const cv = document.getElementById('cv'), sp = document.getElementById('splash');
+  const bye = () => { if (!sp) return; sp.style.opacity = '0'; setTimeout(() => sp.remove(), 400); }; // 起動画面は、島が出るのと同時にふわっと消す
+  if (!cv || !document.fonts) return bye();
   cv.style.opacity = '0';
-  const show = () => { cv.style.transition = 'opacity .25s ease-out'; cv.style.opacity = '1'; };
+  const show = () => { cv.style.transition = 'opacity .3s ease-out'; cv.style.opacity = '1'; bye(); };
   const chars = (t) => [...new Set(t)].filter((c) => c > ' ').join('');
   const pageTxt = TPL.pages.flatMap((P) => P.objs.map((o) => o.text || '')).join('') + '0123456789０１２３４５６７８９日目月火水木金土（）／・ー！？…';
   const load = (txt) => Promise.all([['800', 'M PLUS Rounded 1c'], ['400', 'umeboshi'], ['700', 'Kaisei Decol']].map(([w, f]) => document.fonts.load(`${w} 32px "${f}"`, txt).catch(() => {})));
   const first = fetch('app.js').then((r) => r.text()).then((src) => chars(pageTxt + src)).catch(() => chars(pageTxt)).then(load);
-  Promise.race([first, new Promise((r) => setTimeout(r, 2500))]).then(() => requestAnimationFrame(show));
+  const least = new Promise((r) => setTimeout(r, Math.max(0, 700 - performance.now()))); // 一瞬で消えてチカッとしないよう、開いてから0.7秒は出しておく
+  Promise.all([Promise.race([first, new Promise((r) => setTimeout(r, 2500))]), least]).then(() => requestAnimationFrame(show));
 }
 function go(name, opts = {}) { hideInput(); OV = []; BUB = []; clearTimeout(bubT); E.go(name); refresh(); if (opts.scroll) E.scroll = opts.scroll; } 
 
