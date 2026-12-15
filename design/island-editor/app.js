@@ -1008,6 +1008,15 @@ function buildJournal() {
 }
 
 // ---- ショップ ----
+// 背景の木の板：ショップと同じ「木の板のマス」をしきつめる（左右にのばした画面・上の帯の裏まで）。
+// dim：上に木の板や紙がのるページは、背景を少し暗くして、のっている物を目立たせる
+function woodBG(bottom, dim) {
+  const bg = tplOf('ショップ').objs.filter((o) => o.id === 'ui-wood-slot'), out = [], n = Math.ceil(bottom / 1350);
+  for (let k = -1; k < n; k++) [0, -390, 390].forEach((dx, j) => bg.forEach((o) => out.push({ ...deep(o), x: o.x + dx, y: o.y + k * 1350, uid: 'wbg' + o.uid + k + 'h' + j })));
+  if (dim) out.push(mk('ui-text', -600, -400, { w: 1980, h: bottom + 800, dim, uid: 'wbgDim' }));
+  return out;
+}
+const WOOD_PAGES = { '掲示板': 'rgba(28,18,12,.5)', '冒険日誌': 'rgba(28,18,12,.45)', 'クエストを書く': 'rgba(28,18,12,.45)', 'クエストの紙': 'rgba(28,18,12,.5)', 'メモ帳': 'rgba(28,18,12,.5)' };
 function buildShop() {
   const tpl = from('ショップ');
   const bg = tpl.filter((o) => o.id === 'ui-wood-slot'), rowT = ['vcroolt', '9kss9zo', 'pp1s45z', 'khgiip6', 'l3soad7'].map((u) => byU(tpl, u));
@@ -1036,8 +1045,7 @@ function buildShop() {
   nt.text = st.shopTab === 'reward' ? 'ごほうびと値段は、自分で決められます。\n名前をタップすると直せます。' : '飾りを買うと、島のどこかに置かれます。'; nt.h = 80; nt.y = note.y + 35; nt.ts = 32; nt.tsDone = 1;
   out.push(note, nt);
   const bottom = note.y + note.h + 40; setScreens('ショップ', bottom);
-  const n = Math.ceil(bottom / 1350); const bgs = []; for (let k = -1; k < n; k++) [0, -390, 390].forEach((dx, j) => bg.forEach((o) => bgs.push({ ...deep(o), x: o.x + dx, y: o.y + k * 1350, uid: o.uid + k + 'h' + j }))); // 左右にのばした画面でも、板のつづきが見えるように
-  return [...bgs, ...out];
+  return [...woodBG(bottom), ...out];
 }
 
 /* ================= 重ねて出すもの（ふきだし・小窓） ================= */
@@ -1185,6 +1193,7 @@ function arrowFix(objs) {
 }
 function refresh() {
   const n = E.S.name, objs = (BUILD[n] ? BUILD[n]() : from(n)).concat(BUB, OV);
+  if (WOOD_PAGES[n]) { const P = E.PAGES.find((p) => p.name === n), H = ((P.screens && P.screens.phone) || 1) * PH; objs.unshift(...woodBG(H, WOOD_PAGES[n])); } // ただのこげ茶の背景をやめて、木の板のマス
   objs.forEach(typeScale);
   objs.forEach((o) => { if (o.text && /[★☆━◆]/.test(o.text)) { o.font = 'umeboshi'; if (o.st === 'h1') delete o.st; } }); // 星・区切りの形はどこでも同じ
   // 動きの途中の値を引きつぐ
