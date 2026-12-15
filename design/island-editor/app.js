@@ -1101,7 +1101,7 @@ function calDraw(first) {
 const inp = () => document.getElementById('appInput');
 let inlineEdit = null, placeIn = null; // inlineEdit：いま書いている欄（その欄の紙の字を消して、入力欄の字だけ見せる）
 // 入力欄を、紙の上の欄にぴったり重ねる。スマホでキーボードが出て画面が動いても、置きなおす
-function placeAt(el, boxObj, c) { const put = () => { const r0 = E.cv.getBoundingClientRect(), z = r0.width / E.cv.width, r = { left: r0.left + E.ox * z, top: r0.top + E.oy * z }, sy = boxObj.fix ? 0 : E.scroll; // 左右にのばした分（E.ox）もずらす
+function placeAt(el, boxObj, c) { const put = () => { const r0 = E.cv.getBoundingClientRect(), z = r0.width / E.cv.width, r = { left: r0.left + E.ox * z, top: r0.top }, sy = boxObj.fix ? 0 : E.scroll; // 左右にのばした分（E.ox）もずらす
   Object.assign(el.style, { left: r.left + window.scrollX + c.x * z + 'px', top: r.top + window.scrollY + (c.y - sy) * z + 'px', width: c.w * z + 'px', height: c.h * z + 'px', fontSize: c.fs * z + 'px', lineHeight: c.lh ? c.lh * z + 'px' : '' }); };
   put(); placeIn = put; }
 addEventListener('resize', () => placeIn && placeIn()); if (window.visualViewport) { visualViewport.addEventListener('resize', () => placeIn && placeIn()); visualViewport.addEventListener('scroll', () => placeIn && placeIn()); }
@@ -1504,7 +1504,7 @@ function openSettings() {
   const lv = bondLv(), hearts = '♥'.repeat(lv) + '♡'.repeat(Math.max(0, BOND.length - lv));
   const B = [['music', '音楽をえらぶ'], ['sfx', `押したときの音：${st.sfx === false ? 'なし' : 'あり'}`], ['job', 'ふだんのことを答えなおす'], ['aiT', `手紙にクエスト名：${st.aiTitles === false ? '使わない' : '使う'}`]]
     .concat(DEMO ? [['demo', 'デモ：時間をうごかす'], ['sample', 'お試しの記録を入れる'], ['aiTry', 'デモ：AIの手紙']] : [], [['reset', 'はじめからにする'], ['close', '閉じる']]);
-  modal({ title: '設定', text: `なかよし度　${hearts}\n日付は朝${DAY_START}時に変わります。` + (window.TODO_VER ? `\n版　${window.TODO_VER}　${E.diag || ''}` : ''), buttons: B.map(([k, text]) => ({ text, wide: true, red: k === 'reset', yellow: k === 'close' })), h: 1000 });
+  modal({ title: '設定', text: `なかよし度　${hearts}\n日付は朝${DAY_START}時に変わります。` + (window.TODO_VER ? `\n版　${window.TODO_VER}` : ''), buttons: B.map(([k, text]) => ({ text, wide: true, red: k === 'reset', yellow: k === 'close' })), h: 1000 });
   modal.cur.done = (i) => {
     const k = B[i][0];
     if (k === 'music') { closeModal(); return openMusic(); }
