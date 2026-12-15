@@ -656,9 +656,15 @@ function buildBoard() {
   const out = keep.filter((o) => o.uid !== 'uno2lxj');
   if (wt) out.push(...wt.objs);
   const off = resting && tab !== 'later'; // おやすみの日は、クエストもおやすみ（紙はうすく、押してもできない）
-  list.forEach((q, i) => { const x = i % 2 ? 383 : 44, y = 424 + GY + Math.floor(i / 2) * 532, c = cardObjs(tpl, q, x, y, q.id); if (off) c.forEach((o) => { o.alpha = 0.35; setOn(o, 'locked'); }); out.push(...c); });
-  if (tab !== 'later' && !list.length) { const i = 0, /* 「＋クエストを書く」の紙は、掲示板がからっぽの時だけ（ここに貼られるよ、の案内）。ふだんは上のボタンから */ x = i % 2 ? 358 : 19, y = 424 + GY + Math.floor(i / 2) * 532 + 22; out.push(setOn(mk('ui-slots', x, y, { w: 402, h: 522, text: '＋\nクエストを書く', st: 'h2', uid: 'write' }), 'write')); }
-  if (off) { out.push(setOn(mk('ui-paper', 90, 470, { w: 600, h: 230, text: '', uid: 'restSign' }), 'locked'), setOn(mk(FACE.calm, 110, 500, { s: 0.55, uid: 'restSignF' }), 'locked'), setOn(TXT(250, 490, 410, 190, '今日はおやすみの日。\nクエストもおやすみ。\n相棒は家でのんびり中。', { st: 'body', uid: 'restSignT' }), 'locked')); }
+  if (!off) list.forEach((q, i) => { const x = i % 2 ? 383 : 44, y = 424 + GY + Math.floor(i / 2) * 532, c = cardObjs(tpl, q, x, y, q.id); out.push(...c); }); // おやすみの日は、紙を貼らない（掲示板ごとおやすみ）
+  if (tab !== 'later' && !list.length && !off) { const i = 0, /* 「＋クエストを書く」の紙は、掲示板がからっぽの時だけ（ここに貼られるよ、の案内）。ふだんは上のボタンから */ x = i % 2 ? 358 : 19, y = 424 + GY + Math.floor(i / 2) * 532 + 22; out.push(setOn(mk('ui-slots', x, y, { w: 402, h: 522, text: '＋\nクエストを書く', st: 'h2', uid: 'write' }), 'write')); }
+  if (off) { // おやすみの日：掲示板に夕方の色をうすくかけて、まんなかに「おやすみ」の札を1枚だけ
+    const by0 = wood.y, bh = wood.h, SW0 = 560, SH = 560, sx = 390 - SW0 / 2, sy = Math.round(by0 + GY / 2 + Math.min(bh, 1258) / 2 - SH / 2 - 20);
+    out.push(TXT(wood.x + 46, by0 + 46, wood.w - 92, bh - 92, '', { dim: 'rgba(40,30,70,.28)', uid: 'restDim' }));
+    out.push(setOn(mk('ui-paper', sx, sy, { w: SW0, h: SH, uid: 'restSign' }), 'locked'), mk('ui-tbtn-round-red', sx + 26, sy + 22, { s: 0.7, uid: 'restPin1' }), mk('ui-tbtn-round-red', sx + SW0 - 72, sy + 22, { s: 0.7, uid: 'restPin2' }));
+    out.push(mk('ui-sribbon1-blue', sx + 70, sy + 70, { w: SW0 - 140, h: 88, text: 'きょうは おやすみ', tc: '#fff', st: 'small', ts: 34, uid: 'restRib' }));
+    out.push(setOn(mk(FACE.calm, 390 - 77, sy + 186, { s: 0.9, uid: 'restSignF' }), 'locked'), TXT(390 + 70, sy + 176, 120, 60, 'z z', { st: 'h2', ts: 34, tc: '#8a7a9e', hand: 1, uid: 'restZ' }));
+    out.push(setOn(TXT(sx + 40, sy + 360, SW0 - 80, 150, 'クエストもおやすみ。\n相棒は家でのんびり中。', { st: 'body', ts: 32, uid: 'restSignT' }), 'locked')); }
   if (bag && !list.length) out.push(TXT(60, 560, 660, 200, 'かばんは、からっぽ。\n「とっておく」にしたクエストは、\n日が変わったらここに入るよ。', { st: 'body', tc: '#f3e7c4', uid: 'empty' }));
   // 上のあいた所に「クエストを書く」「メモ帳」（スクロールしなくても押せる）
   out.push(setOn(mk('ui2-btn3-blue', 24, 306, { w: 286, h: 72, text: 'クエストを書く', st: 'btn', uid: 'topWrite' }), 'write'));
