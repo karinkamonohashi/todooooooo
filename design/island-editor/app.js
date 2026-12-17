@@ -147,7 +147,8 @@ function rollover() {
 }
 
 /* ================= 相棒のことば ================= */
-const FACE = { goblin: 'ui-face-goblin', normal: 'ui-face-normal', smile: 'ui-face-smile', calm: 'ui-face-calm', wow: 'ui-face-wow', worry: 'ui-face-worry', shy: 'ui-face-shy', nico: 'ui-face-nico', shock: 'ui-face-shock', happy: 'ui-face-happy', plain: 'ui-face-plain', cry: 'ui-face-cry' };
+const FACE = { goblin: 'ui-face-goblin', normal: 'ui-face-normal', smile: 'ui-face-smile', calm: 'ui-face-calm', wow: 'ui-face-wow', worry: 'ui-face-worry', shy: 'ui-face-shy', nico: 'ui-face-nico', shock: 'ui-face-shock', happy: 'ui-face-happy', plain: 'ui-face-plain', cry: 'ui-face-cry',
+  'v-fisher': 'ui-face-v-fisher', 'v-merchant': 'ui-face-v-merchant', 'v-archer': 'ui-face-v-archer', 'v-monk': 'ui-face-v-monk', 'v-barrel': 'ui-face-v-barrel' }; // お客さんの顔（お客さんごとにちがう人。相棒の色ちがいは使わない）
 const L = (t, f = 'normal') => ({ t, f });
 // 会話：1つの「話」は何行かのセリフ（相棒とゴブリンのかけあいもある）。最近話したものは、しばらく出さない
 const season = () => { const m = now().getMonth() + 1; return m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn'; };
@@ -381,23 +382,24 @@ const FREE_QUIET = [L('……\n（ぼーっと空を見ている）', 'calm'), L
 /* ================= お客さん（曜日と時間で、島に来るキャラが変わる） =================
    いつもゴブリンがいた場所に来る。days：曜日、from〜to：時間。上から順に見て、最初に合ったもの。だれもいない時間もある */
 const VISIT = [
-  { k: 'fisher', id: 'u-pawn-yellow', name: '釣り人さん', days: [0], from: 6, to: 15, stay: 1 },
+  { k: 'fisher', id: 'u-lancer-red', name: '釣り人さん', days: [0], from: 6, to: 15, stay: 1 },
   { k: 'monk', id: 'u-monk-purple', name: '旅の修道士さん', days: [2], from: 10, to: 17 },
   { k: 'archer', id: 'u-archer-yellow', name: '弓使いさん', days: [4], from: 8, to: 16 },
-  { k: 'merchant', id: 'u-pawn-red', name: '行商人さん', days: [5], from: 18, to: 23, stay: 1, anim: 'idle_gold' },
+  { k: 'merchant', id: 'u-warrior-black', name: '行商人さん', days: [5], from: 18, to: 23, stay: 1 },
   { k: 'barrel', id: 'gob-barrel-purple', name: 'たるの中のだれか', days: [6], from: 10, to: 20, stay: 1, anim: 'peek' },
   { k: 'gob', id: 'gob-torch-blue', name: 'ゴブリンくん', days: [0, 1, 2, 3, 4, 5], from: 9, to: 21, s: 0.8 },
 ];
 function visitNow() { const h = hourF(), wd = now().getDay(); return VISIT.find((v) => v.days.includes(wd) && h >= v.from && h < v.to) || null; }
-const V = (t) => L(t, 'normal');
+const V = (t) => L(t, 'normal'); // （下で、お客さんごとの顔に入れかえる）
 function visitLines(v) {
   if (v.k === 'gob') return gobLines();
+  const V = (t) => L(t, 'v-' + v.k); // しゃべっているお客さんの顔を出す
   const lines = {
-    fisher: [[V('（釣り人さん）\n「しーっ。いま、ゴンザレスがくる」'), L('……ゴンザレスって、\n魚の名前なんだって。', 'smile')], [V('（釣り人さん）\n「きのうは長ぐつ。\nでも、いい長ぐつだった」')], [V('（釣り人さん）\n「のりこ……\n今日も来なかったか」'), L('のりこも、魚。', 'calm')], [V('（釣り人さん）\n「日曜は、ここの海がいちばん」'), L('毎週来てくれるんだよ。', 'smile')]],
-    monk: [[V('（修道士さん）\n「よいですか……\nええと、なんでしたっけ」')], [V('（修道士さん）\n「かくして、島の勇者は……\nあれ、今日は何曜日？」'), L('火曜日だよ。', 'smile')], [V('（修道士さん）\n「遠い町から歩いてきました。\n足が、とても、いたい」')], [V('（修道士さん）\n「そのパン……\nいえ、なんでもありません」'), L('……あとで、半分あげる。', 'smile')]],
-    archer: [[V('（弓使いさん）\n「何本うったか？\n数えてない」')], [V('（弓使いさん）\n「当たったのは……2本。先月」')], [V('（弓使いさん）\n「ふん。この島、\n風がやさしすぎる」')], [V('（弓使いさん）\n「あんたのギター、聞こえてた」'), L('……へただったでしょ。', 'shy'), V('（弓使いさん）\n「わたしの矢と、いい勝負」')]],
-    merchant: [[V('（行商人さん）\n「金曜の夜だけ、店を出してるよ」')], [V('（行商人さん）\n「その石？　銀貨3枚。\n……2枚でもいい」')], [V('（行商人さん）\n「1週間おつかれさん。\n今日は、まけとくよ」')], [V('（行商人さん）\n「相棒くんのギター、いくら？」'), L('売らないよ。', 'smile')]],
-    barrel: [[V('（たるの中から）\n「……いない。だれもいない」')], [V('（たるが、ことっと動いた）'), L('……いま、ちょっと動いた。', 'wow')], [V('（たるの中から）\n「……土曜は、ここが落ちつく」'), L('……だれなんだろうね。', 'calm')]],
+    fisher: [[V('しーっ。いま、ゴンザレスがくる。'), L('……ゴンザレスって、\n魚の名前なんだって。', 'smile')], [V('きのうは長ぐつ。\nでも、いい長ぐつだった。')], [V('のりこ……\n今日も来なかったか。'), L('のりこも、魚。', 'calm')], [V('日曜は、ここの海がいちばん。'), L('毎週来てくれるんだよ。', 'smile')]],
+    monk: [[V('よいですか……\nええと、なんでしたっけ。')], [V('かくして、島の勇者は……\nあれ、今日は何曜日？'), L('火曜日だよ。', 'smile')], [V('遠い町から歩いてきました。\n足が、とても、いたい。')], [V('そのパン……\nいえ、なんでもありません。'), L('……あとで、半分あげる。', 'smile')]],
+    archer: [[V('何本うったか？\n数えてない。')], [V('当たったのは……2本。先月。')], [V('ふん。この島、\n風がやさしすぎる。')], [V('あんたのギター、聞こえてた。'), L('……へただったでしょ。', 'shy'), V('わたしの矢と、いい勝負。')]],
+    merchant: [[V('金曜の夜だけ、店を出してるよ。')], [V('その石？　銀貨3枚。\n……2枚でもいい。')], [V('1週間おつかれさん。\n今日は、まけとくよ。')], [V('相棒くんのギター、いくら？'), L('売らないよ。', 'smile')]],
+    barrel: [[V('……いない。だれもいない。')], [V('（たるが、ことっと動いた）'), L('……いま、ちょっと動いた。', 'wow')], [V('……土曜は、ここが落ちつく。'), L('……だれなんだろうね。', 'calm')]],
   }[v.k];
   return withAside(pickFresh(lines), v.k);
 }
@@ -1716,5 +1718,5 @@ window.ISE_APP = {
     hideInput(); // 書きかけの入力は、どこを押してもまず確定（スマホは画面を押しても入力欄が閉じないことがある）
     const under = OV.length ? tap.under.filter((o) => OV.includes(o) || o.fix) : tap.under, o = hitOn(under, tap.p); if (!o) return; const f = ACT[o.on]; if (f) { if (o.on !== 'noop') Click.play(); f(o.arg, o, tap.p); } },
 };
-window.__todo = { get st() { return st; }, get draft() { return draft; }, ACT, clkSet, lifeNow, visitNow, nextLines, openDemo, now, refresh, go, rollover, say, openMusic, openAccount, passkey, syncPush, syncPull, get SM() { return SM; }, get E() { return E; } };
+window.__todo = { get st() { return st; }, get draft() { return draft; }, ACT, clkSet, lifeNow, visitNow, nextLines, openDemo, now, refresh, go, rollover, say, openMusic, openAccount, passkey, visitLines, openTalk, VISIT, syncPush, syncPull, get SM() { return SM; }, get E() { return E; } };
 })();
