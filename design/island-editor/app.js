@@ -1520,11 +1520,12 @@ function openMusic() {
 function openSettings() {
   const lv = bondLv(), hearts = '♥'.repeat(lv) + '♡'.repeat(Math.max(0, BOND.length - lv));
   const B = (CAN_SYNC ? [['acct', SM.tok ? 'ログイン中' : 'ログインして記録を守る']] : []).concat([['music', '音楽をえらぶ'], ['sfx', `押したときの音：${st.sfx === false ? 'なし' : 'あり'}`], ['job', 'ふだんのことを答えなおす'], ['aiT', `手紙にクエスト名：${st.aiTitles === false ? '使わない' : '使う'}`]])
-    .concat(DEMO ? [['demo', 'デモ：時間をうごかす'], ['sample', 'お試しの記録を入れる'], ['aiTry', 'デモ：AIの手紙']] : [], [['reset', 'はじめからにする'], ['close', '閉じる']]);
+    .concat(DEMO ? [['demo', 'デモ：時間をうごかす'], ['sample', 'お試しの記録を入れる'], ['aiTry', 'デモ：AIの手紙'], ['tint', 'デモ：時間帯の色']] : [], [['reset', 'はじめからにする'], ['close', '閉じる']]);
   modal({ title: '設定', text: `なかよし度　${hearts}\n日付は朝${DAY_START}時に変わります。` + (window.TODO_VER ? `\n版　${window.TODO_VER}` : ''), buttons: B.map(([k, text]) => ({ text, wide: true, red: k === 'reset', yellow: k === 'close' })), h: 1000 });
   modal.cur.done = (i) => {
     const k = B[i][0];
     if (k === 'acct') { closeModal(); return openAccount(); }
+    if (k === 'tint') { closeModal(); return openTint(); }
     if (k === 'music') { closeModal(); return openMusic(); }
     if (k === 'sfx') { st.sfx = st.sfx === false; save(); closeModal(); return openSettings(); }
     if (k === 'job') { closeModal(); return askJob(); }
@@ -1594,6 +1595,21 @@ const Music = (() => {
     stop(() => { try { const a = new Audio(T.src); a.loop = true; a.volume = 0; audio = a; cur = T; a.play().then(() => fade(a, VOL, 1500)).catch(() => {}); } catch (e) {} });
   } };
 })();
+
+/* ================= デモ：時間帯の色（ためし） ================= */
+// 島の絵はそのままで、上から色をうすくかける（editor.js の applyTime）。うまく合うか、デモで見てみるだけ
+const TINTS = [['', 'なし（昼のまま）'], ['morning', '朝'], ['evening', '夕方'], ['night', '夜'], ['auto', '時刻にあわせる']];
+function tintPref() { try { return (DEMO && localStorage.getItem('todo.tint')) || ''; } catch (e) { return ''; } }
+function openTint() {
+  const cur = tintPref();
+  modal({ title: '時間帯の色', face: 'calm', text: '島に、時間帯の色を\nうすくかけてみるよ。\n（ためしの機能）', buttons: TINTS.map(([k, t]) => ({ text: (k === cur ? '♪ ' : '') + t, wide: true, sel: k === cur })).concat([{ text: '閉じる', wide: true }]) });
+  modal.cur.done = (i) => {
+    if (i >= TINTS.length) { closeModal(); return go('ホーム'); }
+    const k = TINTS[i][0]; try { if (k) localStorage.setItem('todo.tint', k); else localStorage.removeItem('todo.tint'); } catch (e) {}
+    const P = E.PAGES.find((x) => x.name === 'ホーム'); if (P) P.time = k || undefined;
+    closeModal(); go('ホーム'); openTint();
+  };
+}
 
 /* ================= 記録の保管（パスキーでログイン） ================= */
 // ログインすると、島の記録を Cloudflare の倉庫にもしまう（worker/sync.js）。スマホを変えても、アプリを入れなおしても、もどせる
@@ -1705,8 +1721,9 @@ window.ISE_APP = {
         g.putImageData(d, x, y); });
       IMG[src] = cv; });
   }, // 村人がゴブリンをたおして肉にする動きはなし（ゴブリンも島の住人）
-  pages: deep(TPL.pages), app: TPL.app,
-  need: new Set([...TPL.pages.flatMap((P) => P.objs.map((o) => o.id)), ...DECOS.map((d) => d.id), ...VISIT.map((v) => v.id), ...Object.values(FACE), 'dead', 'res-m', 'res-w', 'res-g']),
+  pages: deep(TPL.pages).map((P) => (P.name === 'ホーム' && tintPref() ? { ...P, time: tintPref() } : P)), app: TPL.app, // デモ：時間帯の色
+  clouds: (name) => name === 'ホーム', // ホームの空に雲を流す（editor.js の drawClouds）
+  need: new Set(['cloud1', 'cloud2', 'cloud3', 'cloud4', 'cloud5', 'cloud6', 'cloud7', 'cloud8', ...TPL.pages.flatMap((P) => P.objs.map((o) => o.id)), ...DECOS.map((d) => d.id), ...VISIT.map((v) => v.id), ...Object.values(FACE), 'dead', 'res-m', 'res-w', 'res-g']),
   ready(api) { E = api; go('ホーム'); requestAnimationFrame(applyAnims); fontGate(); if (st.music) document.addEventListener('pointerdown', () => Music.set(true), { once: true }); setInterval(() => st.music && Music.set(true), 60000); // 時間帯が変わったら曲も変わる
     let lifeKey = ''; setInterval(() => { // 日付・相棒のくらし・お客さんが変わったら、ホームを描きなおす
       const k = ((lifeCur() || {}).k || '') + '|' + ((visitNow() || {}).k || '');

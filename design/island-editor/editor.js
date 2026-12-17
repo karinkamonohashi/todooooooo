@@ -576,9 +576,10 @@ function loop(now) {
   for (let i = FX.length - 1; i >= 0; i--) { const e = FX[i], c = catOf(e.id); e.t += dt; const f = Math.floor(e.t * c.anims.idle.fps); if (f >= c.anims.idle.n) { FX.splice(i, 1); continue; } items.push({ fx: e, c, f, st: 0, L: 1, key: e.y }); }
   items.sort((a, b) => a.st - b.st || a.L - b.L || a.key - b.key);
   const tm = S.time === 'auto' ? timeNow() : S.time || 'day', lights = [];
-  let tinted = tm === 'day';
+  let tinted = tm === 'day', clouded = !(mode === 'play' && APPMODE && APPMODE.clouds && APPMODE.clouds(S.name));
   for (const it of items) {
     const c = it.c;
+    if (!clouded && (c.kind === 'ui' || (isScreen() && it.st > 0))) { drawClouds(dt, C, K0); clouded = true; } // 雲：島の物の上、UI の下（時間帯の色もかかる）
     if (!tinted && (c.kind === 'ui' || (isScreen() && it.st > 0))) { applyTime(tm, lights); tinted = true; }
     if (!tinted && it.o && !it.o.ghost && /^(fire|gob-torch|goldmine-active)/.test(it.o.id)) lights.push(it);
     if (it.fx) { ctx.save(); ctx.scale(K0, K0); ctx.translate(-C.x, -C.y); drawSprite(c.anims.idle.src, c.anims.idle, it.f, Math.round(it.fx.x - c.fw / 2), Math.round(it.fx.y - c.foot), c, false, 1); ctx.restore(); continue; }
@@ -604,6 +605,7 @@ function loop(now) {
     if (o.role && (mode === 'play' || o === sel) && !isScreen()) label(ROLE_TXT[o.role], r.px, y + c.top * K - 6);
     ctx.restore();
   }
+  if (!clouded) drawClouds(dt, C, K0);
   if (!tinted) applyTime(tm, lights);
   ctx.restore(); // スクロールここまで
   if (isScreen() && mode !== 'play' && screensOf() > 1) { const H = devOf(S).h; ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.setLineDash([16, 10]); ctx.lineWidth = 3; ctx.font = '800 24px "M PLUS Rounded 1c"'; ctx.fillStyle = 'rgba(255,255,255,.9)';
@@ -629,6 +631,27 @@ function loop(now) {
   if (mode === 'ground' && hover) { const w = wp(hover), N = brush === 3 ? 1 : APP.grid || 1, gx = Math.floor(w.cx / N) * N, gy = Math.floor(w.cy / N) * N; ctx.strokeStyle = '#fff'; ctx.lineWidth = 3; ctx.strokeRect((gx * TILE - C.x) * K0 + 1.5, (gy * TILE - C.y) * K0 + 1.5, TILE * N * K0 - 3, TILE * N * K0 - 3); }
   ctx.restore(); // のばした分ここまで
   requestAnimationFrame(loop);
+}
+// 雲：ときどき1つずつ、左から右へゆっくり流れる（アプリのホームだけ）
+// 大きさ・高さ・速さは毎回ちがう。同時に2つまで。前の雲と同じ高さは避ける。大きい（近い）雲ほど少し速い
+const CLOUDS = [], CLD = { next: 0, lastY: null, first: true };
+function drawClouds(dt, C, K0) {
+  const L = C.x - OX / K0, R = C.x + (cv.width - OX) / K0, T = C.y, H = cv.height / K0, rnd = (a, b) => a + Math.random() * (b - a);
+  const spawn = (atX) => {
+    let y; for (let i = 0; i < 8; i++) { y = T + H * rnd(0.04, 0.62); if (CLD.lastY == null || Math.abs(y - CLD.lastY) > H * 0.18) break; }
+    CLD.lastY = y; const s = rnd(0.42, 0.95), id = 'cloud' + (1 + Math.floor(Math.random() * 8));
+    CLOUDS.push({ id, s, y, x: atX != null ? atX : L - 576 * s - 10, v: 5 + s * 9 + rnd(-1.5, 1.5) });
+  };
+  CLD.next -= dt;
+  if (CLD.first) { CLD.first = false; spawn(rnd(L, R - 200)); CLD.next = rnd(12, 30); } // 開いた時から1つ浮かんでいる
+  else if (CLD.next <= 0 && CLOUDS.length < 2) { spawn(); CLD.next = rnd(18, 50); }
+  ctx.save(); ctx.scale(K0, K0); ctx.translate(-C.x, -C.y); ctx.globalAlpha = 0.92;
+  for (let i = CLOUDS.length - 1; i >= 0; i--) {
+    const k = CLOUDS[i], im = IMG[k.id]; k.x += k.v * dt;
+    if (k.x > R + 20) { CLOUDS.splice(i, 1); continue; }
+    if (im) ctx.drawImage(im, Math.round(k.x), Math.round(k.y), Math.round(576 * k.s), Math.round(256 * k.s));
+  }
+  ctx.restore();
 }
 // 時間帯：島（地面・水・島の物）だけに色をかける。UI はそのまま
 function applyTime(tm, lights) {
