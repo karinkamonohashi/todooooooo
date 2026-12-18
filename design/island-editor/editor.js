@@ -639,8 +639,8 @@ function drawClouds(dt, C, K0) {
   const L = C.x - OX / K0, R = C.x + (cv.width - OX) / K0, T = C.y, H = cv.height / K0, rnd = (a, b) => a + Math.random() * (b - a);
   const spawn = (atX) => {
     let y; for (let i = 0; i < 8; i++) { y = T + H * rnd(0.04, 0.62); if (CLD.lastY == null || Math.abs(y - CLD.lastY) > H * 0.18) break; }
-    CLD.lastY = y; const s = rnd(0.42, 0.95), id = 'cloud' + (1 + Math.floor(Math.random() * 8));
-    CLOUDS.push({ id, s, y, x: atX != null ? atX : L - 576 * s - 10, v: 5 + s * 9 + rnd(-1.5, 1.5) });
+    CLD.lastY = y; const s = rnd(0.34, 0.6), id = 'cloud' + (1 + Math.floor(Math.random() * 8));
+    CLOUDS.push({ id, s, y, x: atX != null ? atX : L - 576 * s - 10, v: 5 + s * 12 + rnd(-1.5, 1.5) });
   };
   CLD.next -= dt;
   if (CLD.first) { CLD.first = false; spawn(rnd(L, R - 200)); CLD.next = rnd(12, 30); } // 開いた時から1つ浮かんでいる
