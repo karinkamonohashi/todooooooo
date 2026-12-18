@@ -1024,6 +1024,7 @@ function buildShop() {
   const out = tpl.filter((o) => !skip.has(o.uid) && o.id !== 'ui-wood-slot');
   setOn(byU(out, 'yg8qtdu'), 'go', 'ホーム'); setOn(byU(out, '7yjrlhw'), 'go', 'ホーム');
   const tabs = [['366bhar', 'deco'], ['mx667dw', 'reward']]; tabs.forEach(([u, k]) => { const b = byU(out, u); SEL(b, st.shopTab === k); setOn(b, 'shopTab', k); });
+  { const a = byU(out, '366bhar'), b = byU(out, 'mx667dw'), ax = a.x; a.x = b.x; b.x = ax; } // 左が「ごほうび」、右が「島の飾り」
   byU(out, 'rfizjpd').text = String(st.res.g); byU(out, 'qqiym5b').text = String(st.res.w); byU(out, 'k99w2m0').text = String(st.res.m);
   const items = st.shopTab === 'reward' ? st.rewards.map((r) => ({ key: r.id, name: r.name, price: r.price, btn: '買う', on: 'buyReward', edit: true })) : DECOS.map((d) => ({ key: d.id, name: d.name, price: d.price, btn: '買う', on: 'buyDeco' }));
   let y = 480; const rows = [];
