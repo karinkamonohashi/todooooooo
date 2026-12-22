@@ -105,28 +105,12 @@
 
 ## アーキテクチャ
 
-```mermaid
-flowchart LR
-  subgraph Phone["スマホ（ブラウザ／ホーム画面のアプリ）"]
-    APP["app.js<br>画面・クエスト・相棒・手紙・同期"]
-    ENG["editor.js<br>Canvas に島と UI を描く"]
-    LS[("localStorage<br>記録")]
-    APP --- ENG
-    APP --- LS
-  end
-  subgraph CF["Cloudflare"]
-    AS["Workers Static Assets<br>dist-pwa/"]
-    W["Worker<br>worker/index.js・sync.js"]
-    AI["Workers AI<br>Gemma 3 → Llama 3.3"]
-    DO[("Durable Objects<br>SQLite")]
-    W --> AI
-    W --> DO
-  end
-  GH["GitHub main"] -- "Workers Builds<br>build-pwa.py" --> AS
-  Phone -- "画面・絵・音" --> AS
-  Phone -- "/api/letter・/api/reply" --> W
-  Phone -- "/api/auth/*・/api/sync/*" --> W
-```
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/readme/architecture-dark.png">
+  <img src="docs/readme/architecture.png" alt="システム構成図。スマホのブラウザで動く app.js と editor.js、Cloudflare Workers（画面の配信と /api）、Workers AI（Gemma 3 と Llama 3.3）、Durable Objects（ログインと記録）、GitHub の main から Workers Builds での自動公開">
+</picture>
+
+<sub>システム構成図。<a href="docs/readme/architecture.png">ライト版</a> / <a href="docs/readme/architecture-dark.png">ダーク版</a>。アイコンは Lucide（ISC）と Simple Icons（CC0）。ロゴは各社の商標。図の作り方は <a href="docs/readme/src/gen.js">docs/readme/src/gen.js</a></sub>
 
 | 領域 | 技術 |
 |---|---|
@@ -248,7 +232,7 @@ todooooooo
 │   ├── index.js                      - 入口。AI の手紙（/api/letter・/api/reply）と道の振り分け
 │   └── sync.js                       - パスキーでのログインと記録の保管（/api/auth/*・/api/sync/*）
 │
-├── docs/readme/                      - README 用のスクリーンショット
+├── docs/readme/                      - README 用のスクリーンショットと構成図（src/ は図を作るスクリプト）
 ├── assets-src/                       - 素材のダウンロードしたままのファイル（再配布 NG を含む）
 ├── audio/ images/                    - 最初の試作で使った素材
 ├── index.html / script.js / style.css - 最初の試作（今のアプリとは別物）
