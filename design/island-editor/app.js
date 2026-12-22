@@ -1163,10 +1163,11 @@ const BUILD = { 'ホーム': buildHome, '掲示板': buildBoard, 'クエスト�
    10px より小さくしない。24px より大きいのは★やタイトルなど、目立たせたい所だけ。
    うめぼし（手書き）の字は、同じ大きさでもふつうの字より1割ほど小さく見えるので、1段ずつ大きくして見た目をそろえる */
 const TYPE = [22, 24, 28, 32, 36, 44, 48], TYPE_UME = [24, 26, 32, 36, 40, 48, 54], STY = Object.fromEntries((TPL.app.styles || []).map((x) => [x.sid, x])), FONT0 = TPL.app.font;
-function fsz(t, font) { if (t > 50) return t; const i = t <= 22 ? 0 : t <= 26 ? 1 : t <= 30 ? 2 : t <= 33 ? 3 : t <= 38 ? 4 : t <= 46 ? 5 : 6; return (font === 'umeboshi' ? TYPE_UME : TYPE)[i]; }
+function fsz(t, font) { if (ALLFONT) font = ALLFONT; if (t > 50) return t; const i = t <= 22 ? 0 : t <= 26 ? 1 : t <= 30 ? 2 : t <= 33 ? 3 : t <= 38 ? 4 : t <= 46 ? 5 : 6; return (font === 'umeboshi' ? TYPE_UME : TYPE)[i]; }
 /* 字の役わけ：
    手書き（うめぼし）… 冒険の中で「だれかが書いた・話した」言葉。クエストの題名、相棒やゴブリンのセリフ、日記、メモ帳の中身（o.hand）
    UIの字 … アプリを使うための字。ボタン・タブ・項目名・数字・日付・表・説明 */
+const ALLFONT = (() => { try { const f = new URLSearchParams(location.search).get('af'); return f === 'umeboshi' ? '' : f || 'Kaisei Decol'; } catch (e) { return 'Kaisei Decol'; } })(); // 全部の文字をそろえる書体（昔の本っぽい）
 let UIFONT = (() => { try { return new URLSearchParams(location.search).get('uf') || localStorage.getItem('todo.uifont') || 'umeboshi'; } catch (e) { return 'umeboshi'; } })();
 const HAND = (o) => { o.hand = 1; return o; };
 function typeScale(o) { if (!o.text || o.text === ' ' || o.tsDone) return; const S = STY[o.st];
@@ -1708,6 +1709,7 @@ load(); try { openClean = !!SM.tok && fnv(localStorage.getItem(LS) || '') === SM
 window.ISE_APP = {
   peace: true,
   boldUme: true, // うめぼしを少し太く（読みやすさ）
+  allFont: ALLFONT, // 全部の文字をこの書体に（? af=umeboshi で前の書き分けにもどせる）
   // ボタンの字の高さ：絵の「面」（上のふちと、下の厚みのあいだ）のまんなかに。横長ボタンは64の高さのうち 10～40 が面、押した絵は4下がる
   textDy(o, h) { if (/^ui2-btn3-pressed/.test(o.id)) return (29 / 64 - 0.5) * h; if (/^ui2-btn3/.test(o.id)) return (25 / 64 - 0.5) * h; if (/^ui2-btn9/.test(o.id)) return -0.05 * h; return 0; },
   // 水色のボタンを少し暗い青緑に：白い字との差 2倍 → 約3.8倍（読みやすさと、もとの明るさのあいだ）（基準の4.5倍近く）。色あいはそのまま、明るさだけ下げる
