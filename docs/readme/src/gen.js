@@ -63,9 +63,9 @@ E.push(...bus(N.wk.x, 548, 548, [N.ts.x, N.font.x, N.snd.x], '絵・文字・音
 
 function html(dark) {
   const v = dark
-    ? { bg: '#0f1216', grid: '#1a1f26', tile: '#191d23', tb: '#2b313a', tx: '#e8eaed', sub: '#9aa0a6', ico: '#d2d6db', gh: '#f0f3f6', main: '#5aa0ff', line: '#8b9299',
+    ? { bg: '#0f1216', grid: '#1a1f26', tile: '#191d23', tb: '#2b313a', tx: '#e8eaed', sub: '#aab0b6', ico: '#d2d6db', gh: '#f0f3f6', main: '#5aa0ff', line: '#8b9299',
         blue: ['#3b6fb8', 'rgba(70,130,220,.06)', '#7fb0ff'], cf: ['#b8631f', 'rgba(243,128,32,.05)', '#ffad66'], gray: ['#4b525c', 'rgba(150,160,170,.05)', '#c4c9cf'], or: ['#a0663a', 'rgba(230,150,90,.04)', '#f0a868'] }
-    : { bg: '#ffffff', grid: '#eef0f3', tile: '#ffffff', tb: '#dfe3e8', tx: '#202124', sub: '#6b7075', ico: '#3c4043', gh: '#181717', main: '#1a73e8', line: '#5f6368',
+    : { bg: '#ffffff', grid: '#eef0f3', tile: '#ffffff', tb: '#dfe3e8', tx: '#202124', sub: '#55595e', ico: '#3c4043', gh: '#181717', main: '#1a73e8', line: '#5f6368',
         blue: ['#8ab4f8', 'rgba(66,133,244,.04)', '#1a73e8'], cf: ['#f6a35c', 'rgba(243,128,32,.035)', '#c25e0c'], gray: ['#bcc3cb', 'rgba(120,130,140,.035)', '#3c4043'], or: ['#f0b88a', 'rgba(240,150,80,.03)', '#c26a1e'] };
   const groups = G.map((g) => { const [b, f, t] = v[g.c]; return `<div class="g" style="left:${g.x}px;top:${g.y}px;width:${g.w}px;height:${g.h}px;border:1.4px ${g.dash ? 'dashed' : 'solid'} ${b};background:${f}"><div class="gh" style="color:${t}"><span class="gi" style="--ico:${t}">${g.ic}</span>${g.t}</div></div>`; }).join('');
   const nodes = Object.values(N).map((n) => `<div class="n" style="left:${n.x - h}px;top:${n.y - h}px"><div class="tile">${n.ic}</div><div class="t">${n.t.replace(/</g, '&lt;')}</div><div class="s">${n.s}</div></div>`).join('');
@@ -80,7 +80,7 @@ function html(dark) {
   }
   const mk = (id, c) => `<marker id="a-${id}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="${c}"/></marker>`;
   return `<!doctype html><html><head><meta charset="utf-8">
-<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@500;700&family=M+PLUS+1+Code:wght@400&display=block" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700&display=block" rel="stylesheet">
 <style>
 *{box-sizing:border-box;margin:0}
 body{width:${W}px;height:${H}px;position:relative;overflow:hidden;background:${v.bg};
@@ -92,8 +92,8 @@ body{width:${W}px;height:${H}px;position:relative;overflow:hidden;background:${v
 .n{position:absolute;width:${T}px}
 .tile{width:${T}px;height:${T}px;border-radius:13px;background:${v.tile};border:1px solid ${v.tb};display:flex;align-items:center;justify-content:center;box-shadow:0 1px 2px rgba(0,0,0,${dark ? .4 : .06})}
 .t{position:absolute;left:50%;transform:translateX(-50%);top:${T + 9}px;white-space:nowrap;font-size:14px;font-weight:700}
-.s{position:absolute;left:50%;transform:translateX(-50%);top:${T + 30}px;white-space:nowrap;font-size:10.5px;color:${v.sub};font-family:'M PLUS 1 Code',monospace;letter-spacing:.02em}
-.lab{position:absolute;font-family:'M PLUS 1 Code',monospace;font-size:11.5px;white-space:nowrap;padding:0 6px;background:${v.bg}}
+.s{position:absolute;left:50%;transform:translateX(-50%);top:${T + 31}px;white-space:nowrap;font-size:11.5px;color:${v.sub};font-weight:500}
+.lab{position:absolute;font-size:12px;font-weight:500;white-space:nowrap;padding:0 6px;background:${v.bg}}
 svg.e{position:absolute;left:0;top:0}
 </style></head><body>${groups}<svg class="e" width="${W}" height="${H}"><defs>${mk('m', v.main)}${mk('l', v.line)}</defs>${svg}</svg>${labels}${nodes}</body></html>`;
 }
