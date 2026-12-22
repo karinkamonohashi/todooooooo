@@ -649,9 +649,9 @@ function buildBoard() {
   const keep = tpl.filter((o) => !o.grp && !['6jfk063', 'v5cg7f1', '1bsajya', 'd4tzvl2', 'em0dapz'].includes(o.uid));
   const t = parse(st.today); byU(keep, 'x7t1uuo').text = `${t.getFullYear()}/${p2(t.getMonth() + 1)}/${p2(t.getDate())}（${WD[t.getDay()]}）`;
   setOn(byU(keep, 'a05h1aa'), 'go', 'ホーム'); setOn(byU(keep, '163fklz'), 'go', 'ホーム');
-  [['3drscuh', 'today', '受注中', 24, 291], ['qj09llt', 'week', '予定', 333, 291], ['xtier77', 'later', 'かばん', 642, 114]].forEach(([u, k, label, x, w]) => { const b = byU(keep, u); SEL(b, tab === k); b.text = label; setOn(b, 'tab', k); b.tx = x; b.tw = w; });
+  [['3drscuh', 'today', '受注中', 24, 232], ['qj09llt', 'week', '予定', 274, 232], ['xtier77', 'later', 'かばん', 524, 232]].forEach(([u, k, label, x, w]) => { const b = byU(keep, u); SEL(b, tab === k); b.text = label; setOn(b, 'tab', k); b.tx = x; b.tw = w; });
   const bag = tab === 'later'; // かばん：とっておいたクエスト。タブの横に小さいボタンだけ（数は出さない）
-  const rest = byU(keep, 'vfvevm8'), resting = !!st.restDays[st.today]; rest.text = resting ? '　おやすみ中' : '今日は休む'; if (resting) keep.push(setOn(mk(FACE.calm, rest.x + 4, rest.y - 4, { s: 0.3, uid: 'restFace' }), 'rest')); setOn(rest, 'rest');
+  const rest = byU(keep, 'vfvevm8'), resting = !!st.restDays[st.today]; Object.assign(rest, { x: 558, w: 198 }); rest.text = resting ? 'おやすみ中' : '今日は休む'; SEL(rest, resting); // おやすみの日は、選んでいる時と同じ黄色のボタンに setOn(rest, 'rest');
   const list = boardList(tab), slots = tab === 'later' || list.length ? list.length : 1, rows = Math.ceil(slots / 2);
   const wt = tab === 'week' ? weekTable() : null, GY = wt ? wt.h + 40 : 0; // 1週間のタブ：上に「今週の表」
   const wood = byU(keep, 'lajova2'), boardH = Math.max(1258, 75 + rows * 532 + 110 + GY); wood.h = boardH; // 下の縁に紙が重ならないように余白をとる
@@ -663,11 +663,11 @@ function buildBoard() {
   if (off) { out.push(setOn(mk('ui-paper', 90, 470, { w: 600, h: 230, text: '', uid: 'restSign' }), 'locked'), setOn(mk(FACE.calm, 110, 500, { s: 0.55, uid: 'restSignF' }), 'locked'), setOn(TXT(250, 490, 410, 190, '今日はおやすみの日。\nクエストもおやすみ。\n相棒は家でのんびり中。', { st: 'body', uid: 'restSignT' }), 'locked')); }
   if (bag && !list.length) out.push(TXT(60, 560, 660, 200, 'かばんは、からっぽ。\n「とっておく」にしたクエストは、\n日が変わったらここに入るよ。', { st: 'body', tc: '#f3e7c4', uid: 'empty' }));
   // 上のあいた所に「クエストを書く」「メモ帳」（スクロールしなくても押せる）
-  out.push(setOn(mk('ui2-btn3-blue', 24, 306, { w: 286, h: 72, text: 'クエストを書く', st: 'btn', uid: 'topWrite' }), 'write'));
-  out.push(setOn(mk('ui2-btn3-blue', 328, 306, { w: 200, h: 72, text: 'メモ帳', st: 'btn', uid: 'topNote' }), 'go', 'メモ帳'));
-  // 上のボタン6つ：左右24・すきま18のマス目にそろえる。字はどれも14px（長い「クエストを書く」も字が幅の7割に収まる）
-  Object.assign(rest, { x: 546, w: 210 });
-  out.forEach((o) => { const r1 = ['3drscuh', 'qj09llt', 'xtier77'].includes(o.uid), r2 = ['vfvevm8', 'topWrite', 'topNote'].includes(o.uid); if (r1 || r2) Object.assign(o, { y: r1 ? 210 : 302, h: 80, ts: 28, tsDone: 1 }); if (r1) Object.assign(o, { x: o.tx, w: o.tw }); if (o.uid === 'xtier77') { o.ts = 24; o.alpha = bag ? 1 : 0.8; } }); // 高さ80：字のまわりに少しゆとり。かばんは小さく、少しひかえめに
+  // いちばんよく押す「クエストを書く」は、赤くして少し広く（ほかの2つはひかえめな青）
+  out.push(setOn(mk('ui2-btn3-red', 24, 306, { w: 300, h: 72, text: 'クエストを書く', st: 'btn', uid: 'topWrite' }), 'write'));
+  out.push(setOn(mk('ui2-btn3-blue', 342, 306, { w: 198, h: 72, text: 'メモ帳', st: 'btn', uid: 'topNote' }), 'go', 'メモ帳'));
+  // 上のボタン6つ：左右24・すきま18でそろえる。上の段（受注中・予定・かばん）は同じ幅。字はどれも13px（「今日は休む」も幅の7割に収まる）
+  out.forEach((o) => { const r1 = ['3drscuh', 'qj09llt', 'xtier77'].includes(o.uid), r2 = ['vfvevm8', 'topWrite', 'topNote'].includes(o.uid); if (r1 || r2) Object.assign(o, { y: r1 ? 210 : 302, h: 80, ts: 26, tsDone: 1 }); if (r1) Object.assign(o, { x: o.tx, w: o.tw }); }); // 高さ80：字のまわりに少しゆとり
   const foot = byU(tpl, 'uno2lxj'); foot.y = 349 + boardH + 4;
   foot.text = bag ? 'とっておいたクエスト。紙をタップして「またやる」で\n受注中にもどせます。「もういいよ」で手放せます。' : tab === 'week' ? '日にちを決めたクエスト・毎週・いつか・先のしめきり。\nその日（しめきりは7日前）になると「受注中」に出てきます。' : 'しめきりまで7日以内のクエストは、ここに並びます。\nしめきりが近いものほど上に。';
   foot.ts = 26; foot.tsDone = 1; foot.x = 10; foot.w = 760; // 下の説明は1行26字あるので13px
@@ -1714,12 +1714,12 @@ window.ISE_APP = {
   textDy(o, h) { if (/^ui2-btn3-pressed/.test(o.id)) return (29 / 64 - 0.5) * h; if (/^ui2-btn3/.test(o.id)) return (25 / 64 - 0.5) * h; if (/^ui2-btn9/.test(o.id)) return -0.05 * h; return 0; },
   // 水色のボタンを少し暗い青緑に：白い字との差 2倍 → 約3.8倍（読みやすさと、もとの明るさのあいだ）（基準の4.5倍近く）。色あいはそのまま、明るさだけ下げる
   tint(CAT, IMG) {
-    const ids = CAT.filter((c) => /^ui2-btn.*-blue$/.test(c.id)), byImg = new Map(), add = (src, x, y, w, h) => { if (!byImg.has(src)) byImg.set(src, []); byImg.get(src).push([x, y, w, h]); };
-    ids.forEach((c) => { const a = c.anims.idle; if (a && a.src) add(a.src, a.ox || 0, a.oy || 0, c.fw, c.fh); if (c.slice) { const sl = c.slice, xs = sl.cx, ys = sl.cy; add(sl.src, xs[0][0], ys[0][0], xs[xs.length - 1][0] + xs[xs.length - 1][1] - xs[0][0], ys[ys.length - 1][0] + ys[ys.length - 1][1] - ys[0][0]); } });
+    const ids = CAT.filter((c) => /^ui2-btn.*-blue$/.test(c.id) || /^ui2-btn3(-pressed)?-red$/.test(c.id)), byImg = new Map(), add = (src, x, y, w, h, red) => { if (!byImg.has(src)) byImg.set(src, []); byImg.get(src).push([x, y, w, h, red]); };
+    ids.forEach((c) => { const red = /red$/.test(c.id), a = c.anims.idle; if (a && a.src) add(a.src, a.ox || 0, a.oy || 0, c.fw, c.fh, red); if (c.slice) { const sl = c.slice, xs = sl.cx, ys = sl.cy; add(sl.src, xs[0][0], ys[0][0], xs[xs.length - 1][0] + xs[xs.length - 1][1] - xs[0][0], ys[ys.length - 1][0] + ys[ys.length - 1][1] - ys[0][0], red); } });
     byImg.forEach((rects, src) => { const im = IMG[src]; if (!im) return; const cv = document.createElement('canvas'); cv.width = im.width; cv.height = im.height; const g = cv.getContext('2d'); g.drawImage(im, 0, 0);
-      rects.forEach(([x, y, w, h]) => { const d = g.getImageData(x, y, w, h), p = d.data;
-        for (let i = 0; i < p.length; i += 4) { const r = p[i], gg = p[i + 1], b = p[i + 2]; if (!p[i + 3] || !(gg > r + 15 && b > r + 15)) continue; // 青緑の色だけ
-          const mx = Math.max(r, gg, b) / 255, mn = Math.min(r, gg, b) / 255, l = (mx + mn) / 2, sat = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)), L2 = l * 0.62, S2 = Math.min(1, sat * 1.15), k = (1 - Math.abs(2 * L2 - 1)) * S2 / ((mx - mn) || 1), m = L2 - ((mx - mn) * k) / 2;
+      rects.forEach(([x, y, w, h, red]) => { const d = g.getImageData(x, y, w, h), p = d.data;
+        for (let i = 0; i < p.length; i += 4) { const r = p[i], gg = p[i + 1], b = p[i + 2]; if (!p[i + 3] || !(red ? r > gg + 25 && r > b + 25 : gg > r + 15 && b > r + 15)) continue; // 青緑の色だけ（赤いボタンは赤の色だけ）
+          const mx = Math.max(r, gg, b) / 255, mn = Math.min(r, gg, b) / 255, l = (mx + mn) / 2, sat = mx === mn ? 0 : (mx - mn) / (1 - Math.abs(2 * l - 1)), L2 = l * (red ? 0.72 : 0.62), S2 = Math.min(1, sat * 1.15), k = (1 - Math.abs(2 * L2 - 1)) * S2 / ((mx - mn) || 1), m = L2 - ((mx - mn) * k) / 2;
           p[i] = Math.round(((r / 255 - mn) * k + m) * 255); p[i + 1] = Math.round(((gg / 255 - mn) * k + m) * 255); p[i + 2] = Math.round(((b / 255 - mn) * k + m) * 255); }
         g.putImageData(d, x, y); });
       IMG[src] = cv; });
