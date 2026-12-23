@@ -535,8 +535,8 @@ function drawUIInner(o, c, alpha) {
     ctx.restore();
   }
 }
-// 文字の書体。アプリで「全部この書体に」（APPMODE.allFont）のときは、★や区切りの線のほかは全部それにする
-function famOf(o, st) { const f = o.font || (st && st.font) || S.font || APP.font; return APPMODE && APPMODE.allFont && !/[★☆━◆◇]|- -/.test(o.text) ? APPMODE.allFont : f; }
+// 文字の書体。アプリで「全部この書体に」（APPMODE.allFont）のときは、★・区切りの線・お知らせの「!」のほかは全部それにする
+function famOf(o, st) { const f = o.font || (st && st.font) || S.font || APP.font; return APPMODE && APPMODE.allFont && !/[★☆━◆◇]|- -|^[!！]$/.test(o.text) ? APPMODE.allFont : f; }
 const layerOf = (o, c) => o.layer || c.layer || 'obj';
 // 重なりの段：島のページでは UI は島の物より上。画面のページでは置いた順（島の物は、前後の UI の間に入り、その中では足もと順）
 function stacks() { const m = new Map(); let k = 0; S.objs.forEach((o, i) => { const ui = catOf(o.id).kind === 'ui'; m.set(o, isScreen() ? (ui ? 2 * k++ + 1 : o.over ? 2 * k : 0) : ui ? 1e6 + i : 0); }); return m; }
