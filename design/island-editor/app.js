@@ -649,13 +649,16 @@ function buildBoard() {
   const keep = tpl.filter((o) => !o.grp && !['6jfk063', 'v5cg7f1', '1bsajya', 'd4tzvl2', 'em0dapz'].includes(o.uid));
   const t = parse(st.today); byU(keep, 'x7t1uuo').text = `${t.getFullYear()}/${p2(t.getMonth() + 1)}/${p2(t.getDate())}（${WD[t.getDay()]}）`;
   setOn(byU(keep, 'a05h1aa'), 'go', 'ホーム'); setOn(byU(keep, '163fklz'), 'go', 'ホーム');
-  [['3drscuh', 'today', '受注中', 24, 232], ['qj09llt', 'week', '予定', 274, 232], ['xtier77', 'later', 'かばん', 524, 232]].forEach(([u, k, label, x, w]) => { const b = byU(keep, u); SEL(b, tab === k); b.text = label; setOn(b, 'tab', k); b.tx = x; b.tw = w; });
-  const bag = tab === 'later'; // かばん：とっておいたクエスト。タブの横に小さいボタンだけ（数は出さない）
+    const bag = tab === 'later'; // かばん：とっておいたクエスト。タブにはせず、受注中のいちばん下の「かばんを見る」から入る（数は出さない）
+  // 上のタブは「受注中」「予定」の2つだけ。かばんの中にいる時は、1つの「受注中にもどる」に
+  (bag ? [['3drscuh', 'today', '‹ 受注中にもどる', 24, 732]] : [['3drscuh', 'today', '受注中', 24, 357], ['qj09llt', 'week', '予定', 399, 357]]).forEach(([u, k, label, x, w]) => { const b = byU(keep, u); SEL(b, !bag && tab === k); b.text = label; setOn(b, 'tab', k); b.tx = x; b.tw = w; });
   const rest = byU(keep, 'vfvevm8'), resting = !!st.restDays[st.today]; Object.assign(rest, { x: 558, w: 198 }); rest.text = resting ? 'おやすみ中' : '今日は休む'; SEL(rest, resting); // おやすみの日は、選んでいる時と同じ黄色のボタンに setOn(rest, 'rest');
   const list = boardList(tab), slots = tab === 'later' || list.length ? list.length : 1, rows = Math.ceil(slots / 2);
   const wt = tab === 'week' ? weekTable() : null, GY = wt ? wt.h + 40 : 0; // 1週間のタブ：上に「今週の表」
-  const wood = byU(keep, 'lajova2'), boardH = Math.max(1258, 75 + rows * 532 + 110 + GY); wood.h = boardH; // 下の縁に紙が重ならないように余白をとる
-  const out = keep.filter((o) => o.uid !== 'uno2lxj');
+  const bagLink = tab === 'today' && boardList('later').length > 0, BL = bagLink ? 120 : 0; // かばんに何か入っている日だけ、受注中のいちばん下に入口
+  const wood = byU(keep, 'lajova2'), boardH = Math.max(1258, 75 + rows * 532 + 110 + GY + BL); wood.h = boardH; // 下の縁に紙が重ならないように余白をとる
+  const out = keep.filter((o) => o.uid !== 'uno2lxj' && o.uid !== 'xtier77' && !(bag && o.uid === 'qj09llt'));
+  if (bagLink) out.push(setOn(mk('ui2-btn3-blue', 220, 424 + rows * 532 + 16, { w: 340, h: 80, text: 'かばんを見る ›', st: 'btn', ts: 26, tsDone: 1, uid: 'bagLink' }), 'tab', 'later'));
   if (wt) out.push(...wt.objs);
   const off = resting && tab !== 'later'; // おやすみの日は、クエストもおやすみ（紙はうすく、押してもできない）
   list.forEach((q, i) => { const x = i % 2 ? 383 : 44, y = 424 + GY + Math.floor(i / 2) * 532, c = cardObjs(tpl, q, x, y, q.id); if (off) c.forEach((o) => { o.alpha = 0.35; setOn(o, 'locked'); }); out.push(...c); });
@@ -666,8 +669,8 @@ function buildBoard() {
   // いちばんよく押す「クエストを書く」は、赤くして少し広く（ほかの2つはひかえめな青）
   out.push(setOn(mk('ui2-btn3-red', 24, 306, { w: 300, h: 72, text: 'クエストを書く', st: 'btn', uid: 'topWrite' }), 'write'));
   out.push(setOn(mk('ui2-btn3-blue', 342, 306, { w: 198, h: 72, text: 'メモ帳', st: 'btn', uid: 'topNote' }), 'go', 'メモ帳'));
-  // 上のボタン6つ：左右24・すきま18でそろえる。上の段（受注中・予定・かばん）は同じ幅。字はどれも13px（「今日は休む」も幅の7割に収まる）
-  out.forEach((o) => { const r1 = ['3drscuh', 'qj09llt', 'xtier77'].includes(o.uid), r2 = ['vfvevm8', 'topWrite', 'topNote'].includes(o.uid); if (r1 || r2) Object.assign(o, { y: r1 ? 210 : 302, h: 80, ts: 26, tsDone: 1 }); if (r1) Object.assign(o, { x: o.tx, w: o.tw }); }); // 高さ80：字のまわりに少しゆとり
+  // 上のボタン：左右24・すきま18でそろえる。上の段（受注中・予定）は同じ幅。字はどれも13px（「今日は休む」も幅の7割に収まる）
+  out.forEach((o) => { const r1 = ['3drscuh', 'qj09llt'].includes(o.uid), r2 = ['vfvevm8', 'topWrite', 'topNote'].includes(o.uid); if (r1 || r2) Object.assign(o, { y: r1 ? 210 : 302, h: 80, ts: 26, tsDone: 1 }); if (r1) Object.assign(o, { x: o.tx, w: o.tw }); }); // 高さ80：字のまわりに少しゆとり
   const foot = byU(tpl, 'uno2lxj'); foot.y = 349 + boardH + 4;
   foot.text = bag ? 'とっておいたクエスト。紙をタップして「またやる」で\n受注中にもどせます。「もういいよ」で手放せます。' : tab === 'week' ? '日にちを決めたクエスト・毎週・いつか・先のしめきり。\nその日（しめきりは7日前）になると「受注中」に出てきます。' : 'しめきりまで7日以内のクエストは、ここに並びます。\nしめきりが近いものほど上に。';
   foot.ts = 26; foot.tsDone = 1; foot.x = 10; foot.w = 760; // 下の説明は1行26字あるので13px
