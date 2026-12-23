@@ -42,7 +42,7 @@ const addDays = (k, n) => { const d = parse(k); d.setDate(d.getDate() + n); retu
 /* 時計：アプリの「いま」はぜんぶここから。本番はほんとうの時刻。デモ（お試し版）は、設定から時間を進めたり早送りしたりできる */
 const DEMO = !window.TODO_PROD; // お試し版。スマホのアプリ版（TODO_PROD）では false（デモの時計と、お試し用のボタンが消える）
 const CLK = (() => { try { return (DEMO && JSON.parse(localStorage.getItem('todo.clock'))) || {}; } catch (e) { return {}; } })(); // off：ずらし（ms）／sp：速さ／a：速さを変えたときの本当の時刻
-const nowMs = () => { const n = Date.now(), d = ((st && st.dayOff) || 0) * 864e5; return DEMO ? n + d + (CLK.off || 0) + (n - (CLK.a || n)) * ((CLK.sp || 1) - 1) : n + d; };
+const nowMs = () => { const n = Date.now(), d = ((st && st.dayOff) || 0) * 864e5; return DEMO ? n + d + (CLK.off || 0) + (n - (CLK.a || n)) * ((CLK.sp || 1) - 1) : n; }; // 本番は、デモでずらした日にち（dayOff）を使わない
 const now = () => new Date(nowMs());
 function clkSet(dMs, sp) { const g = nowMs() - ((st && st.dayOff) || 0) * 864e5, n = Date.now(); CLK.off = g + (dMs || 0) - n; CLK.a = n; if (sp) CLK.sp = sp; try { localStorage.setItem('todo.clock', JSON.stringify(CLK)); } catch (e) {} }
 function clkReal() { CLK.off = 0; CLK.sp = 1; CLK.a = 0; try { localStorage.removeItem('todo.clock'); } catch (e) {} }
@@ -672,7 +672,7 @@ function buildBoard() {
   // 上のボタン：左右24・すきま18でそろえる。上の段（受注中・予定）は同じ幅。字はどれも13px（「今日は休む」も幅の7割に収まる）
   out.forEach((o) => { const r1 = ['3drscuh', 'qj09llt'].includes(o.uid), r2 = ['vfvevm8', 'topWrite', 'topNote'].includes(o.uid); if (r1 || r2) Object.assign(o, { y: r1 ? 210 : 302, h: 80, ts: 26, tsDone: 1 }); if (r1) Object.assign(o, { x: o.tx, w: o.tw }); }); // 高さ80：字のまわりに少しゆとり
   const foot = byU(tpl, 'uno2lxj'); foot.y = 349 + boardH + 4;
-  foot.text = bag ? 'とっておいたクエスト。紙をタップして「またやる」で\n受注中にもどせます。「もういいよ」で手放せます。' : tab === 'week' ? '日にちを決めたクエスト・毎週・いつか・先のしめきり。\nその日（しめきりは7日前）になると「受注中」に出てきます。' : 'しめきりまで7日以内のクエストは、ここに並びます。\nしめきりが近いものほど上に。';
+  foot.text = bag ? 'とっておいたクエスト。紙をタップして「またやる」で\n受注中にもどせます。「もういいよ」で手放せます。' : tab === 'week' ? '日にちを決めたクエスト・毎週・いつか・先のしめきり。\nその日（しめきりは7日前）になると「受注中」に出てきます。' : 'しめきりまで7日以内のクエストは、ここに並びます。';
   foot.ts = 26; foot.tsDone = 1; foot.x = 10; foot.w = 760; // 下の説明は1行26字あるので13px
   out.push(foot); setScreens('掲示板', foot.y + foot.h + 40);
   return out;
@@ -1621,7 +1621,8 @@ function openTint() {
 // SM：この端末のメモ { tok：ログインのしるし, base：倉庫の記録の時刻（最後にそろえた時）, h：その時の記録のしるし（ハッシュ）, at：最後にしまった時刻 }
 // 「まだしまっていない変更がある」＝ いまの記録のしるしが h とちがう
 const SYNC_KEY = 'todo.sync';
-const CAN_SYNC = /^https?:$/.test(location.protocol) && !!window.PublicKeyCredential && (/\.workers\.dev$/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
+const CAN_SYNC = !window.TODO_TEST && /^https?:$/.test(location.protocol) && // テスト版（/test/）はログインしない：お試しの記録が本番の記録とまざらないように
+   !!window.PublicKeyCredential && (/\.workers\.dev$/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
 let SM = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (e) { return {}; } })(), syncT = null, syncBusy = false, openClean = false;
 const fnv = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + t.length; };
 const isDirty = () => fnv(JSON.stringify(st)) !== SM.h;

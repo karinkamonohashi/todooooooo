@@ -16,7 +16,7 @@ except ImportError:
 SRC = pathlib.Path(__file__).resolve().parent.parent
 OUT = SRC.parent.parent / 'dist-pwa'
 NAME, SHORT, BG = '冒険日誌 Todooo', '冒険日誌', '#241a14'  # BG は起動画面・島のまわりと同じ色
-PROD = False  # True にすると、お試し用のボタンとデモの時計が消える
+PROD = True  # 本番（/）。お試し用のボタンとデモの時計は出さない。テスト版は /test/ に別に作る（下の 6）
 
 if OUT.exists():
     shutil.rmtree(OUT)
@@ -127,4 +127,20 @@ if ('serviceWorker' in navigator) addEventListener('load', () => {
 """
 body = body.replace('<meta charset="utf-8">', '', 1)
 (OUT / 'index.html').write_text(head + body + tail, encoding='utf-8')
+
+# 6) テスト版（/test/）：直したり試したりする用。お試しのボタンとデモの時計あり、ログインなし。
+#    絵やプログラムは本番と同じ物を使い（<base href="../">）、記録は「test:」をつけた別の場所にしまう（本番の記録とまざらない）
+T = OUT / 'test'; T.mkdir()
+(OUT / 'manifest-test.webmanifest').write_text(json.dumps({
+    'name': NAME + '（テスト）', 'short_name': 'テスト', 'lang': 'ja', 'start_url': 'test/', 'scope': 'test/',
+    'display': 'standalone', 'orientation': 'portrait', 'background_color': BG, 'theme_color': BG,
+    'icons': [{'src': f'icon-{s}.png', 'sizes': f'{s}x{s}', 'type': 'image/png'} for s in (192, 512)],
+}, ensure_ascii=False, indent=1), encoding='utf-8')
+thead = (head.replace('<head>\n', '<head>\n<base href="../">\n', 1)
+    .replace('href="manifest.webmanifest"', 'href="manifest-test.webmanifest"')
+    .replace(f'content="{SHORT}"', 'content="テスト"')
+    .replace(f"window.TODO_PROD = {1 if PROD else 0};", "window.TODO_PROD = 0; window.TODO_TEST = 1; (() => { const P = 'test:', S = Storage.prototype, g = S.getItem, s = S.setItem, r = S.removeItem; S.getItem = function (k) { return g.call(this, P + k); }; S.setItem = function (k, v) { return s.call(this, P + k, v); }; S.removeItem = function (k) { return r.call(this, P + k); }; })();"))
+assert 'TODO_TEST' in thead and '<base href' in thead
+mark = '<div style="position:fixed;left:50%;top:max(4px,env(safe-area-inset-top));transform:translateX(-50%);z-index:90;padding:1px 10px;border-radius:99px;background:rgba(36,26,20,.7);color:#f3e7c4;font:700 11px/1.6 sans-serif;pointer-events:none">テスト版</div>'  # どっちを開いているか、ひと目で分かるように
+(T / 'index.html').write_text(thead + body + mark + '\n</body>\n</html>\n', encoding='utf-8')
 print('built', OUT, len(files) + 2, 'files, version', ver)
