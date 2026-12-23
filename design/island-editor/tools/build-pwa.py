@@ -141,6 +141,6 @@ thead = (head.replace('<head>\n', '<head>\n<base href="../">\n', 1)
     .replace(f'content="{SHORT}"', 'content="テスト"')
     .replace(f"window.TODO_PROD = {1 if PROD else 0};", "window.TODO_PROD = 0; window.TODO_TEST = 1; (() => { const P = 'test:', S = Storage.prototype, g = S.getItem, s = S.setItem, r = S.removeItem; S.getItem = function (k) { return g.call(this, P + k); }; S.setItem = function (k, v) { return s.call(this, P + k, v); }; S.removeItem = function (k) { return r.call(this, P + k); }; })();"))
 assert 'TODO_TEST' in thead and '<base href' in thead
-mark = '<div style="position:fixed;left:50%;top:max(4px,env(safe-area-inset-top));transform:translateX(-50%);z-index:90;padding:1px 10px;border-radius:99px;background:rgba(36,26,20,.7);color:#f3e7c4;font:700 11px/1.6 sans-serif;pointer-events:none">テスト版</div>'  # どっちを開いているか、ひと目で分かるように
+mark = "<script>(() => { const d = document.createElement('div'); d.textContent = 'テスト版'; d.style.cssText = 'position:fixed;left:50%;top:max(4px,env(safe-area-inset-top));transform:translateX(-50%);z-index:90;padding:1px 10px;border-radius:99px;background:rgba(36,26,20,.7);color:#f3e7c4;font:700 11px/1.6 sans-serif;pointer-events:none'; document.documentElement.appendChild(d); })();</script>"  # body の中の物はアプリの画面がかくすので、html の直下に出す
 (T / 'index.html').write_text(thead + body + mark + '\n</body>\n</html>\n', encoding='utf-8')
 print('built', OUT, len(files) + 2, 'files, version', ver)
