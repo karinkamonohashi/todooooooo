@@ -477,7 +477,10 @@ const SEL = (o, on) => { if (!o) return; const yellow = /yellow/.test(o.id); if 
 
 /* ================= ページごとの中身 ================= */
 const PH = 1688;
-function setScreens(name, bottom) { const P = E.PAGES.find((p) => p.name === name); P.screens = { phone: Math.max(1, Math.ceil(((bottom + 60) / PH) * 100) / 100) }; }
+// パソコンなど横に広い画面：部品も絵も同じまま、並べ方だけ横に広げる（スマホの並びはそのまま）。WIDE はキャンバスの幅（スマホは780）
+const WIDE = 1760, wide = () => E.cv.width >= WIDE, VHT = () => E.vh; // VHT：いま見えている高さ
+const move = (o, dx, dy = 0) => { if (o) { o.x += dx; o.y += dy; } return o; };
+function setScreens(name, bottom) { const P = E.PAGES.find((p) => p.name === name); P.screens = { phone: Math.max(wide() ? VHT() / PH : 1, Math.ceil(((bottom + (wide() ? 10 : 60)) / PH) * 100) / 100) }; }
 
 // ---- ホーム ----
 // 会話の窓は、相棒（島の上のポーン）かゴブリンをタップしたときだけ出す
@@ -583,6 +586,11 @@ function buildHome() {
   });
   const mu = byU(o, 'tmpjda1'); setOn(mu, 'music'); mu.alpha = st.music ? 1 : 0.45;
   setOn(byU(o, '5ws5qbc'), 'settings');
+  setScreens('ホーム', 0);
+  if (wide()) { // 広い画面：日数は左上のはし、音符と歯車は右上のはし、下の板は窓の下に
+    ['bdv3xe8', 'zsukbrw'].forEach((u) => move(byU(o, u), -E.ox)); ['tmpjda1', '5ws5qbc'].forEach((u) => move(byU(o, u), E.ox));
+    const dy = VHT() - PH; if (dy) o.forEach((x) => { if (x.y > 600 && E.catOf(x.id).kind === 'ui') x.y += dy; });
+  }
   // 光る石（タップでとれる）は、いまはなし。石はいつもそこにある
   // 買った飾り
   st.deco.forEach((dd) => o.push(mk(dd.id, dd.x, dd.y, { uid: 'deco-' + dd.uid, act: /sheep|duck/.test(dd.id) ? 'wander' : undefined, wander: 50 })));
@@ -653,25 +661,32 @@ function buildBoard() {
   // 上のタブは「受注中」「予定」の2つだけ。かばんの中にいる時は、1つの「受注中にもどる」に
   (bag ? [['3drscuh', 'today', '‹ 受注中にもどる', 24, 732]] : [['3drscuh', 'today', '受注中', 24, 357], ['qj09llt', 'week', '予定', 399, 357]]).forEach(([u, k, label, x, w]) => { const b = byU(keep, u); SEL(b, !bag && tab === k); b.text = label; setOn(b, 'tab', k); b.tx = x; b.tw = w; });
   const rest = byU(keep, 'vfvevm8'), resting = !!st.restDays[st.today]; Object.assign(rest, { x: 558, w: 198 }); rest.text = resting ? 'おやすみ中' : '今日は休む'; SEL(rest, resting); // おやすみの日は、選んでいる時と同じ黄色のボタンに setOn(rest, 'rest');
-  const list = boardList(tab), slots = tab === 'later' || list.length ? list.length : 1, rows = Math.ceil(slots / 2);
-  const wt = tab === 'week' ? weekTable() : null, GY = wt ? wt.h + 40 : 0; // 1週間のタブ：上に「今週の表」
+  const list = boardList(tab), slots = tab === 'later' || list.length ? list.length : 1, PC = wide(), cols = PC ? 4 : 2, BX = PC ? -339 : 0, UP = PC ? -162 : 0; // 広い画面：紙は4列。上のボタンを1段にまとめた分、板を上へ
+  const wt = tab === 'week' ? weekTable() : null, GY = wt && !PC ? wt.h + 40 : 0; // 1週間のタブ：上に「今週の表」
+  // 紙を貼る場所（左上から順に）。広い画面の「予定」は、左に今週の表、紙はその右と下に
+  const spots = []; for (let r = 0; spots.length < slots; r++) for (let c = 0; c < cols && spots.length < slots; c++) { if (PC && wt && c < 2 && r * 532 < wt.h + 30) continue; spots.push([44 + BX + c * 339, 424 + UP + GY + r * 532, r]); }
+  const rows = PC && wt ? Math.max(spots[slots - 1] ? spots[slots - 1][2] + 1 : 0, (wt.h + 30) / 532) : Math.ceil(slots / cols);
   const bagLink = tab === 'today' && boardList('later').length > 0, BL = bagLink ? 120 : 0; // かばんに何か入っている日だけ、受注中のいちばん下に入口
-  const wood = byU(keep, 'lajova2'), boardH = Math.max(1258, 75 + rows * 532 + 110 + GY + BL); wood.h = boardH; // 下の縁に紙が重ならないように余白をとる
+  const wood = byU(keep, 'lajova2'), boardH = Math.max(PC ? VHT() - 187 - 130 : 1258, 75 + rows * 532 + 110 + GY + BL); wood.h = boardH; if (PC) { move(wood, BX, UP); wood.w += 678; } // 下の縁に紙が重ならないように余白をとる
   const out = keep.filter((o) => o.uid !== 'uno2lxj' && o.uid !== 'xtier77' && !(bag && o.uid === 'qj09llt'));
-  if (bagLink) out.push(setOn(mk('ui2-btn3-blue', 220, 424 + rows * 532 + 16, { w: 340, h: 80, text: 'かばんを見る ›', st: 'btn', ts: 26, tsDone: 1, uid: 'bagLink' }), 'tab', 'later'));
-  if (wt) out.push(...wt.objs);
+  if (bagLink) out.push(setOn(mk('ui2-btn3-blue', 220, 424 + UP + rows * 532 + 16, { w: 340, h: 80, text: 'かばんを見る ›', st: 'btn', ts: 26, tsDone: 1, uid: 'bagLink' }), 'tab', 'later'));
+  if (wt) out.push(...wt.objs.map((o) => move(o, BX, UP)));
   const off = resting && tab !== 'later'; // おやすみの日は、クエストもおやすみ（紙はうすく、押してもできない）
-  list.forEach((q, i) => { const x = i % 2 ? 383 : 44, y = 424 + GY + Math.floor(i / 2) * 532, c = cardObjs(tpl, q, x, y, q.id); if (off) c.forEach((o) => { o.alpha = 0.35; setOn(o, 'locked'); }); out.push(...c); });
-  if (tab !== 'later' && !list.length) { const i = 0, /* 「＋クエストを書く」の紙は、掲示板がからっぽの時だけ（ここに貼られるよ、の案内）。ふだんは上のボタンから */ x = i % 2 ? 358 : 19, y = 424 + GY + Math.floor(i / 2) * 532 + 22; const ws = mk('ui-slots', x, y, { w: 402, h: 522, text: '＋\nクエストを書く', st: 'h2', uid: 'write' }); if (off) { ws.alpha = 0.35; setOn(ws, 'locked'); } else setOn(ws, 'write'); out.push(ws); } // おやすみの日は、クエストの紙と同じようにうすく
-  if (off) { out.push(setOn(mk('ui-paper', 90, 470, { w: 600, h: 230, text: '', uid: 'restSign' }), 'locked'), setOn(mk(FACE.calm, 110, 500, { s: 0.55, uid: 'restSignF' }), 'locked'), setOn(TXT(250, 490, 410, 190, '今日はおやすみの日。\nクエストもおやすみ。\n相棒は家でのんびり中。', { st: 'body', uid: 'restSignT' }), 'locked')); }
-  if (bag && !list.length) out.push(TXT(60, 560, 660, 200, 'かばんは、からっぽ。\n「とっておく」にしたクエストは、\n日が変わったらここに入るよ。', { st: 'body', tc: '#f3e7c4', uid: 'empty' }));
+  list.forEach((q, i) => { const [x, y] = spots[i], c = cardObjs(tpl, q, x, y, q.id); if (off) c.forEach((o) => { o.alpha = 0.35; setOn(o, 'locked'); }); out.push(...c); });
+  if (tab !== 'later' && !list.length) { const i = 0, /* 「＋クエストを書く」の紙は、掲示板がからっぽの時だけ（ここに貼られるよ、の案内）。ふだんは上のボタンから */ x = spots[i][0] - 25, y = spots[i][1] + 22; const ws = mk('ui-slots', x, y, { w: 402, h: 522, text: '＋\nクエストを書く', st: 'h2', uid: 'write' }); if (off) { ws.alpha = 0.35; setOn(ws, 'locked'); } else setOn(ws, 'write'); out.push(ws); } // おやすみの日は、クエストの紙と同じようにうすく
+  if (off) { out.push(setOn(mk('ui-paper', 90, 470 + UP, { w: 600, h: 230, text: '', uid: 'restSign' }), 'locked'), setOn(mk(FACE.calm, 110, 500 + UP, { s: 0.55, uid: 'restSignF' }), 'locked'), setOn(TXT(250, 490 + UP, 410, 190, '今日はおやすみの日。\nクエストもおやすみ。\n相棒は家でのんびり中。', { st: 'body', uid: 'restSignT' }), 'locked')); }
+  if (bag && !list.length) out.push(TXT(60, 560 + UP, 660, 200, 'かばんは、からっぽ。\n「とっておく」にしたクエストは、\n日が変わったらここに入るよ。', { st: 'body', tc: '#f3e7c4', uid: 'empty' }));
   // 上のあいた所に「クエストを書く」「メモ帳」（スクロールしなくても押せる）
   // いちばんよく押す「クエストを書く」は、赤くして少し広く（ほかの2つはひかえめな青）
   out.push(setOn(mk('ui2-btn3-red', 24, 306, { w: 300, h: 72, text: 'クエストを書く', st: 'btn', uid: 'topWrite' }), 'write'));
   out.push(setOn(mk('ui2-btn3-blue', 342, 306, { w: 198, h: 72, text: 'メモ帳', st: 'btn', uid: 'topNote' }), 'go', 'メモ帳'));
   // 上のボタン：左右24・すきま18でそろえる。上の段（受注中・予定）は同じ幅。字はどれも13px（「今日は休む」も幅の7割に収まる）
   out.forEach((o) => { const r1 = ['3drscuh', 'qj09llt'].includes(o.uid), r2 = ['vfvevm8', 'topWrite', 'topNote'].includes(o.uid); if (r1 || r2) Object.assign(o, { y: r1 ? 210 : 302, h: 80, ts: 26, tsDone: 1 }); if (r1) Object.assign(o, { x: o.tx, w: o.tw }); }); // 高さ80：字のまわりに少しゆとり
-  const foot = byU(tpl, 'uno2lxj'); foot.y = 349 + boardH + 4;
+  if (PC) { // 1段目：もどる・日付　2段目：受注中・予定 ｜ クエストを書く・メモ帳・今日は休む
+    ['a05h1aa', '163fklz'].forEach((u) => move(byU(out, u), BX, 14)); Object.assign(byU(out, 'x7t1uuo'), { x: 3, w: 1092, y: 34 });
+    [['3drscuh', -315, bag ? 618 : 300], ['qj09llt', 3, 300], ['topWrite', 363, 300], ['topNote', 681, 198], ['vfvevm8', 897, 198]].forEach(([u, x, w]) => { const b = byU(out, u); if (b) Object.assign(b, { x, w, y: 140 }); });
+  }
+  const foot = byU(tpl, 'uno2lxj'); foot.y = 349 + UP + boardH + 4;
   foot.text = bag ? 'とっておいたクエスト。紙をタップして「またやる」で\n受注中にもどせます。「もういいよ」で手放せます。' : tab === 'week' ? '日にちを決めたクエスト・毎週・いつか・先のしめきり。\nその日（しめきりは7日前）になると「受注中」に出てきます。' : 'しめきりまで7日以内のクエストは、ここに並びます。';
   foot.ts = 26; foot.tsDone = 1; foot.x = 10; foot.w = 760; // 下の説明は1行26字あるので13px
   out.push(foot); setScreens('掲示板', foot.y + foot.h + 40);
@@ -935,6 +950,10 @@ function buildWrite() {
     o.push(TXT(70, ty + 156, 640, 50, DIV, { tc: red, ts: 40, uid: 'wdiv' }));
     pp.h += sh1 - gone;
     const P = E.PAGES.find((p) => p.name === 'クエストを書く'); setScreens('クエストを書く', P.screens.phone * PH - 60 + sh1 - gone); }
+  if (wide()) { // 広い画面：相棒のひとことは、紙の右どなりに
+    const pp = byU(o, 'wotzo18'); Object.assign(byU(o, 'mgxtza7'), { x: 790, y: 210 }); Object.assign(byU(o, 'prepo09'), { x: 790, y: 380, w: 460 });
+    setScreens('クエストを書く', pp.y + pp.h - 10);
+  }
   return o;
 }
 
@@ -1006,6 +1025,11 @@ function buildJournal() {
   const unread = st.jm === st.today.slice(0, 7) && st.monthSeen !== prevM && st.log.some((l) => l.date.startsWith(prevM));
   const r0 = deep(byU(tpl, 'ites0do')); r0.y = my + 470 + extra; r0.text = unread ? '月のふりかえりが届いています' : `${M}月のふりかえりを読む`; setOn(r0, 'letter', unread ? prevM : st.jm); out.push(r0);
   if (unread) { const b = deep(byU(tpl, 'u7r6u3s')); b.y = r0.y + 14; setOn(b, 'letter', prevM); out.push(b); }
+  if (wide()) { // 広い画面：左にカレンダー（下にふりかえり）、右にその日の記録と月の記録
+    const L = -387, RX = 432, T = 30, title = new Set(['ha1u46s']), back = new Set(['i7en0g2', '229wk6w']), rv = new Set(['ites0do', 'u7r6u3s']), rvDy = 149 + banner.h + 36 + T - r0.y, ry = 180 + T - y0;
+    out.forEach((o) => { if (title.has(o.uid)) return; if (back.has(o.uid)) return move(o, L); if (rv.has(o.uid)) return move(o, L, rvDy); if (o.y >= y0) move(o, RX, ry); else move(o, L, T); });
+    setScreens('冒険日誌', Math.max(r0.y + 100, mp.y + mp.h) - 20); return out;
+  }
   setScreens('冒険日誌', r0.y + 140);
   return out;
 }
@@ -1014,9 +1038,9 @@ function buildJournal() {
 // 背景の木の板：ショップと同じ「木の板のマス」をしきつめる（左右にのばした画面・上の帯の裏まで）。
 // dim：上に木の板や紙がのるページは、背景を少し暗くして、のっている物を目立たせる
 function woodBG(bottom, dim) {
-  const bg = tplOf('ショップ').objs.filter((o) => o.id === 'ui-wood-slot'), out = [], n = Math.ceil(bottom / 1350);
-  for (let k = -1; k < n; k++) [0, -390, 390].forEach((dx, j) => bg.forEach((o) => out.push({ ...deep(o), x: o.x + dx, y: o.y + k * 1350, uid: 'wbg' + o.uid + k + 'h' + j })));
-  if (dim) out.push(mk('ui-text', -600, -400, { w: 1980, h: bottom + 800, dim, uid: 'wbgDim' }));
+  const bg = tplOf('ショップ').objs.filter((o) => o.id === 'ui-wood-slot'), out = [], n = Math.ceil(bottom / 1350), dxs = [0, -390, 390]; for (let d = 1170; d - 845 < E.ox; d += 780) dxs.push(-d, d); // 広い画面では、はしまで
+  for (let k = -1; k < n; k++) dxs.forEach((dx, j) => (j < 3 || k >= 0) && bg.forEach((o) => out.push({ ...deep(o), x: o.x + dx, y: o.y + k * 1350, uid: 'wbg' + o.uid + k + 'h' + j })));
+  if (dim) out.push(mk('ui-text', -4000, -400, { w: 8780, h: bottom + 800, dim, uid: 'wbgDim' }));
   return out;
 }
 const WOOD_PAGES = { '掲示板': 'rgba(28,18,12,.5)', '冒険日誌': 'rgba(28,18,12,.45)', 'クエストを書く': 'rgba(28,18,12,.45)', 'クエストの紙': 'rgba(28,18,12,.5)', 'メモ帳': 'rgba(28,18,12,.5)' };
@@ -1030,10 +1054,10 @@ function buildShop() {
   { const a = byU(out, '366bhar'), b = byU(out, 'mx667dw'), ax = a.x; a.x = b.x; b.x = ax; } // 左が「ごほうび」、右が「島の飾り」
   byU(out, 'rfizjpd').text = String(st.res.g); byU(out, 'qqiym5b').text = String(st.res.w); byU(out, 'k99w2m0').text = String(st.res.m);
   const items = st.shopTab === 'reward' ? st.rewards.map((r) => ({ key: r.id, name: r.name, price: r.price, btn: '買う', on: 'buyReward', edit: true })) : DECOS.map((d) => ({ key: d.id, name: d.name, price: d.price, btn: '買う', on: 'buyDeco' }));
-  let y = 480; const rows = [];
+  const PC = wide(), Y0 = PC ? 320 : 480; let y = Y0; const rows = []; // 広い画面：品物は2列
   items.forEach((it, i) => {
     const [pp, nm, ic, qt, bt] = rowT.map((o) => deep(o)), dy = y - pp.y;
-    [pp, nm, ic, qt, bt].forEach((o) => { o.y += dy; o.uid += '-' + i; });
+    const n0 = rows.length; [pp, nm, ic, qt, bt].forEach((o) => { o.y += dy; o.uid += '-' + i; });
     nm.text = wrap(it.name, 13, 1); bt.text = it.btn; setOn(bt, it.on, it.key); if (it.edit) { setOn(pp, 'editReward', it.key); setOn(nm, 'editReward', it.key); }
     rows.push(pp, nm, bt);
     const pl = priceList(it.price);
@@ -1041,8 +1065,14 @@ function buildShop() {
     pl.forEach(([k, n], j) => { const a = deep(ic), b = deep(qt); a.id = RES[k].icon; a.x += j * 120; b.x += j * 120; b.text = '×' + n; b.w = Math.max(b.w || 0, 110); a.uid += j; b.uid += j; rows.push(a, b); });
     if (!it.note && !pl.length) rows.push(TXT(80, y + 74, 200, 32, 'ただ', { st: 'small', ta: 'left', uid: 'free' + i }));
     if (pl.length && !canPay(it.price)) bt.alpha = 0.55;
-    y += 150;
+    if (PC) rows.slice(n0).forEach((o) => move(o, i % 2 ? 366 : -366));
+    if (!PC || i % 2 || i === items.length - 1) y += 150;
   });
+  if (PC) { // 1段目：もどる・題　2段目：左の列の上に切りかえ、右の列の上に持ち物
+    ['yg8qtdu', '7yjrlhw'].forEach((u) => move(byU(out, u), -350, 18)); byU(out, '3qy0kkj').y = 36;
+    Object.assign(byU(out, 'mx667dw'), { x: -326, y: 206, w: 341 }); Object.assign(byU(out, '366bhar'), { x: 33, y: 206, w: 341 });
+    ['utmh0rc', 'd2d3gr8', 'rfizjpd', '92xci70', 'qqiym5b', 'd9fx28u', 'k99w2m0'].forEach((u) => move(byU(out, u), 382, -160)); byU(out, 'utmh0rc').w = 700;
+  }
   out.push(...rows);
   if (st.shopTab === 'reward') { out.push(setOn(mk('ui2-btn3-blue', 180, y + 10, { w: 420, h: 96, text: '＋ ごほうびを足す', st: 'btn', uid: 'addR' }), 'addReward')); y += 130; }
   const note = deep(byU(tpl, 'okke4so')), nt = deep(byU(tpl, 'aesumq8')); note.y = y + 20; nt.y = note.y + 55;
@@ -1056,23 +1086,25 @@ function buildShop() {
 let OV = [], BUB = [], bubT = 0;
 function say(text, face = 'smile', ms = 2600) {
   if (E.S.name === 'ホーム') { homeLines = [L(text, face)]; homeI = 0; refresh(); return; }
-  const y = PH - 230;
+  const y = VHT() - 230;
   BUB = [mk(FACE[face] || FACE.smile, 24, y - 10, { s: 0.62, fix: 1, uid: 'bubA' }), mk('ui-paper', 190, y, { w: 560, h: 170, text, st: 'body', ts: 30, fix: 1, uid: 'bubP', hand: 1 })];
   BUB.forEach((o) => anim(o.uid, { dy: [40, 0], alpha: [0, 1] }, 260));
   clearTimeout(bubT); bubT = setTimeout(() => { BUB.forEach((o) => anim(o.uid, { alpha: [1, 0] }, 300)); setTimeout(() => { BUB = []; refresh(); }, 320); }, ms);
   refresh();
 }
 function modal({ title, text, face, buttons, input, h }) {
-  const H = h || 640, y0 = Math.round((PH - H) / 2) - 60;
-  OV = [mk('ui-text', -600, -400, { w: 1980, h: PH + 800, dim: 'rgba(24,16,12,.55)', fix: 1, uid: 'ovDim', on: 'noop' }), mk('ui-paper', 50, y0, { w: 680, h: H, fix: 1, uid: 'ovP', on: 'noop' })];
+  const H = h || 640, y0 = Math.round((VHT() - H) / 2) - 60;
+  OV = [mk('ui-text', -4000, -400, { w: 8780, h: PH + 800, dim: 'rgba(24,16,12,.55)', fix: 1, uid: 'ovDim', on: 'noop' }), mk('ui-paper', 50, y0, { w: 680, h: H, fix: 1, uid: 'ovP', on: 'noop' })];
   if (title) OV.push(mk('ui-ribbon-yellow', 150, y0 - 50, { w: 480, h: 112, text: title, st: 'h2', fix: 1, uid: 'ovT' }));
   let y = y0 + (title ? 90 : 50);
   if (face) { OV.push(mk(FACE[face], 70, y - 20, { s: 0.55, fix: 1, uid: 'ovF' })); }
   if (text) { const TW = face ? 490 : 600; text = text.split('\n').map((l) => fold(l, Math.floor((TW - 24) / 32), 9)).join('\n'); /* 紙の幅に合わせて折り返す（字をつぶさない） */ const n = text.split('\n').length; OV.push(TXT(face ? 220 : 90, y, TW, Math.max(80, n * 44), text, { st: 'body', ts: 30, ta: face ? 'left' : undefined, fix: 1, uid: 'ovX' })); y += Math.max(face ? 120 : 80, n * 44) + 24; }
   if (input) { input.forEach((f, i) => { OV.push(TXT(90, y, 600, 40, f.label, { st: 'small', ts: 28, tsDone: 1, ta: 'left', pad: 0, fix: 1, uid: 'ovL' + i })); y += 46; if (f.kind === 'text') { OV.push(TXT(90, y, 600, 96, f.value ? fold(f.value, 13, 2) : f.ph || 'タップして書く', { st: 'h2', ts: 40, tsDone: 1, hand: 1, hl: 'rgba(214,160,72,.2)', tc: f.value ? '#4a3527' : '#a8957c', fix: 1, uid: 'ovI' + i, on: 'ovInput', arg: i })); y += 112; } /* 書くところは、紙にじかに手書き＋うすいマーカー（ほかの書く画面と同じ） */ if (f.kind === 'price') { RKEYS.forEach((k) => { OV.push(mk(RES[k].icon, 150, y + 4, { s: 0.9, fix: 1, uid: 'ovR' + k })); OV.push(TXT(220, y + 4, 80, 58, RES[k].name, { st: 'body', ta: 'left', fix: 1, uid: 'ovN' + k })); OV.push(mk('ui2-btn-blue', 330, y, { s: 1, text: '－', st: 'btn', ts: 36, pad: 0, fix: 1, uid: 'ovm' + k, on: 'ovPrice', arg: [k, -1] })); OV.push(TXT(400, y, 90, 64, String(f.value[k] || 0), { st: 'h2', ts: 40, fix: 1, uid: 'ovv' + k })); OV.push(mk('ui2-btn-blue', 496, y, { s: 1, text: '＋', st: 'btn', ts: 36, pad: 0, fix: 1, uid: 'ovp' + k, on: 'ovPrice', arg: [k, 1] })); y += 78; }); y += 10; } }); }
-  (buttons || []).forEach((b, i) => { const w = b.wide ? 520 : 250, x = b.wide ? 130 : buttons.length === 1 ? 265 : i % 2 ? 400 : 130; if (b.wide || i % 2 === 0) y += i ? 96 : 10; OV.push(mk(b.sel ? 'ui2-btn3-yellow' : b.red ? 'ui2-btn3-red' : 'ui2-btn3-blue', x, y, { w, h: 80, text: b.text, st: b.sel ? 'body' : 'btn', fix: 1, uid: 'ovB' + i, on: 'ovBtn', arg: i })); });
+  const two = wide() && (buttons || []).filter((b) => b.wide).length >= 6; // 広い画面：ボタンが多い窓（設定など）は2列に
+  if (two) { Object.assign(OV[1], { x: -190, w: 1160 }); buttons.forEach((b, i) => { const last = i === buttons.length - 1 && i % 2 === 0; if (i % 2 === 0) y += i ? 96 : 10; OV.push(mk(b.sel ? 'ui2-btn3-yellow' : b.red ? 'ui2-btn3-red' : 'ui2-btn3-blue', last ? 140 : i % 2 ? 402 : -122, y, { w: 500, h: 80, text: b.text, st: b.sel ? 'body' : 'btn', fix: 1, uid: 'ovB' + i, on: 'ovBtn', arg: i })); }); }
+  else (buttons || []).forEach((b, i) => { const w = b.wide ? 520 : 250, x = b.wide ? 130 : buttons.length === 1 ? 265 : i % 2 ? 400 : 130; if (b.wide || i % 2 === 0) y += i ? 96 : 10; OV.push(mk(b.sel ? 'ui2-btn3-yellow' : b.red ? 'ui2-btn3-red' : 'ui2-btn3-blue', x, y, { w, h: 80, text: b.text, st: b.sel ? 'body' : 'btn', fix: 1, uid: 'ovB' + i, on: 'ovBtn', arg: i })); });
   // 中身に合わせて紙の高さを決め、画面のまんなかに置く
-  const bottom = Math.max(...OV.filter((o) => o.uid !== 'ovDim' && o.uid !== 'ovP').map((o) => o.y + (o.h || 64 * (o.s || 1)))), P = OV[1], ph = bottom - y0 + 56, dy = Math.round((PH - ph) / 2 - 40) - y0;
+  const bottom = Math.max(...OV.filter((o) => o.uid !== 'ovDim' && o.uid !== 'ovP').map((o) => o.y + (o.h || 64 * (o.s || 1)))), P = OV[1], ph = bottom - y0 + 56, dy = Math.round((VHT() - ph) / 2 - 40) - y0;
   P.h = ph; OV.forEach((o) => { if (o.uid !== 'ovDim') o.y += dy; });
   modal.cur = { buttons, input };
   OV.forEach((o) => { if (o.uid !== 'ovDim') anim(o.uid, { sc: [0.92, 1], alpha: [0, 1] }, 180); }); anim('ovDim', { alpha: [0, 1] }, 180);
@@ -1086,8 +1118,8 @@ let cal = null; // { obj, f, ym:'YYYY-MM' }
 function calOpen(obj, f) { cal = { obj, f, ym: obj[f].slice(0, 7) }; calDraw(true); }
 function calDraw(first) {
   const { obj, f, ym } = cal, [Y, M] = ym.split('-').map(Number), first1 = new Date(Y, M - 1, 1), days = new Date(Y, M, 0).getDate(), lead = first1.getDay(), rows = Math.ceil((lead + days) / 7);
-  const CW = 88, CH = 84, X0 = 82, H = 300 + rows * CH + 130, y0 = Math.round((PH - H) / 2) - 40, minYm = st.today.slice(0, 7);
-  OV = [mk('ui-text', -600, -400, { w: 1980, h: PH + 800, dim: 'rgba(24,16,12,.55)', fix: 1, uid: 'ovDim', on: 'noop' }), mk('ui-paper', 50, y0, { w: 680, h: H, fix: 1, uid: 'ovP', on: 'noop' })];
+  const CW = 88, CH = 84, X0 = 82, H = 300 + rows * CH + 130, y0 = Math.max(60, Math.round((VHT() - H) / 2) - 40), minYm = st.today.slice(0, 7);
+  OV = [mk('ui-text', -4000, -400, { w: 8780, h: PH + 800, dim: 'rgba(24,16,12,.55)', fix: 1, uid: 'ovDim', on: 'noop' }), mk('ui-paper', 50, y0, { w: 680, h: H, fix: 1, uid: 'ovP', on: 'noop' })];
   OV.push(mk('ui-ribbon-yellow', 150, y0 - 50, { w: 480, h: 112, text: f === 'by' ? 'いつまでに？' : 'いつやる？', st: 'h2', fix: 1, uid: 'ovT' }));
   const hy = y0 + 92, canBack = ym > minYm;
   OV.push(setOn(mk('ui2-btn3-blue', 82, hy, { w: 110, h: 72, fix: 1, uid: 'calP', alpha: canBack ? 1 : 0.35 }), canBack ? 'calMon' : 'noop', -1), setOn(mk('ui-icon08', 117, hy + 14, { s: 0.6, fix: 1, uid: 'calPi', alpha: canBack ? 1 : 0.35 }), canBack ? 'calMon' : 'noop', -1));
@@ -1296,7 +1328,7 @@ function post() {
   st.lastGenre = d.genre; if (d.star) st.starsUsed.push(d.star); st.tab = onToday(d) ? 'today' : 'week';
   draft = null; save(); go('掲示板');
   // 紙が貼られる動き
-  const idx = boardList(st.tab).indexOf(q), y = 424 + Math.floor(idx / 2) * 532; E.scroll = Math.max(0, y - 500);
+  const idx = boardList(st.tab).indexOf(q), card = E.S.objs.find((o) => o.arg === q.id && o.id === 'ui-paper'), y = card ? card.y : 424 + Math.floor(idx / 2) * 532; E.scroll = Math.max(0, y - 500);
   E.S.objs.filter((o) => o.arg === q.id).forEach((o) => anim(o.uid, { dy: [-120, 0], alpha: [0, 1], sc: [1.12, 1] }, 420));
   if (q.star >= 6) setTimeout(() => say('大物だね。\nあせらずいこ。', 'wow'), 450);
 }
@@ -1742,5 +1774,19 @@ window.ISE_APP = {
     hideInput(); // 書きかけの入力は、どこを押してもまず確定（スマホは画面を押しても入力欄が閉じないことがある）
     const under = OV.length ? tap.under.filter((o) => OV.includes(o) || o.fix) : tap.under, o = hitOn(under, tap.p); if (!o) return; const f = ACT[o.on]; if (f) { if (o.on !== 'noop') Click.play(); f(o.arg, o, tap.p); } },
 };
+// パソコン：窓の大きさが変わったら並べなおす・押せる物の上では指の形・Esc で閉じる／もどる
+let lastVh = 0, lastW = 0;
+function onResize() { if (!E) return; const d = lastVh ? VHT() - lastVh : 0; lastVh = VHT(); if (!d && lastW === E.cv.width) return; lastW = E.cv.width;
+  if (d) { OV.forEach((o) => { if (o.uid !== 'ovDim') o.y += Math.round(d / 2); }); BUB.forEach((o) => (o.y += d)); }
+  refresh(); if (placeIn) placeIn(); }
+addEventListener('resize', () => requestAnimationFrame(onResize));
+document.getElementById('cv').addEventListener('pointermove', (e) => { if (!E || e.pointerType !== 'mouse') return; const { p, list } = E.under(e), talking = homeOpen && !OV.length && E.S.name === 'ホーム', o = hitOn(OV.length ? list.filter((x) => OV.includes(x) || x.fix) : list, p);
+  E.cv.style.cursor = talking || (o && o.on && !['noop', 'locked'].includes(o.on)) ? 'pointer' : 'default'; });
+const ESC_BACK = ['i7en0g2', 'yg8qtdu', 'a05h1aa', 'vuzvcrc', 'o152pvz']; // 各ページの「もどる」のボタン
+addEventListener('keydown', (e) => { if (!E || e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
+  if (/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '') && !document.activeElement.hidden) return document.activeElement.blur(); // 書いている途中なら、まず書き終える
+  if (homeOpen && !OV.length && E.S.name === 'ホーム') return talkStep();
+  const b = OV.length ? OV.find((o) => o.on && o.on !== 'noop' && /^(やめる|閉じる|とじる|あとで|もどる|キャンセル)$/.test((o.text || '').trim())) : E.S.objs.find((o) => ESC_BACK.includes(o.uid) && o.on);
+  if (b && ACT[b.on]) ACT[b.on](b.arg, b); });
 window.__todo = { get st() { return st; }, get draft() { return draft; }, ACT, clkSet, lifeNow, visitNow, nextLines, openDemo, now, refresh, go, rollover, say, openMusic, openAccount, passkey, visitLines, openTalk, VISIT, syncPush, syncPull, get SM() { return SM; }, get E() { return E; } };
 })();
