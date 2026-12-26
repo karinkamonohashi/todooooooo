@@ -94,9 +94,11 @@ const isScreen = () => !!(S && S.screen);
 // スクロール：ページの長さは「何画面ぶんか」（画面ごと）。編集中は長いページ全体、お試しはスマホの画面1つぶんの窓でスクロール
 let playScroll = 0;
 const screensOf = (P = S) => (P && P.screen && P.screens && P.screens[P.device || 'phone']) || 1;
+let VH = 0; // アプリ：横に広い画面で、窓の高さが低いときに見せる高さ（0＝いつもの高さ）。字が小さくなりすぎないように
+const viewH = () => VH || devOf(S).h;
 const pageH = () => Math.round(devOf(S).h * screensOf());
-const pxW = () => (isScreen() ? devOf(S).w : S.w * TILE), pxH = () => (isScreen() ? (mode === 'play' ? devOf(S).h : pageH()) : S.h * TILE);
-const scrollMax = () => (isScreen() ? Math.max(0, pageH() - devOf(S).h) : 0);
+const pxW = () => (isScreen() ? devOf(S).w : S.w * TILE), pxH = () => (isScreen() ? (mode === 'play' ? viewH() : pageH()) : S.h * TILE);
+const scrollMax = () => (isScreen() ? Math.max(0, pageH() - viewH()) : 0);
 const SY = () => (mode === 'play' && isScreen() ? playScroll : 0);
 function fixPage(P) {
   P.objs = (P.objs || []).filter((o) => catOf(o.id));
@@ -278,7 +280,7 @@ function bootApp() {
   mode = 'play'; playScroll = 0; rebuildGround(); fitZoom(); addEventListener('resize', fitZoom); requestAnimationFrame(loop);
   const api = {
     get S() { return S; }, get PAGES() { return PAGES; }, get scroll() { return playScroll; }, set scroll(v) { playScroll = Math.max(0, Math.min(scrollMax(), v)); },
-    get zoom() { return zoom; }, get ox() { return OX; }, cv, catOf, dims, box, uid, RT, FX, toast, scrollMax, fixPage, rebuildGround, rt, deep,
+    get zoom() { return zoom; }, get ox() { return OX; }, get vh() { return viewH(); }, under(e) { const p = pos(e); return { p, list: S.objs.filter((o) => !o.hide && inBox(o, p)) }; }, cv, catOf, dims, box, uid, RT, FX, toast, scrollMax, fixPage, rebuildGround, rt, deep,
     go(name, keepScroll) { const j = PAGES.findIndex((P) => P.name === name); if (j < 0) return false; pageI = j; S = PAGES[j]; resetRT(); if (!keepScroll) playScroll = 0; rebuildGround(); fitZoom(); return true; },
     setPages(list) { PAGES = list.map(fixPage); const j = PAGES.findIndex((P) => P.name === S.name); pageI = Math.max(0, j); S = PAGES[pageI]; },
     press(o) { PRESS = o ? { uid: o.uid } : null; },
@@ -1050,7 +1052,7 @@ function setMode(m) {
 function afterChange(ground) { setTimeout(renderStageBar); $('timeSel').value = S.time || 'day'; if (ground) rebuildGround(); document.body.classList.toggle('is-screen', isScreen()); $('mapW').value = S.w; $('mapH').value = S.h; $('tileColor').value = S.color; $('name').value = S.name; renderProps(); save(); }
 function save() { if (sel && sel.preset && S.objs.includes(sel)) pullPreset(sel); PAGES[pageI] = S; ls.set('pages', PAGES); ls.set('pageI', pageI); }
 let OX = 0; // アプリ：画面が横に広いときは、キャンバスを左右にのばして、はみ出た分は島や背景の続きを見せる（中身は OX だけ右へ）
-function fitZoom() { if (APPMODE) { const H = devOf(S).h, zH = innerHeight / H, extra = Math.max(0, Math.floor(innerWidth / zH - pxW()) & ~1); zoom = extra ? zH : Math.min(innerWidth / pxW(), zH); OX = extra / 2; cv.width = pxW() + extra; cv.height = pxH(); cv.style.width = cv.width * zoom + 'px'; cv.style.height = H * zoom + 'px'; return; } const r = $('stage').getBoundingClientRect(); zoom = Math.max(0.1, Math.min(1.5, Math.floor(Math.min((r.width - 80) / pxW(), (r.height - 80) / pxH()) * 20) / 20)); applyZoom(); }
+function fitZoom() { if (APPMODE) { const H0 = devOf(S).h; VH = innerWidth >= innerHeight * 1.05 ? Math.min(H0, Math.max(1180, Math.round(innerHeight / 0.5), Math.ceil((1764 * innerHeight) / innerWidth))) : 0; const H = viewH(), zH = innerHeight / H, extra = Math.max(0, Math.floor(innerWidth / zH - pxW()) & ~1); zoom = extra ? zH : Math.min(innerWidth / pxW(), zH); OX = extra / 2; cv.width = pxW() + extra; cv.height = pxH(); cv.style.width = cv.width * zoom + 'px'; cv.style.height = H * zoom + 'px'; return; } const r = $('stage').getBoundingClientRect(); zoom = Math.max(0.1, Math.min(1.5, Math.floor(Math.min((r.width - 80) / pxW(), (r.height - 80) / pxH()) * 20) / 20)); applyZoom(); }
 function applyZoom() { cv.style.width = pxW() * zoom + 'px'; cv.style.height = pxH() * zoom + 'px'; $('zLabel').textContent = Math.round(zoom * 100) + '%'; }
 
 /* ---------- 操作 ---------- */
@@ -1153,6 +1155,7 @@ cv.addEventListener('pointermove', (e) => {
   else if (drag && sel) { const q = catOf(sel.id).kind === 'ui' ? p : wp(p); sel.x = Math.round(q.x - drag.dx); sel.y = Math.round(q.y - drag.dy); snapMove(sel, e.ctrlKey || e.metaKey); RT.delete(sel.uid); const sdx = (sel.x - drag.x0) * kk(sel), sdy = (sel.y - drag.y0) * kk(sel); (drag.mates || []).forEach(([m, x0, y0]) => { m.x = Math.round(x0 + sdx / kk(m)); m.y = Math.round(y0 + sdy / kk(m)); RT.delete(m.uid); }); drag.moved = true; }
   const onG = mode === 'place' && selection().length > 1 && (() => { const g = groupBase(selection()).box; return Math.abs(p.x - (g.x1 + 6)) < 22 && Math.abs(p.y - (g.y1 + 6)) < 22; })();
   const onHandle = onG || sel && mode === 'place' && catOf(sel.id).kind === 'ui' && (() => { const b = box(sel); return Math.abs(p.x - (b.x + b.w)) < 18 && Math.abs(p.y - (b.y + b.h)) < 18; })();
+  if (APPMODE) return; // カーソルの形はアプリ側（app.js）で決める
   cv.style.cursor = mode === 'ground' ? 'crosshair' : placing ? 'copy' : onHandle ? 'nwse-resize' : hit(p) ? 'move' : isScreen() && layerEdit === 'island' && mode === 'place' ? 'grab' : 'default';
 });
 cv.addEventListener('pointerup', () => { GUIDES = null; if (drag && drag.pscroll) { const d = drag; drag = null; if (APPMODE) APPMODE.up(d.moved ? null : d.tap); return; } if (painting) save();
@@ -1167,6 +1170,7 @@ cv.addEventListener('pointerleave', () => { hover = null; });
 $('stage').addEventListener('dragover', (e) => { if ([...e.dataTransfer.types].includes('text/ise')) e.preventDefault(); });
 $('stage').addEventListener('drop', (e) => { const id = e.dataTransfer.getData('text/ise'); if (!id) return; e.preventDefault(); setMode('place'); const p = pos(e); snapshot(); const o = newObj(id, p.x, p.y); S.objs.push(o); sel = o; afterChange(); });
 addEventListener('keydown', (e) => {
+  if (APPMODE) return; // 編集用のキーは、アプリでは使わない
   if ((e.ctrlKey || e.metaKey) && e.key === 's') { e.preventDefault(); return savePageVersion(''); }
   if (/INPUT|SELECT|TEXTAREA/.test(e.target.tagName)) return;
   if (e.key === 'Escape' && !$('book').hidden) { $('book').hidden = true; return; }
@@ -1245,7 +1249,7 @@ function scaleSel(f) {
 }
 $('stage').addEventListener('wheel', (e) => {
   if (mode === 'play' && isScreen() && !(e.ctrlKey || e.metaKey) && scrollMax() > 0) { e.preventDefault(); playScroll = Math.max(0, Math.min(scrollMax(), playScroll + e.deltaY / zoom)); return; }
-  if (!(e.ctrlKey || e.metaKey)) return; e.preventDefault();
+  if (!(e.ctrlKey || e.metaKey) || APPMODE) return; e.preventDefault(); // アプリでは、ブラウザの拡大にまかせる
   const dy = e.deltaY || e.deltaX, f = Math.exp(-dy * (e.deltaMode ? 0.05 : 0.0025));
   if (e.shiftKey && (sel || (isScreen() && layerEdit === 'island'))) {
     if (Date.now() - pinchT > 500) snapshot(); pinchT = Date.now();
