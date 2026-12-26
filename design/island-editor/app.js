@@ -479,6 +479,7 @@ const SEL = (o, on) => { if (!o) return; const yellow = /yellow/.test(o.id); if 
 const PH = 1688;
 // パソコンなど横に広い画面：部品も絵も同じまま、並べ方だけ横に広げる（スマホの並びはそのまま）。WIDE はキャンバスの幅（スマホは780）
 const WIDE = 1760, wide = () => E.cv.width >= WIDE, VHT = () => E.vh; // VHT：いま見えている高さ
+let lastVh = 0, lastW = 0; // 最後に並べた時の、見える高さと幅
 const move = (o, dx, dy = 0) => { if (o) { o.x += dx; o.y += dy; } return o; };
 function setScreens(name, bottom) { const P = E.PAGES.find((p) => p.name === name); P.screens = { phone: Math.max(wide() ? VHT() / PH : 1, Math.ceil(((bottom + (wide() ? 10 : 60)) / PH) * 100) / 100) }; }
 
@@ -1237,6 +1238,7 @@ function refresh() {
   const old = new Map(E.S.objs.map((o) => [o.uid, o]));
   ANIMS.forEach((a) => { const o = objs.find((x) => x.uid === a.uid), p = old.get(a.uid); if (o && p) Object.keys(a.props).forEach((k) => (o[k] = p[k])); });
   arrowFix(objs);
+  lastVh = VHT(); lastW = E.cv.width;
   E.S.objs = objs; E.fixPage(E.S); E.scroll = E.scroll; stepAnims(performance.now()); // 出てくる物は、最初の1こまから動きのはじめの形で（一瞬ぜんぶ見えてから消えるチカチカを防ぐ）
   save();
 }
@@ -1744,6 +1746,8 @@ document.addEventListener('visibilitychange', () => { if (!SM.tok) return; if (d
 load(); try { openClean = !!SM.tok && fnv(localStorage.getItem(LS) || '') === SM.h; } catch (e) {} rollover(); st.quests.forEach((q) => { if (!q.created) q.created = st.today; }); st.opens = st.openDay === st.today ? (st.opens || 0) + 1 : 1; st.openDay = st.today; save(); if (SM.tok) setTimeout(syncPull, 800); // 開いただけ（日付の切りかえなど）の変更は、ほかの端末の記録より弱い
 window.ISE_APP = {
   peace: true,
+  // 広い画面で、縦にどれだけ見せるか（小さいほど大きく映る。スマホの1画面は1688）。中身が画面いっぱいになるように、ページごとに決める
+  vh: { 'ホーム': 1440, '掲示板': 1440, '冒険日誌': 1250, 'ショップ': 1250, 'クエストを書く': 1180, 'クエストの紙': 1380, 'メモ帳': 1250 },
   boldUme: true, // うめぼしを少し太く（読みやすさ）
   allFont: ALLFONT, // 全部の文字をこの書体に（? af=umeboshi で前の書き分けにもどせる）
   // ボタンの字の高さ：絵の「面」（上のふちと、下の厚みのあいだ）のまんなかに。横長ボタンは64の高さのうち 10～40 が面、押した絵は4下がる
@@ -1775,8 +1779,7 @@ window.ISE_APP = {
     const under = OV.length ? tap.under.filter((o) => OV.includes(o) || o.fix) : tap.under, o = hitOn(under, tap.p); if (!o) return; const f = ACT[o.on]; if (f) { if (o.on !== 'noop') Click.play(); f(o.arg, o, tap.p); } },
 };
 // パソコン：窓の大きさが変わったら並べなおす・押せる物の上では指の形・Esc で閉じる／もどる
-let lastVh = 0, lastW = 0;
-function onResize() { if (!E) return; const d = lastVh ? VHT() - lastVh : 0; lastVh = VHT(); if (!d && lastW === E.cv.width) return; lastW = E.cv.width;
+function onResize() { if (!E) return; const d = lastVh ? VHT() - lastVh : 0; if (!d && lastW === E.cv.width) return;
   if (d) { OV.forEach((o) => { if (o.uid !== 'ovDim') o.y += Math.round(d / 2); }); BUB.forEach((o) => (o.y += d)); }
   refresh(); if (placeIn) placeIn(); }
 addEventListener('resize', () => requestAnimationFrame(onResize));
