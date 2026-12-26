@@ -149,7 +149,7 @@ function rollover() {
 
 /* ================= 相棒のことば ================= */
 const FACE = { goblin: 'ui-face-goblin', normal: 'ui-face-normal', smile: 'ui-face-smile', calm: 'ui-face-calm', wow: 'ui-face-wow', worry: 'ui-face-worry', shy: 'ui-face-shy', nico: 'ui-face-nico', shock: 'ui-face-shock', happy: 'ui-face-happy', plain: 'ui-face-plain', cry: 'ui-face-cry',
-  'v-fisher': 'ui-face-v-fisher', 'v-merchant': 'ui-face-v-merchant', 'v-archer': 'ui-face-v-archer', 'v-monk': 'ui-face-v-monk', 'v-barrel': 'ui-face-v-barrel' }; // お客さんの顔（お客さんごとにちがう人。相棒の色ちがいは使わない）
+  'v-fisher': 'ui-face-v-fisher', 'v-merchant': 'ui-face-v-merchant', 'v-archer': 'ui-face-v-archer', 'v-monk': 'ui-face-v-monk', 'v-hanabi': 'ui-face-v-hanabi' }; // お客さんの顔（お客さんごとにちがう人。相棒の色ちがいは使わない）
 const L = (t, f = 'normal') => ({ t, f });
 // 会話：1つの「話」は何行かのセリフ（相棒とゴブリンのかけあいもある）。最近話したものは、しばらく出さない
 const season = () => { const m = now().getMonth() + 1; return m === 12 || m <= 2 ? 'winter' : m <= 5 ? 'spring' : m <= 8 ? 'summer' : 'autumn'; };
@@ -262,7 +262,7 @@ const ASIDE = {
   monk: [W('先週も、ここで止まってた。', 'smile'), W('パン、半分って言ったけど\nほんとは3分の2あげてる。', 'smile')],
   archer: [W('さっき1本、当たってた。\n……ちょっと、にやけてた。', 'smile')],
   merchant: [W('あの石、先月もあった。\n先々月も。', 'smile')],
-  barrel: [W('ボクがパン焼くと、\nたるがちょっと寄ってくる。', 'smile')],
+  hanabi: [W('夜、線香花火だけ\nこっそりやってた。', 'smile')],
   gob: [W('たいまつ、きのう消えかけた。\n本人は気づいてない。', 'smile'), W('ゴブリンくん、毎朝いちばんに\n掲示板見てる。', 'smile')],
 };
 const withAside = (t, k) => (Math.random() < 0.25 && ASIDE[k] ? t.concat([pick(ASIDE[k])]) : t);
@@ -385,7 +385,7 @@ const VISIT = [
   { k: 'monk', id: 'u-monk-purple', name: '旅の修道士さん', days: [2], from: 10, to: 17 },
   { k: 'archer', id: 'u-archer-yellow', name: '弓使いさん', days: [4], from: 8, to: 16 },
   { k: 'merchant', id: 'u-warrior-black', name: '行商人さん', days: [5], from: 18, to: 23, stay: 1 },
-  { k: 'barrel', id: 'gob-barrel-purple', name: 'たるの中のだれか', days: [6], from: 10, to: 20, stay: 1, anim: 'peek' },
+  { k: 'hanabi', id: 'gob-tnt-yellow', name: '花火師さん', days: [6], from: 10, to: 20, stay: 1, calm: 1 },
   { k: 'gob', id: 'gob-torch-blue', name: 'ゴブリンくん', days: [0, 1, 2, 3, 4, 5], from: 9, to: 21, s: 0.8 },
 ];
 function visitNow() { const h = hourF(), wd = now().getDay(); return VISIT.find((v) => v.days.includes(wd) && h >= v.from && h < v.to) || null; }
@@ -398,7 +398,7 @@ function visitLines(v) {
     monk: [[V('よいですか……\nええと、なんでしたっけ。')], [V('かくして、島の勇者は……\nあれ、今日は何曜日？'), L('火曜日だよ。', 'smile')], [V('遠い町から歩いてきました。\n足が、とても、いたい。')], [V('そのパン……\nいえ、なんでもありません。'), L('……あとで、半分あげる。', 'smile')]],
     archer: [[V('何本うったか？\n数えてない。')], [V('当たったのは……2本。先月。')], [V('ふん。この島、\n風がやさしすぎる。')], [V('あんたのギター、聞こえてた。'), L('……へただったでしょ。', 'shy'), V('わたしの矢と、いい勝負。')]],
     merchant: [[V('金曜の夜だけ、店を出してるよ。')], [V('その石？　銀貨3枚。\n……2枚でもいい。')], [V('1週間おつかれさん。\n今日は、まけとくよ。')], [V('相棒くんのギター、いくら？'), L('売らないよ。', 'smile')]],
-    barrel: [[V('……いない。だれもいない。')], [V('（たるが、ことっと動いた）'), L('……いま、ちょっと動いた。', 'wow')], [V('……土曜は、ここが落ちつく。'), L('……だれなんだろうね。', 'calm')]],
+    hanabi: [[V('花火師だよ。\n……まだ、1回も上げてない。')], [V('今夜こそ、上げる。'), L('……先週も言ってた。', 'smile')], [V('これ、いちばんの自信作。\nだから、もったいない。')], [V('火は、つけない。\n見せてるだけ。'), L('……いま、ついてるよ。', 'wow')]], // 上げたいのに、もったいなくて上げられない
   }[v.k];
   return withAside(pickFresh(lines), v.k);
 }
@@ -635,7 +635,7 @@ function buildHome() {
   // お客さん：いつもゴブリンがいた場所に、曜日と時間で来るキャラが変わる。だれもいない時間もある
   const gob = byU(o, 'bc44le4'), v = visitNow();
   if (gob && !v) o = o.filter((y) => y !== gob);
-  else if (gob) { gob.id = v.id; gob.uid = 'vis-' + v.k; gob.s = v.s || 0.9; if (v.stay) { gob.act = 'stay'; gob.anim = v.anim; } setOn(gob, 'gob'); }
+  else if (gob) { gob.id = v.id; gob.uid = 'vis-' + v.k; gob.s = v.s || 0.9; if (v.stay) { gob.act = 'stay'; gob.anim = v.anim; } if (v.calm) { gob.pause = 2; gob.spd = 0.7; } /* 気が散らないよう、ゆっくり動いて、ときどき止まる */ setOn(gob, 'gob'); }
   return o;
 }
 
