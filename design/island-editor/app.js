@@ -953,10 +953,10 @@ function buildWrite() {
     const by0 = byU(o, 'pqqrqhe').y + 92, sub = [];
     if (draft.due === 'date' || draft.due === 'by') { const k = draft.due === 'date' ? draft.date : draft.by, n = leftDays(k);
       sub.push(TXT(80, by0, 640, 44, draft.due === 'date' ? 'いつやる？' : 'いつまでに？', { st: 'small', ta: 'left', uid: 'dtL' }));
-      sub.push(setOn(mk('ui2-btn3-blue', 70, by0 + 50, { w: 110, h: 72, uid: 'dtP' }), 'dstep', -1), setOn(mk('ui-icon08', 105, by0 + 64, { s: 0.6, uid: 'dtPi' }), 'dstep', -1));
-      sub.push(setOn(mk('ui-paper', 196, by0 + 46, { w: 388, h: 80, text: `${mdw(k)}${draft.due === 'by' ? 'まで' : ''}`, st: 'h2', ts: 32, uid: 'dtV' }), 'calWrite'));
-      sub.push(setOn(mk('ui2-btn3-blue', 600, by0 + 50, { w: 110, h: 72, uid: 'dtN' }), 'dstep', 1), setOn(mk('ui-icon07', 635, by0 + 64, { s: 0.6, uid: 'dtNi' }), 'dstep', 1));
-      sub.push(TXT(80, by0 + 132, 640, 36, `${n <= 0 ? '今日' : n === 1 ? 'あした' : `あと${n}日`}`, { st: 'small', ts: 24, tsDone: 1, tc: '#7a6450', uid: 'dtN2' }));
+      sub.push(setOn(mk('ui2-btn3-blue', 70, by0 + 50, { w: 110, h: 72, uid: 'dtP' }), 'dstep', -1), setOn(mk('ui-icon08', 101, by0 + 58, { s: 0.75, uid: 'dtPi' }), 'dstep', -1));
+      sub.push(setOn(mk('ui-paper', 184, by0 + 24, { w: 412, h: 124, text: `${mdw(k)}${draft.due === 'by' ? 'まで' : ''}`, st: 'h2', ts: 38, uid: 'dtV' }), 'calWrite'));
+      sub.push(setOn(mk('ui2-btn3-blue', 600, by0 + 50, { w: 110, h: 72, uid: 'dtN' }), 'dstep', 1), setOn(mk('ui-icon07', 631, by0 + 58, { s: 0.75, uid: 'dtNi' }), 'dstep', 1));
+      sub.push(TXT(80, by0 + 138, 640, 36, `${n <= 0 ? '今日' : n === 1 ? 'あした' : `あと${n}日`}`, { st: 'small', ts: 24, tsDone: 1, tc: '#7a6450', uid: 'dtN2' }));
     } else if (draft.due === 'someday') {
       sub.push(TXT(80, by0, 640, 80, '日にちは決めずに、「予定」に貼る。', { st: 'small', ts: 24, tsDone: 1, tc: '#7a6450', ta: 'left', pad: 0, uid: 'sdN' }));
     } else if (dueNow === 'rep') {
@@ -1005,7 +1005,8 @@ function writeWide(o, pp) {
   const f = Math.min(1.6, (half - 120) / 640), RX = Math.round(390 + (half - 640 * f) / 2), DY = Y0 + 56 - when.y, old = right.map((x) => ({ x: x.x, w: x.w }));
   const isBtn = (x) => /^ui2-btn|^ui-paper/.test(x.id);
   right.forEach((x, i) => { const b = isBtn(x) ? -1 : right.findIndex((z, j) => isBtn(z) && x.y >= z.y && x.y < z.y + (z.h || 64) && old[i].x >= old[j].x && old[i].x < old[j].x + old[j].w);
-    if (b >= 0) { x.x = Math.round(RX + (old[b].x - 70) * f) + old[i].x - old[b].x; if (x.w) x.w = Math.round(old[b].w * f) - (old[i].x - old[b].x) - 14; }
+    if (/^dt[PN]i$/.test(x.uid)) x.x = Math.round(RX + (old[b].x - 70) * f + (old[b].w * f - 48) / 2); // 矢印は、のびたボタンのまんなかに
+    else if (b >= 0) { x.x = Math.round(RX + (old[b].x - 70) * f) + old[i].x - old[b].x; if (x.w) x.w = Math.round(old[b].w * f) - (old[i].x - old[b].x) - 14; }
     else { x.x = Math.round(RX + (old[i].x - 70) * f); if (x.w) x.w = Math.round(x.w * f); } });
   right.forEach((x) => (x.y += DY));
   // 左：まんなかに寄せて、上下も紙のまんなかに
