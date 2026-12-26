@@ -684,7 +684,7 @@ function boardBase() {
 const lockCard = (o) => { o.alpha = 0.35; return setOn(o, 'locked'); };
 const boardCards = (tpl, list, at, off) => list.flatMap((q, i) => { const c = cardObjs(tpl, q, ...at(i), q.id); return off ? c.map(lockCard) : c; });
 const boardSlot = (x, y, off) => { const o = mk('ui-slots', x, y, { w: 402, h: 522, text: '＋\nクエストを書く', st: 'h2', uid: 'write' }); return off ? lockCard(o) : setOn(o, 'write'); }; // 受注中がからっぽの時だけ（ここに貼られるよ、の案内）
-const restSign = (cx, y) => [mk('ui-paper', cx - 300, y, { w: 600, h: 230, text: '', uid: 'restSign' }), mk(FACE.calm, cx - 280, y + 30, { s: 0.55, uid: 'restSignF' }), TXT(cx - 140, y + 20, 410, 190, '今日はおやすみ', { st: 'body', uid: 'restSignT' })].map((o) => setOn(o, 'locked'));
+const restSign = (cx, y) => [mk('ui-paper', cx - 300, y, { w: 600, h: 230, text: '', uid: 'restSign' }), mk(FACE.calm, cx - 250, y + 44, { s: 0.55, uid: 'restSignF' }), TXT(cx - 110, y + 20, 340, 190, '今日はおやすみ', { st: 'body', uid: 'restSignT' })].map((o) => setOn(o, 'locked'));
 const bagEmpty = (cx, y) => TXT(cx - 330, y, 660, 200, 'かばんは空っぽ', { st: 'body', tc: '#f3e7c4', uid: 'empty' });
 
 function buildBoard() {
@@ -790,7 +790,7 @@ function buildPaper() {
   if (q.due === 'week' && !q.later) rows.push(['曜日', [...daysTxt(q.days)].join('・') || '—']);
   if (!q.later && ['today', 'date', 'by'].includes(q.due)) rows.push(['できなかったら', missOf(q) === 'keep' ? 'かばんに残す' : '消す']);
   const ml = q.memo ? memoLines(q.memo, 20) : [], showM = ml.length > 0 && !ed, MH = showM ? 70 + ml.length * 42 + 20 : 0; // メモは昔のクエストに残っている時だけ見せる（新しくは書かない）
-  const H = 810 + rows.length * 58 + 40 + MH;
+  const H = 886 + rows.length * 58 + MH; // 最後の行と紙の下のふちの間は、上の★とふちの間と同じくらいあける
   const z = { zx: cx, zy: Y + H / 2 }, add = (x) => { Object.assign(x, z); o.push(setOn(x, 'noop')); return x; };
   add(mk(dark ? 'ui-paper-sp' : 'ui-paper', X, Y, { w: W, h: H, uid: 'pp' }));
   add(mk('ui-tbtn-round-red', X + 30, Y + 26, { s: 0.75, uid: 'pin1' })); add(mk('ui-tbtn-round-red', X + W - 78, Y + 26, { s: 0.75, uid: 'pin2' }));
@@ -809,20 +809,20 @@ function buildPaper() {
   }
   add(TXT(X + 30, Y + 784, W - 60, 30, '- - - - - - - - - - - - - - - - - - - -', { tc: ink, ts: 26, uid: 'pds' }));
   rows.forEach(([k, v, ic], i) => { const y = Y + 830 + i * 58, kw = k.length > 5 ? 230 : 180; add(TXT(X + 60, y, kw, 48, k, { st: 'small', ts: 28, tc: red, ta: 'left', pad: 0, uid: 'prk' + i })); if (ic) add(mk(ic, X + 236, y - 2, { s: 0.75, uid: 'pri' + i })); add(TXT(X + (ic ? 290 : kw + 60), y, W - (ic ? 330 : kw + 100), 48, v, { st: 'small', ts: 28, tc: ink, ta: 'left', uid: 'prv' + i })); }); // 「できなかったら」は7字なので、見出しを広く
-  if (ed) { const i = rows.findIndex((r) => r[0] === 'できなかったら'); if (i >= 0) { const v = o.find((x) => x.uid === 'prv' + i), k = o.find((x) => x.uid === 'prk' + i); [v, k].forEach((x) => setOn(x, 'peMiss')); Object.assign(v, dash, { x: v.x - 12, w: Math.min(300, X + W - 36 - (v.x - 12)), pad: 12 }); } }
-  if (ed && !q.later) { const i = rows.findIndex((r) => r[0] === '期限'), v = o.find((x) => x.uid === 'prv' + i), k = o.find((x) => x.uid === 'prk' + i); [v, k].forEach((x) => setOn(x, 'peDue')); Object.assign(v, dash, { x: v.x - 12, w: Math.min(380, X + W - 36 - (v.x - 12)), pad: 12 }); } // 期限も、さわって直せる
-  if (ed) { const i = rows.findIndex((r) => r[0] === '曜日'); if (i >= 0) { const v = o.find((x) => x.uid === 'prv' + i), k = o.find((x) => x.uid === 'prk' + i); [v, k].forEach((x) => setOn(x, 'peDays')); Object.assign(v, dash, { x: v.x - 12, w: Math.min(300, X + W - 36 - (v.x - 12)), pad: 12 }); } }
+  if (ed) { const i = rows.findIndex((r) => r[0] === 'できなかったら'); if (i >= 0) { const v = o.find((x) => x.uid === 'prv' + i), k = o.find((x) => x.uid === 'prk' + i); [v, k].forEach((x) => setOn(x, 'peMiss')); Object.assign(v, dash, { x: v.x - 12, w: Math.min(300, X + W - 40 - (v.x - 12)), pad: 12 }); } }
+  if (ed && !q.later) { const i = rows.findIndex((r) => r[0] === '期限'), v = o.find((x) => x.uid === 'prv' + i), k = o.find((x) => x.uid === 'prk' + i); [v, k].forEach((x) => setOn(x, 'peDue')); Object.assign(v, dash, { x: v.x - 12, w: Math.min(380, X + W - 40 - (v.x - 12)), pad: 12 }); } // 期限も、さわって直せる
+  if (ed) { const i = rows.findIndex((r) => r[0] === '曜日'); if (i >= 0) { const v = o.find((x) => x.uid === 'prv' + i), k = o.find((x) => x.uid === 'prk' + i); [v, k].forEach((x) => setOn(x, 'peDays')); Object.assign(v, dash, { x: v.x - 12, w: Math.min(300, X + W - 40 - (v.x - 12)), pad: 12 }); } }
   if (showM) { const my = Y + 830 + rows.length * 58 + 16; // メモ
     add(TXT(X + 60, my, 180, 48, 'メモ', { st: 'small', ts: 32, tc: red, ta: 'left', uid: 'pmk' }));
     const mb = add(TXT(X + 56, my + 52, W - 112, Math.max(1, ml.length) * 42 + 24, ml.length ? ml.join('\n') : 'さわって書く', { st: 'body', ts: 28, tc: ml.length ? ink : dark ? '#9c8a6c' : '#a8957c', ta: 'left', uid: 'pmo', ...dash }));
     if (ed) setOn(mb, 'peMemo'); }
   if (today) add(mk('ui-tbtn-round-red', X + W - 110, Y + 690, { ...BANG, s: 1.1, ts: 44, uid: 'pbang' }));
-  const by = Y + H + 40;
+  const by = Y + H + 24;
   const spread = () => { // 広い画面：左に紙、右にボタン（板も横に広げる）
     if (!wide()) return; const bs = ['pclear', 'pedit', 'del'].map((u) => o.find((x) => x.uid === u)).filter(Boolean), DX = -190, DY = -96, BX = X + W + DX + 54, y0 = Y + DY + H / 2 - (ed ? 116 : 162);
     o.forEach((x) => { if (x === wood || bs.includes(x)) return; if (x.zx == null) return move(x, -330); move(x, DX, DY); x.zx += DX; x.zy += DY; }); // もどるは板の左どなりに
     bs.forEach((b, i) => Object.assign(b, { x: BX, w: 320, y: Math.round(y0 + (i ? 148 + (i - 1) * 100 : 0)) }));
-    Object.assign(wood, { x: -200, y: 44, w: 1180, h: Y + H + 90 - wood.y }); setScreens('クエストの紙', wood.y + wood.h);
+    Object.assign(wood, { x: -200, y: 44, w: 1180, h: Y + H + 54 - wood.y }); setScreens('クエストの紙', wood.y + wood.h);
   };
   if (ed) {
     o.push(setOn(mk('ui2-btn9-blue', 230, by + 50, { w: 320, h: 116, text: '保存', st: 'btn', ts: 44, uid: 'pclear' }), 'peSave'));
@@ -833,7 +833,7 @@ function buildPaper() {
   o.push(setOn(mk('ui2-btn9-blue', 230, by, { w: 320, h: 116, text: 'クリア！', st: 'btn', ts: 44, uid: 'pclear' }), 'clear'));
   o.push(setOn(mk('ui2-btn3-blue', 150, by + 134, { w: 230, h: 76, text: q.later ? 'もどす' : '編集', st: 'btn', uid: 'pedit' }), q.later ? 'back' : 'edit'));
   o.push(setOn(mk('ui2-btn3-blue', 400, by + 134, { w: 230, h: 76, text: '消す', st: 'btn', uid: 'del' }), 'del'));
-  wood.h = by + 210 + 96 - wood.y; setScreens('クエストの紙', wood.y + wood.h + 40); spread(); // 板は、ボタンの下まで（下に同じだけ余白）
+  wood.h = by + 210 + 86 - wood.y; setScreens('クエストの紙', wood.y + wood.h + 24); spread(); // 板は、ボタンの下まで（下に同じだけ余白）
   return o;
 }
 
@@ -942,7 +942,7 @@ function buildWrite() {
   const rl = byU(o, '1qdkmfb'); rl.text = draft.due === 'week' ? '毎週くり返す' : '毎日くり返す'; setOn(rl, 'repeat');
   if (draft.genre === 'rest') { // 休みに★はつけない：★の欄をたたんで、下をつめる
     const lab = byU(o, '1e6c9at'), sr2 = byU(o, '2vi7ae5'), cut = 140;
-    ['dagppp2', '0zkgayb', 'xdrayam', 'gs5a272'].forEach((u) => (byU(o, u).hide = 1)); lab.text = '休みに★はつかない'; sr2.hide = 1;
+    ['dagppp2', '0zkgayb', 'xdrayam', 'gs5a272'].forEach((u) => (byU(o, u).hide = 1)); lab.hide = 1; sr2.hide = 1;
     o.forEach((x) => { if (/^sc\d$|^starBox$|^labNote$/.test(x.uid)) x.hide = 1; });
     o.forEach((x) => { if (x.uid === 'wotzo18') x.h -= cut; else if (x.y > lab.y + 60 && !x.hide) x.y -= cut; });
   }
@@ -957,8 +957,6 @@ function buildWrite() {
       sub.push(setOn(mk('ui-paper', 184, by0 + 24, { w: 412, h: 124, text: `${mdw(k)}${draft.due === 'by' ? 'まで' : ''}`, st: 'h2', ts: 38, uid: 'dtV' }), 'calWrite'));
       sub.push(setOn(mk('ui2-btn3-blue', 600, by0 + 50, { w: 110, h: 72, uid: 'dtN' }), 'dstep', 1), setOn(mk('ui-icon07', 631, by0 + 58, { s: 0.75, uid: 'dtNi' }), 'dstep', 1));
       sub.push(TXT(80, by0 + 138, 640, 36, `${n <= 0 ? '今日' : n === 1 ? 'あした' : `あと${n}日`}`, { st: 'small', ts: 24, tsDone: 1, tc: '#7a6450', uid: 'dtN2' }));
-    } else if (draft.due === 'someday') {
-      sub.push(TXT(80, by0, 640, 80, '日にちは決めずに、「予定」に貼る。', { st: 'small', ts: 24, tsDone: 1, tc: '#7a6450', ta: 'left', pad: 0, uid: 'sdN' }));
     } else if (dueNow === 'rep') {
       [['daily', '毎日'], ['week', '毎週']].forEach(([k, t], i) => { const b = mk('ui2-btn3-blue', 70 + i * 162, by0 + 4, { w: 150, h: 68, text: t, st: 'btn', uid: 'rp' + k }); SEL(b, draft.due === k); sub.push(setOn(b, 'due', k === 'daily' ? 'daily' : 'weekly')); });
       if (draft.due === 'week') { sub.push(TXT(80, by0 + 86, 640, 44, '何曜日にやる？', { st: 'small', ta: 'left', uid: 'wdL' }));
@@ -993,6 +991,7 @@ function buildWrite() {
     const P = E.PAGES.find((p) => p.name === 'クエストを書く'); setScreens('クエストを書く', P.screens.phone * PH - 60 + sh1 - gone); }
   const pp = byU(o, 'wotzo18'), res = o.filter((x) => !['mgxtza7', 'prepo09'].includes(x.uid)); // ひな形にある相棒のひとことは出さない
   if (wide()) { writeWide(res, pp); return res; }
+  { const gs = res.filter((x) => x.on === 'genre' && /^ui2-btn/.test(x.id)), go2 = byU(res, 'drsu2xe'); go2.y = Math.max(...gs.map((x) => x.y + x.h)) + 72; pp.h = go2.y + go2.h + 80 - pp.y; } // 貼るボタンは、ジャンルのすぐ下に。紙の下も同じくらいあける
   setScreens('クエストを書く', pp.y + pp.h + 40);
   return res;
 }
@@ -1160,7 +1159,7 @@ function modal({ title, text, face, buttons, input, h }) {
   OV = [mk('ui-text', -4000, -400, { w: 8780, h: PH + 800, dim: 'rgba(24,16,12,.55)', fix: 1, uid: 'ovDim', on: 'noop' }), mk('ui-paper', 50, y0, { w: 680, h: H, fix: 1, uid: 'ovP', on: 'noop' })];
   if (title) OV.push(mk('ui-ribbon-yellow', 150, y0 - 50, { w: 480, h: 112, text: title, st: 'h2', fix: 1, uid: 'ovT' }));
   let y = y0 + (title ? 90 : 50);
-  if (face) { OV.push(mk(FACE[face], 70, y - 20, { s: 0.55, fix: 1, uid: 'ovF' })); }
+  if (face) { OV.push(mk(FACE[face], 78, y - 20, { s: 0.55, fix: 1, uid: 'ovF' })); }
   if (text) { const TW = face ? 490 : 600; text = text.split('\n').map((l) => fold(l, Math.floor((TW - 24) / 32), 9)).join('\n'); /* 紙の幅に合わせて折り返す（字をつぶさない） */ const n = text.split('\n').length; OV.push(TXT(face ? 220 : 90, y, TW, Math.max(80, n * 44), text, { st: 'body', ts: 30, ta: face ? 'left' : undefined, fix: 1, uid: 'ovX' })); y += Math.max(face ? 120 : 80, n * 44) + 24; }
   if (input) { input.forEach((f, i) => { OV.push(TXT(90, y, 600, 40, f.label, { st: 'small', ts: 28, tsDone: 1, ta: 'left', pad: 0, fix: 1, uid: 'ovL' + i })); y += 46; if (f.kind === 'text') { OV.push(TXT(90, y, 600, 96, f.value ? fold(f.value, 13, 2) : f.ph || 'タップして書く', { st: 'h2', ts: 40, tsDone: 1, hand: 1, hl: 'rgba(214,160,72,.2)', tc: f.value ? '#4a3527' : '#a8957c', fix: 1, uid: 'ovI' + i, on: 'ovInput', arg: i })); y += 112; } /* 書くところは、紙にじかに手書き＋うすいマーカー（ほかの書く画面と同じ） */ if (f.kind === 'price') { RKEYS.forEach((k) => { OV.push(mk(RES[k].icon, 150, y + 4, { s: 0.9, fix: 1, uid: 'ovR' + k })); OV.push(TXT(220, y + 4, 80, 58, RES[k].name, { st: 'body', ta: 'left', fix: 1, uid: 'ovN' + k })); OV.push(mk('ui2-btn-blue', 330, y, { s: 1, text: '－', st: 'btn', ts: 36, pad: 0, fix: 1, uid: 'ovm' + k, on: 'ovPrice', arg: [k, -1] })); OV.push(TXT(400, y, 90, 64, String(f.value[k] || 0), { st: 'h2', ts: 40, fix: 1, uid: 'ovv' + k })); OV.push(mk('ui2-btn-blue', 496, y, { s: 1, text: '＋', st: 'btn', ts: 36, pad: 0, fix: 1, uid: 'ovp' + k, on: 'ovPrice', arg: [k, 1] })); y += 78; }); y += 10; } }); }
   const two = wide() && (buttons || []).filter((b) => b.wide).length >= 6; // 広い画面：ボタンが多い窓（設定など）は2列に
@@ -1181,20 +1180,20 @@ let cal = null; // { obj, f, ym:'YYYY-MM' }
 function calOpen(obj, f) { cal = { obj, f, ym: obj[f].slice(0, 7) }; calDraw(true); }
 function calDraw(first) {
   const { obj, f, ym } = cal, [Y, M] = ym.split('-').map(Number), first1 = new Date(Y, M - 1, 1), days = new Date(Y, M, 0).getDate(), lead = first1.getDay(), rows = Math.ceil((lead + days) / 7);
-  const CW = 88, CH = 84, X0 = 82, H = 300 + rows * CH + 130, y0 = Math.max(60, Math.round((VHT() - H) / 2) - 40), minYm = st.today.slice(0, 7);
+  const CW = 85, CH = 84, X0 = 92, H = 436 + rows * CH, y0 = Math.max(60, Math.round((VHT() - H) / 2) - 40), minYm = st.today.slice(0, 7);
   OV = [mk('ui-text', -4000, -400, { w: 8780, h: PH + 800, dim: 'rgba(24,16,12,.55)', fix: 1, uid: 'ovDim', on: 'noop' }), mk('ui-paper', 50, y0, { w: 680, h: H, fix: 1, uid: 'ovP', on: 'noop' })];
   OV.push(mk('ui-ribbon-yellow', 150, y0 - 50, { w: 480, h: 112, text: f === 'by' ? 'いつまでに？' : 'いつやる？', st: 'h2', fix: 1, uid: 'ovT' }));
   const hy = y0 + 92, canBack = ym > minYm;
-  OV.push(setOn(mk('ui2-btn3-blue', 82, hy, { w: 110, h: 72, fix: 1, uid: 'calP', alpha: canBack ? 1 : 0.35 }), canBack ? 'calMon' : 'noop', -1), setOn(mk('ui-icon08', 117, hy + 14, { s: 0.6, fix: 1, uid: 'calPi', alpha: canBack ? 1 : 0.35 }), canBack ? 'calMon' : 'noop', -1));
+  OV.push(setOn(mk('ui2-btn3-blue', 92, hy, { w: 110, h: 72, fix: 1, uid: 'calP', alpha: canBack ? 1 : 0.35 }), canBack ? 'calMon' : 'noop', -1), setOn(mk('ui-icon08', 123, hy + 8, { s: 0.75, fix: 1, uid: 'calPi', alpha: canBack ? 1 : 0.35 }), canBack ? 'calMon' : 'noop', -1));
   OV.push(TXT(200, hy, 380, 72, `${Y}年${M}月`, { st: 'h2', ts: 40, tsDone: 1, fix: 1, uid: 'calM' }));
-  OV.push(setOn(mk('ui2-btn3-blue', 588, hy, { w: 110, h: 72, fix: 1, uid: 'calN' }), 'calMon', 1), setOn(mk('ui-icon07', 623, hy + 14, { s: 0.6, fix: 1, uid: 'calNi' }), 'calMon', 1));
+  OV.push(setOn(mk('ui2-btn3-blue', 578, hy, { w: 110, h: 72, fix: 1, uid: 'calN' }), 'calMon', 1), setOn(mk('ui-icon07', 609, hy + 8, { s: 0.75, fix: 1, uid: 'calNi' }), 'calMon', 1));
   const wy = hy + 92;
   [...WD].forEach((w, i) => OV.push(TXT(X0 + i * CW, wy, CW, 44, w, { st: 'small', ts: 28, tsDone: 1, tc: i === 0 ? '#b83a2e' : i === 6 ? '#3a6a9e' : '#7a6450', fix: 1, uid: 'calW' + i })));
   const gy = wy + 54;
   for (let d = 1; d <= days; d++) {
     const i = lead + d - 1, x = X0 + (i % 7) * CW, y = gy + Math.floor(i / 7) * CH, k = `${Y}-${p2(M)}-${p2(d)}`, past = k < st.today, sel = k === obj[f], today = k === st.today;
     if (sel) OV.push(mk('ui2-btn3-yellow', x + 2, y + 6, { w: CW - 4, h: CH - 12, fix: 1, uid: 'calS' }));
-    if (today) OV.push(TXT(x, y + CH - 30, CW, 26, '今日', { st: 'small', ts: 22, tsDone: 1, pad: 0, tc: sel ? '#4a3527' : '#b83a2e', fix: 1, uid: 'calTd' }));
+    if (today) OV.push(TXT(x, y + CH - 30, CW, 26, '今日', { st: 'small', ts: 24, tsDone: 1, pad: 0, tc: sel ? '#4a3527' : '#b83a2e', fix: 1, uid: 'calTd' }));
     OV.push(setOn(TXT(x, y - (today ? 8 : 0), CW, CH, String(d), { st: 'body', ts: 34, tsDone: 1, pad: 0, tc: past ? '#c9b89a' : sel ? '#4a3527' : (i % 7) === 0 ? '#b83a2e' : (i % 7) === 6 ? '#3a6a9e' : '#4a3527', fix: 1, uid: 'calD' + d }), past ? 'noop' : 'calDay', k));
   }
   const by = gy + rows * CH + 20;
@@ -1463,7 +1462,7 @@ const ACT = {
   rest() {
     const t = st.today, resting = !!st.restDays[t], tk = st.tickets > 0 && !st.nextRest;
     const btns = resting ? [{ text: 'おやすみをやめる', wide: true }] : [{ text: '休む', yellow: true, wide: true }];
-    if (tk) btns.push({ text: `おやすみ券で明日休む（${st.tickets}枚）`, wide: true });
+    if (tk) btns.push({ text: `券で明日休む（${st.tickets}枚）`, wide: true });
     btns.push({ text: resting ? '閉じる' : 'やめる', wide: true });
     const text = resting ? '' : '今日のクエストも休みになる。' + (st.nextRest ? '\n明日もおやすみ券で休み。' : '');
     modal({ title: resting ? 'おやすみ中' : '今日は休む？', text, buttons: btns });
