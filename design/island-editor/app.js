@@ -570,6 +570,18 @@ function inboxLines(ib) {
   if (ib.k === 'gold') return [L(ib.t, 'wow')];
   return greet();
 }
+// 広い画面の島：左のあいた海に、今日のクエスト（受注中の先頭6件）。押すとその紙がひらく
+function homeQuests() {
+  const list = boardList('today'), room = E.ox - 190; if (room < 440 || !list.length || resting()) return []; // 島の左はしは -100 あたり
+  const N = 6, show = list.slice(0, N), more = list.length - show.length, x = 50 - E.ox, y = 236, w = Math.min(600, room), RH = 74, DW = 132;
+  const o = [mk('ui-paper', x, y, { w, h: 112 + show.length * RH + (more ? 64 : 0) + 24, uid: 'hq' }), setOn(TXT(x + 36, y + 32, w - 72, 56, '今日のクエスト', { st: 'h2', ts: 32, ta: 'left', pad: 0, uid: 'hqT' }), 'go', '掲示板')];
+  show.forEach((q, i) => { const ry = y + 104 + i * RH, tap = (z) => setOn(z, 'card', q.id);
+    o.push(tap(TXT(x + 24, ry, w - 48, RH, ' ', { uid: 'hqR' + i })), tap(gIco(q.genre, x + 36, ry + 13, 0.75, { uid: 'hqI' + i })));
+    o.push(tap(TXT(x + 100, ry + 10, w - 100 - DW - 36, 54, wrap(q.title, Math.floor((w - 100 - DW - 44) / 28), 1), { st: 'body', ts: 28, ta: 'left', pad: 0, uid: 'hqN' + i })));
+    o.push(tap(TXT(x + w - DW - 32, ry + 10, DW, 54, ribbonOf(q), { st: 'small', ts: 24, pad: 0, tc: isDark(q) ? '#b83a2e' : '#7a6450', uid: 'hqD' + i }))); });
+  if (more) o.push(setOn(TXT(x + 36, y + 106 + show.length * RH, w - 72, 54, `ほか${more}枚`, { st: 'small', ts: 26, ta: 'left', pad: 0, uid: 'hqM' }), 'go', '掲示板'));
+  return o;
+}
 function buildHome() {
   let o = from('ホーム'); const d = homeOpen ? homeLines[Math.min(homeI, homeLines.length - 1)] : null;
   const dlg = byU(o, 'rigruat'); dlg.text = '';
@@ -589,6 +601,7 @@ function buildHome() {
   if (wide()) { // 広い画面：日数は左上のはし、音符と歯車は右上のはし、下の板は窓の下に
     ['bdv3xe8', 'zsukbrw'].forEach((u) => move(byU(o, u), -E.ox)); ['tmpjda1', '5ws5qbc'].forEach((u) => move(byU(o, u), E.ox));
     const dy = VHT() - PH; if (dy) o.forEach((x) => { if (x.y > 600 && E.catOf(x.id).kind === 'ui') x.y += dy; });
+    o.push(...homeQuests());
   }
   // 光る石（タップでとれる）は、いまはなし。石はいつもそこにある
   // 買った飾り
@@ -651,44 +664,66 @@ function cardObjs(tpl, q, x, y, tag) {
   if (dark) list.push(setOn(mk('ui-tbtn-round-red', x + 260, y + 444, { ...BANG, uid: 'bang-' + tag }), 'card', q.id));
   return list;
 }
-function buildBoard() {
-  const tpl = from('掲示板'), tab = st.tab;
-  const keep = tpl.filter((o) => !o.grp && !['6jfk063', 'v5cg7f1', '1bsajya', 'd4tzvl2', 'em0dapz'].includes(o.uid));
+// 掲示板のどちらの並べ方でも使う小さな部品
+function boardBase() {
+  const tpl = from('掲示板'), keep = tpl.filter((o) => !o.grp && !['6jfk063', 'v5cg7f1', '1bsajya', 'd4tzvl2', 'em0dapz', 'uno2lxj', 'xtier77'].includes(o.uid));
   const t = parse(st.today); byU(keep, 'x7t1uuo').text = `${t.getFullYear()}/${p2(t.getMonth() + 1)}/${p2(t.getDate())}（${WD[t.getDay()]}）`;
   setOn(byU(keep, 'a05h1aa'), 'go', 'ホーム'); setOn(byU(keep, '163fklz'), 'go', 'ホーム');
-    const bag = tab === 'later'; // かばん：とっておいたクエスト。タブにはせず、受注中のいちばん下の「かばんを見る」から入る（数は出さない）
-  // 上のタブは「受注中」「予定」の2つだけ。かばんの中にいる時は、1つの「受注中にもどる」に
-  (bag ? [['3drscuh', 'today', '‹ 受注中にもどる', 24, 732]] : [['3drscuh', 'today', '受注中', 24, 357], ['qj09llt', 'week', '予定', 399, 357]]).forEach(([u, k, label, x, w]) => { const b = byU(keep, u); SEL(b, !bag && tab === k); b.text = label; setOn(b, 'tab', k); b.tx = x; b.tw = w; });
-  const rest = byU(keep, 'vfvevm8'), resting = !!st.restDays[st.today]; Object.assign(rest, { x: 558, w: 198 }); rest.text = resting ? 'おやすみ中' : '今日は休む'; SEL(rest, resting); setOn(rest, 'rest'); // おやすみの日は、選んでいる時と同じ黄色のボタンに
-  const list = boardList(tab), slots = tab !== 'today' || list.length ? list.length : 1, PC = wide(), cols = PC ? 4 : 2, BX = PC ? -339 : 0, UP = PC ? -162 : 0; // 広い画面：紙は4列。上のボタンを1段にまとめた分、板を上へ
-  const wt = tab === 'week' ? weekTable() : null, GY = wt && !PC ? wt.h + 40 : 0; // 1週間のタブ：上に「今週の表」
-  // 紙を貼る場所（左上から順に）。広い画面の「予定」は、左に今週の表、紙はその右と下に
-  const spots = []; for (let r = 0; spots.length < slots; r++) for (let c = 0; c < cols && spots.length < slots; c++) { if (PC && wt && c < 2 && r * 532 < wt.h + 30) continue; spots.push([44 + BX + c * 339, 424 + UP + GY + r * 532, r]); }
-  const rows = PC && wt ? Math.max(spots[slots - 1] ? spots[slots - 1][2] + 1 : 0, (wt.h + 30) / 532) : Math.ceil(slots / cols);
-  const bagLink = tab === 'today' && boardList('later').length > 0, BL = bagLink ? 120 : 0; // かばんに何か入っている日だけ、受注中のいちばん下に入口
-  const wood = byU(keep, 'lajova2'), boardH = Math.max(PC ? VHT() - 187 - 130 : 1258, 75 + rows * 532 + 110 + GY + BL, wt && resting ? wt.h + 460 : 0); wood.h = boardH; if (PC) { move(wood, BX, UP); wood.w += 678; } // 下の縁に紙が重ならないように余白をとる
-  const out = keep.filter((o) => o.uid !== 'uno2lxj' && o.uid !== 'xtier77' && !(bag && o.uid === 'qj09llt'));
-  if (bagLink) out.push(setOn(mk('ui2-btn3-blue', 220, 424 + UP + rows * 532 + 16, { w: 340, h: 80, text: 'かばんを見る ›', st: 'btn', ts: 26, tsDone: 1, uid: 'bagLink' }), 'tab', 'later'));
-  if (wt) out.push(...wt.objs.map((o) => move(o, BX, UP)));
-  const off = resting && tab !== 'later'; // おやすみの日は、クエストもおやすみ（紙はうすく、押してもできない）
-  list.forEach((q, i) => { const [x, y] = spots[i], c = cardObjs(tpl, q, x, y, q.id); if (off) c.forEach((o) => { o.alpha = 0.35; setOn(o, 'locked'); }); out.push(...c); });
-  if (tab === 'today' && !list.length) { const i = 0, /* 「＋クエストを書く」の紙は、掲示板がからっぽの時だけ（ここに貼られるよ、の案内）。ふだんは上のボタンから */ x = spots[i][0] - 25, y = spots[i][1] + 22; const ws = mk('ui-slots', x, y, { w: 402, h: 522, text: '＋\nクエストを書く', st: 'h2', uid: 'write' }); if (off) { ws.alpha = 0.35; setOn(ws, 'locked'); } else setOn(ws, 'write'); out.push(ws); } // おやすみの日は、クエストの紙と同じようにうすく
-  if (off) { const SX = PC && wt ? BX - 4 : 0, SY = UP + (wt ? wt.h : 0); /* 「予定」では、今週の表にかぶらないよう表の下に */ out.push(setOn(mk('ui-paper', 90 + SX, 470 + SY, { w: 600, h: 230, text: '', uid: 'restSign' }), 'locked'), setOn(mk(FACE.calm, 110 + SX, 500 + SY, { s: 0.55, uid: 'restSignF' }), 'locked'), setOn(TXT(250 + SX, 490 + SY, 410, 190, '今日はおやすみ', { st: 'body', uid: 'restSignT' }), 'locked')); }
-  if (bag && !list.length) out.push(TXT(60, 560 + UP, 660, 200, 'かばんは空っぽ', { st: 'body', tc: '#f3e7c4', uid: 'empty' }));
-  // 上のあいた所に「クエストを書く」「メモ帳」（スクロールしなくても押せる）
+  const rest = byU(keep, 'vfvevm8'); rest.text = resting() ? 'おやすみ中' : '今日は休む'; SEL(rest, resting()); setOn(rest, 'rest'); // おやすみの日は、選んでいる時と同じ黄色のボタンに
   // いちばんよく押す「クエストを書く」は、赤くして少し広く（ほかの2つはひかえめな青）
-  out.push(setOn(mk('ui2-btn3-red', 24, 306, { w: 300, h: 72, text: 'クエストを書く', st: 'btn', uid: 'topWrite' }), 'write'));
-  out.push(setOn(mk('ui2-btn3-blue', 342, 306, { w: 198, h: 72, text: 'メモ帳', st: 'btn', uid: 'topNote' }), 'go', 'メモ帳'));
-  // 上のボタン：左右24・すきま18でそろえる。上の段（受注中・予定）は同じ幅。字はどれも13px（「今日は休む」も幅の7割に収まる）
-  out.forEach((o) => { const r1 = ['3drscuh', 'qj09llt'].includes(o.uid), r2 = ['vfvevm8', 'topWrite', 'topNote'].includes(o.uid); if (r1 || r2) Object.assign(o, { y: r1 ? 210 : 302, h: 80, ts: 26, tsDone: 1 }); if (r1) Object.assign(o, { x: o.tx, w: o.tw }); }); // 高さ80：字のまわりに少しゆとり
-  if (PC) { // 1段目：もどる・日付　2段目：受注中・予定 ｜ クエストを書く・メモ帳・今日は休む
-    ['a05h1aa', '163fklz'].forEach((u) => move(byU(out, u), BX, 14)); Object.assign(byU(out, 'x7t1uuo'), { x: 3, w: 1092, y: 34 });
-    [['3drscuh', -315, bag ? 618 : 300], ['qj09llt', 3, 300], ['topWrite', 363, 300], ['topNote', 681, 198], ['vfvevm8', 897, 198]].forEach(([u, x, w]) => { const b = byU(out, u); if (b) Object.assign(b, { x, w, y: 140 }); });
-  }
-  const foot = byU(tpl, 'uno2lxj'); foot.y = 349 + UP + boardH + 4;
-  foot.text = bag ? 'とっておいたクエスト。紙をタップして「またやる」で\n受注中にもどせます。「もういいよ」で手放せます。' : tab === 'week' ? '日にちを決めたクエスト・毎週・いつか・先のしめきり。\nその日（しめきりは7日前）になると「受注中」に出てきます。' : 'しめきりまで7日以内のクエストは、ここに並びます。';
-  foot.ts = 26; foot.tsDone = 1; foot.x = 10; foot.w = 760; // 下の説明は1行26字あるので13px
-  out.push(foot); setScreens('掲示板', foot.y + foot.h + 40);
+  keep.push(setOn(mk('ui2-btn3-red', 24, 302, { w: 300, h: 80, text: 'クエストを書く', st: 'btn', uid: 'topWrite' }), 'write'));
+  keep.push(setOn(mk('ui2-btn3-blue', 342, 302, { w: 198, h: 80, text: 'メモ帳', st: 'btn', uid: 'topNote' }), 'go', 'メモ帳'));
+  Object.assign(rest, { x: 558, y: 302, w: 198, h: 80 });
+  [rest, byU(keep, 'topWrite'), byU(keep, 'topNote')].forEach((o) => Object.assign(o, { ts: 26, tsDone: 1 }));
+  return { tpl, keep };
+}
+// おやすみの日は、クエストもおやすみ（紙はうすく、押してもできない）
+const lockCard = (o) => { o.alpha = 0.35; return setOn(o, 'locked'); };
+const boardCards = (tpl, list, at, off) => list.flatMap((q, i) => { const c = cardObjs(tpl, q, ...at(i), q.id); return off ? c.map(lockCard) : c; });
+const boardSlot = (x, y, off) => { const o = mk('ui-slots', x, y, { w: 402, h: 522, text: '＋\nクエストを書く', st: 'h2', uid: 'write' }); return off ? lockCard(o) : setOn(o, 'write'); }; // 受注中がからっぽの時だけ（ここに貼られるよ、の案内）
+const restSign = (cx, y) => [mk('ui-paper', cx - 300, y, { w: 600, h: 230, text: '', uid: 'restSign' }), mk(FACE.calm, cx - 280, y + 30, { s: 0.55, uid: 'restSignF' }), TXT(cx - 140, y + 20, 410, 190, '今日はおやすみの日。\nクエストもおやすみ。\n相棒は家でのんびり中。', { st: 'body', uid: 'restSignT' })].map((o) => setOn(o, 'locked'));
+const bagEmpty = (cx, y) => TXT(cx - 330, y, 660, 200, 'かばんは空っぽ', { st: 'body', tc: '#f3e7c4', uid: 'empty' });
+
+function buildBoard() {
+  if (wide()) return buildBoardPC();
+  const { tpl, keep: out } = boardBase(), tab = st.tab, bag = tab === 'later'; // かばん：とっておいたクエスト。タブにはせず、受注中のいちばん下の「かばんを見る」から入る（数は出さない）
+  // 上のタブは「受注中」「予定」の2つだけ。かばんの中にいる時は、1つの「受注中にもどる」に
+  if (bag) out.splice(out.indexOf(byU(out, 'qj09llt')), 1);
+  (bag ? [['3drscuh', 'today', '‹ 受注中にもどる', 24, 732]] : [['3drscuh', 'today', '受注中', 24, 357], ['qj09llt', 'week', '予定', 399, 357]]).forEach(([u, k, label, x, w]) => { const b = byU(out, u); SEL(b, !bag && tab === k); setOn(b, 'tab', k); Object.assign(b, { text: label, x, w, y: 210, h: 80, ts: 26, tsDone: 1 }); });
+  const list = boardList(tab), empty = tab === 'today' && !list.length, off = resting() && !bag;
+  const wt = tab === 'week' ? weekTable() : null, Y = 424 + (wt ? wt.h + 40 : 0), rows = Math.ceil((empty ? 1 : list.length) / 2); // 予定：上に「今週の表」
+  const bagLink = tab === 'today' && boardList('later').length > 0; // かばんに何か入っている日だけ、受注中のいちばん下に入口
+  const wood = byU(out, 'lajova2'); wood.h = Math.max(1270, Y - 349 + rows * 532 + 110 + (bagLink ? 120 : 0), wt && off ? wt.h + 460 : 0); // 下の縁に紙が重ならないように余白をとる
+  if (bagLink) out.push(setOn(mk('ui2-btn3-blue', 220, Y + rows * 532 + 16, { w: 340, h: 80, text: 'かばんを見る ›', st: 'btn', ts: 26, tsDone: 1, uid: 'bagLink' }), 'tab', 'later'));
+  if (wt) out.push(...wt.objs);
+  out.push(...boardCards(tpl, list, (i) => [i % 2 ? 383 : 44, Y + Math.floor(i / 2) * 532], off));
+  if (empty) out.push(boardSlot(19, Y + 22, off));
+  if (off) out.push(...restSign(390, 470 + (wt ? wt.h : 0))); // 「予定」では、今週の表にかぶらないよう表の下に
+  if (bag && !list.length) out.push(bagEmpty(390, 560));
+  setScreens('掲示板', 349 + wood.h + 4);
+  return out;
+}
+// 広い画面の掲示板：左に「受注中」、右に「予定」の板を並べる（切りかえなしで両方見える）。窓の左右のはしまで使う
+function buildBoardPC() {
+  const { tpl, keep } = boardBase(), L = -E.ox + 50, R = 780 + E.ox - 50, RX = R - 732, LR = RX - 40; // L・R：左右のはし　RX：右の板の左はし　LR：左の板の右はし
+  const drop = ['3drscuh', 'qj09llt', 'lajova2'], out = keep.filter((o) => !drop.includes(o.uid)), wood0 = byU(keep, 'lajova2'), bag = st.tab === 'later', off = resting();
+  // 上の1段
+  ['a05h1aa', '163fklz'].forEach((u) => move(byU(out, u), L - 24, 14)); Object.assign(byU(out, 'x7t1uuo'), { x: L + 318, w: LR - L - 318, y: 34 });
+  [['topWrite', 0], ['topNote', 318], ['vfvevm8', 534]].forEach(([u, dx]) => Object.assign(byU(out, u), { x: RX + dx, y: 36 }));
+  const Y = 226, list = boardList(bag ? 'later' : 'today'), plan = boardList('week'), empty = !bag && !list.length, W = LR - L, cols = Math.floor((W - 389) / 339) + 1, gap = cols > 1 ? Math.min(400, (W - 389) / (cols - 1)) : 0;
+  const X = L + 22 + Math.round((W - 44 - 345 - gap * (cols - 1)) / 2), rows = Math.ceil((empty ? 1 : list.length) / cols), wt = weekTable(), PY = Y + wt.h + 30, prow = Math.ceil(plan.length / 2);
+  const bottom = Math.max(VHT() - 36, Y + rows * 532 + 60, PY + prow * 532 + 60), H = bottom - 118; // 2枚の板の下のはしは、そろえる（36：紙が少ない時にスクロールが出ない余白）
+  // 板の絵は、見えるふちが左右44ずつ内側にある
+  [['', L - 44, W + 88], ['P', RX - 44, 820]].forEach(([k, x, w]) => out.push({ ...deep(wood0), uid: 'lajova2' + k, x, y: 118, w, h: H }));
+  const bw = bag ? 340 : boardList('later').length ? 230 : 0; // 名前の行の右はしのボタンの幅（ないときは0）
+  [['L', Math.min((L + LR) / 2, bw ? LR - bw - 24 - 200 : 1e9), bag ? 'かばん' : '受注中', bag ? 'yellow' : 'red'], ['P', RX + 366, '予定', 'blue']].forEach(([k, cx, text, c]) => out.push(mk('ui-sribbon1-' + c, cx - 170, 138, { w: 340, h: 72, text, tc: bag && k === 'L' ? '#4a3527' : '#fff', st: 'small', ts: 32, tsDone: 1, uid: 'pane' + k })));
+  if (bw) out.push(setOn(mk('ui2-btn3-blue', LR - bw - 24, 136, { w: bw, h: 76, text: bag ? '受注中にもどる' : 'かばん', st: 'btn', ts: 26, tsDone: 1, uid: 'bagLink' }), 'tab', bag ? 'today' : 'later'));
+  out.push(...boardCards(tpl, list, (i) => [Math.round(X + (i % cols) * gap), Y + Math.floor(i / cols) * 532], off && !bag));
+  if (empty) out.push(boardSlot(X - 25, Y + 22, off));
+  if (off && !bag) out.push(...restSign((L + LR) / 2, Y + 60));
+  if (bag && !list.length) out.push(bagEmpty((L + LR) / 2, Y + 120));
+  out.push(...wt.objs.map((o) => move(o, RX - 24, Y - 430)), ...boardCards(tpl, plan, (i) => [RX + 20 + (i % 2) * 339, PY + Math.floor(i / 2) * 532], off));
+  setScreens('掲示板', bottom + 8);
   return out;
 }
 
