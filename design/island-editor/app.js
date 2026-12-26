@@ -661,7 +661,8 @@ function cardObjs(tpl, q, x, y, tag) {
   g('j271x5c').hide = 1; li.x += 18; // 拾えるものは絵だけ（×の数字は出さない）
   // カードは幅172pxと小さいので、字も一段小さく（13px）。★8つはカードの幅に収まる大きさに
   ['tkdh01s', 'ypj5nj5', 'j271x5c', 'vgipp5n'].forEach((u) => { const x = g(u); if (x) Object.assign(x, { ts: 26, tsDone: 1 }); }); Object.assign(g('f07t87e'), { ts: 34, tsDone: 1 }); g('tkdh01s').w += 24; g('tkdh01s').pad = 0; g('j271x5c').w += 30; g('j271x5c').pad = 0;
-  g('vgipp5n').text = q.later ? `${(q.laterFrom || '').slice(5).replace('-', '/')}から` : q.due === 'date' ? mdw(q.date) : q.due === 'by' ? `${md(q.by)}まで` : q.due === 'week' ? weekShort(q.days) : DUE[q.due].name;
+  if (q.later) { g('ypj5nj5').text = '入れた日'; g('ypj5nj5').w += 30; g('vgipp5n').x += 34; }
+  g('vgipp5n').text = q.later ? (q.laterFrom ? md(q.laterFrom) : '') : q.due === 'date' ? mdw(q.date) : q.due === 'by' ? `${md(q.by)}まで` : q.due === 'week' ? weekShort(q.days) : DUE[q.due].name;
   list.forEach((o) => setOn(o, 'card', q.id));
   if (dark) list.push(setOn(mk('ui-tbtn-round-red', x + 260, y + 444, { ...BANG, uid: 'bang-' + tag }), 'card', q.id));
   return list;
@@ -783,8 +784,8 @@ function buildPaper() {
   const ed = !!pe, q = pe || q0; // 編集中は、写しの紙をそのまま書きかえる
   const today = isDark(q), dark = false, ink = '#4a3527', red = '#b83a2e'; // 紙はぜんぶ白
   const X = 82, Y = 236, W = 616, SW = (W - 80) / 8, cx = X + W / 2, G = GENRES[q.genre], R = RES[G.res];
-  const due = q.later ? `かばん（${(q.laterFrom || '').slice(5).replace('-', '/')}から）` : dueLong(q);
-  const rows = [['拾えるもの', R.name, R.icon], ['期限', due]]; // 書いた日・何回クリアは出さない（数より、今やることだけ）
+  const due = q.later ? (q.laterFrom ? mdw(q.laterFrom) : '') : dueLong(q);
+  const rows = [['拾えるもの', R.name, R.icon], [q.later ? '入れた日' : '期限', due]]; // 書いた日・何回クリアは出さない（数より、今やることだけ）
   if (q.due === 'week' && !q.later) rows.push(['曜日', [...daysTxt(q.days)].join('・') || '—']);
   if (!q.later && ['today', 'date', 'by'].includes(q.due)) rows.push(['できなかったら', missOf(q) === 'keep' ? 'かばんに残す' : '消す']);
   const ml = q.memo ? memoLines(q.memo, 20) : [], showM = ml.length > 0 && !ed, MH = showM ? 70 + ml.length * 42 + 20 : 0; // メモは昔のクエストに残っている時だけ見せる（新しくは書かない）
