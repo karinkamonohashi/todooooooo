@@ -1486,7 +1486,7 @@ const ACT = {
   },
   useTicket() { if (st.tickets < 1) return; modal({ title: 'おやすみ券', text: '1枚使って、明日を休みにする。', buttons: [{ text: '使う', yellow: true }, { text: 'やめる' }], h: 520 }); modal.cur.done = (i) => { if (i === 0) { st.tickets--; st.nextRest = addDays(st.today, 1); save(); closeModal(); say('明日ね。わかった。', 'shy'); } else closeModal(); }; },
   clear: clearQuest,
-  edit() { pe = deep(st.quests.find((x) => x.id === cur)); refresh(); E.S.objs.filter((o) => o.dash).forEach((o) => anim(o.uid, { alpha: [0, 1] }, 260)); if (!st.editHint) { st.editHint = 1; save(); say('色のついた所が直せるよ。', 'smile', 3200); } }, // 直し方は、はじめての時だけ相棒がひとこと
+  edit() { pe = deep(st.quests.find((x) => x.id === cur)); refresh(); E.S.objs.filter((o) => o.dash).forEach((o) => anim(o.uid, { alpha: [0, 1] }, 260)); }, // 直し方は、はじめての時だけ相棒がひとこと
   peStarN(n) { pe.star = n; refresh(); pulse('pst' + n); },
   peStar(_, o, p) { pe.star = Math.max(1, Math.min(8, Math.ceil(((p.x - o.x) / o.w) * 8))); refresh(); pulse('pst'); },
   peTitle() { const b = E.S.objs.find((x) => x.uid === 'pti'); showInput(b, pe.title, (v) => { if (v) pe.title = v; refresh(); pulse('pti'); }, { pad: 0, ts: b.ts, ta: 'center', uid: 'pti', fit: true }); },
