@@ -2,7 +2,7 @@
 // - パスキー：iPhone の顔認証などでログイン。パスワードもメールもいらない
 // - 保管場所：Cloudflare の Durable Objects（このアプリ専用の小さな倉庫）。管理画面での準備はいらない
 //   ・"auth" という倉庫：パスキーの鍵（公開鍵）・ログイン中のしるし・使い捨ての合図（challenge）
-//   ・"u:<id>" という倉庫：その人の島の記録（まるごと1つ）
+//   ・"u:<id>" という倉庫：その人の島の記録（まるごと1つ）。テスト版（/test/）の記録は "ut:<id>" に分ける
 // 外部のサービスは使わない。島の記録は、この Cloudflare の中だけに置く。
 
 import { DurableObject } from 'cloudflare:workers';
@@ -77,16 +77,18 @@ async function checkAuthData(ad, host) {
   return { flags: ad[32], count: ((ad[33] << 24) >>> 0) + (ad[34] << 16) + (ad[35] << 8) + ad[36] };
 }
 
-async function newSession(env, uid) {
+// test：テスト版でログインしたしるし。どちらの倉庫を使うかは、ここで決まる（あとから送られてきた値では変えられない）
+async function newSession(env, uid, test) {
   const tok = b64u(rand(32));
-  await box(env, 'auth').put('s:' + b64u(await sha(enc.encode(tok))), { uid, at: Date.now() });
+  await box(env, 'auth').put('s:' + b64u(await sha(enc.encode(tok))), { uid, at: Date.now(), ...(test ? { test: true } : {}) });
   return tok;
 }
-async function whoAmI(env, req) {
+// ログイン中の人の、記録の倉庫（ログインしていなければ null）
+async function myBox(env, req) {
   const tok = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!tok || tok.length > 100) return null;
   const s = await box(env, 'auth').get('s:' + b64u(await sha(enc.encode(tok))));
-  return s ? s.uid : null;
+  return s ? box(env, (s.test ? 'ut:' : 'u:') + s.uid) : null;
 }
 
 const MAX_STATE = 1_500_000; // 島の記録は 1.5MB まで（ふつうはずっと小さい）
@@ -115,7 +117,7 @@ export async function handleSync(path, req, env, json) {
       const cid = b64u(credId);
       if (await auth.get('c:' + cid)) throw new Error('exists');
       await auth.put('c:' + cid, { uid: ch.uid, key, count: f.count, at: Date.now() });
-      return json({ token: await newSession(env, ch.uid), uid: ch.uid });
+      return json({ token: await newSession(env, ch.uid, d.test === true), uid: ch.uid });
     }
     // ログイン：合図を出す
     if (path === '/api/auth/login-start') {
@@ -131,7 +133,7 @@ export async function handleSync(path, req, env, json) {
       if (!(await verifySig(c.key, cat(ad, await sha(cdj)), unb64u(d.signature)))) return json({ error: 'sig' }, 401);
       if (f.count && c.count && f.count <= c.count) return json({ error: 'count' }, 401); // 鍵のコピーを防ぐ（iPhone はいつも 0）
       if (f.count) { c.count = f.count; await auth.put('c:' + d.id, c); }
-      return json({ token: await newSession(env, c.uid), uid: c.uid });
+      return json({ token: await newSession(env, c.uid, d.test === true), uid: c.uid });
     }
     if (path === '/api/auth/logout') {
       const tok = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
@@ -140,16 +142,16 @@ export async function handleSync(path, req, env, json) {
     }
     // 島の記録：とってくる
     if (path === '/api/sync/get') {
-      const uid = await whoAmI(env, req); if (!uid) return json({ error: 'login' }, 401);
-      const s = await box(env, 'u:' + uid).get('state');
+      const u = await myBox(env, req); if (!u) return json({ error: 'login' }, 401);
+      const s = await u.get('state');
       return json(s ? { ts: s.ts, state: s.state } : { ts: 0, state: null });
     }
     // 島の記録：しまう（新しいほうだけ）
     if (path === '/api/sync/put') {
-      const uid = await whoAmI(env, req); if (!uid) return json({ error: 'login' }, 401);
+      const u = await myBox(env, req); if (!u) return json({ error: 'login' }, 401);
       const ts = +d.ts || 0, state = String(d.state || '');
       if (!state || state.length > MAX_STATE) return json({ error: 'size' }, 413);
-      const u = box(env, 'u:' + uid), cur = await u.get('state');
+      const cur = await u.get('state');
       if (cur && cur.ts !== (+d.base || 0) && !d.force) return json({ ok: false, ts: cur.ts }, 409); // この端末が知らないうちに、ほかの端末でしまわれていた
       await u.put('state', { ts, state });
       return json({ ok: true, ts });

@@ -1768,7 +1768,8 @@ function openTint() {
 // SM：この端末のメモ { tok：ログインのしるし, base：倉庫の記録の時刻（最後にそろえた時）, h：その時の記録のしるし（ハッシュ）, at：最後にしまった時刻 }
 // 「まだしまっていない変更がある」＝ いまの記録のしるしが h とちがう
 const SYNC_KEY = 'todo.sync';
-const CAN_SYNC = !window.TODO_TEST && /^https?:$/.test(location.protocol) && // テスト版（/test/）はログインしない：お試しの記録が本番の記録とまざらないように
+// テスト版（/test/）も同じ鍵でログインできる。記録は、サーバーが別の倉庫に分ける（お試しの記録が本番の記録とまざらないように）
+const CAN_SYNC = /^https?:$/.test(location.protocol) &&
    !!window.PublicKeyCredential && (/\.workers\.dev$/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
 let SM = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (e) { return {}; } })(), syncT = null, syncBusy = false, openClean = false;
 const fnv = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + t.length; };
@@ -1820,17 +1821,17 @@ async function passkey(make) {
   try {
     if (make) {
       const s = await api('/api/auth/reg-start'); if (!s.ok) return fail('つながらなかった。');
-      const d = new Date(), name = `冒険日誌 ${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
+      const d = new Date(), name = `冒険日誌${window.TODO_TEST ? '（テスト）' : ''} ${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
       const c = await navigator.credentials.create({ publicKey: { challenge: unb64u(s.challenge), rp: { name: '冒険日誌', id: s.rpId }, user: { id: unb64u(s.uid), name, displayName: name },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, attestation: 'none', timeout: 120000 } });
-      const f = await api('/api/auth/reg-finish', { clientDataJSON: b64u(c.response.clientDataJSON), attestationObject: b64u(c.response.attestationObject) });
+      const f = await api('/api/auth/reg-finish', { clientDataJSON: b64u(c.response.clientDataJSON), attestationObject: b64u(c.response.attestationObject), test: !!window.TODO_TEST });
       if (!f.ok) return fail('鍵を作れなかった。');
       SM = { tok: f.token, base: 0 }; smSave();
       await syncPush(true); closeModal(); return say('ログインしたよ。', 'smile', 2000);
     }
     const s = await api('/api/auth/login-start'); if (!s.ok) return fail('つながらなかった。');
     const c = await navigator.credentials.get({ publicKey: { challenge: unb64u(s.challenge), rpId: s.rpId, userVerification: 'preferred', timeout: 120000 } });
-    const f = await api('/api/auth/login-finish', { id: c.id, clientDataJSON: b64u(c.response.clientDataJSON), authenticatorData: b64u(c.response.authenticatorData), signature: b64u(c.response.signature) });
+    const f = await api('/api/auth/login-finish', { id: c.id, clientDataJSON: b64u(c.response.clientDataJSON), authenticatorData: b64u(c.response.authenticatorData), signature: b64u(c.response.signature), test: !!window.TODO_TEST });
     if (!f.ok) return fail(f.status === 401 ? 'この鍵は登録されていない。\n「はじめて」から作れる。' : 'ログインできなかった。');
     SM = { tok: f.token, base: 0 }; smSave();
     const r = await api('/api/sync/get'); closeModal();
