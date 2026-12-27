@@ -534,7 +534,9 @@ function drawUIInner(o, c, alpha) {
     let ty = b.y + b.h / 2 - ((lines.length - 1) * lh) / 2 - (c.bar ? 0 : size * 0.06) + (APPMODE && APPMODE.textDy ? APPMODE.textDy(o, b.h) : 0); // ボタンの絵は下にふちがあるので、字は「面」のまんなかへ
     const thick = APPMODE && APPMODE.boldUme && fam === 'umeboshi' && !/[★☆━◆◇]|- -/.test(o.text); // ★や区切りの線は太くしない // うめぼしは線が細いので、同じ色の細い線を重ねて少し太く
     if (thick) { ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.03; ctx.strokeStyle = ctx.fillStyle; }
-    for (const ln of lines) { const mw = Math.max(10, b.w - pad * (o.ta === 'left' ? 1 : 2)); if (thick) ctx.strokeText(ln, tx, ty, mw); ctx.fillText(ln, tx, ty, mw); ty += lh; }
+    for (const ln of lines) { const mw = Math.max(10, b.w - pad * (o.ta === 'left' ? 1 : 2)); if (thick) ctx.strokeText(ln, tx, ty, mw); ctx.fillText(ln, tx, ty, mw);
+      if (o.strike) { const w = Math.min(mw, ctx.measureText(ln).width), h = Math.max(2, Math.round(size / 9)); ctx.fillRect(o.ta === 'left' ? tx - 4 : tx - w / 2 - 4, Math.round(ty - h / 2), w + 8, h); } // 終わったものの横線
+      ty += lh; }
     ctx.restore();
   }
 }
