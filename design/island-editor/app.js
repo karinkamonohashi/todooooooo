@@ -601,8 +601,7 @@ function homeQuests() {
   show.forEach((r, i) => { const ry = Y0 + i * RH, done = !!r.lg, a = done ? 0.45 : 1, tap = (z) => (done ? z : setOn(z, 'card', r.id)), box = (z) => (done && !undoOf(r.lg.id) ? z : setOn(z, 'check', r.id));
     if (i) o.push(TXT(L0, ry - 1, R0 - L0, 2, ' ', { dim: 'rgba(122,100,80,.22)', uid: 'hqL' + i }));
     o.push(box(TXT(x + 14, ry, CK, RH, ' ', { uid: 'hqB' + i })), tap(TXT(x + 14 + CK, ry, w - 28 - CK, RH, ' ', { uid: 'hqR' + i })));
-    if (done) o.push(box(mk('ui-tbtn-square-blue', L0 - 4, ry + 12, { text: '✓', ts: 40, tc: '#fff', pad: 0, uid: 'hqC' + i })));
-    else [[4, 0, 48, 56, '#7a6450'], [0, 4, 56, 48, '#7a6450'], [5, 5, 46, 46, '#fffaf0']].forEach(([dx, dy, bw, bh, c], k) => o.push(box(TXT(L0 + dx, ry + 16 + dy, bw, bh, ' ', { dim: c, uid: 'hqE' + i + k })))); // 空の箱：こげ茶のふちに明るい中（かどは1段けずる）
+    o.push(box(mk(done ? 'ui-check-on' : 'ui-check-off', L0 - 6, ry + 12, { uid: (done ? 'hqC' : 'hqE') + i }))); // 紙に描いた箱（ts/check.png）。空と済みで、箱の形と場所は同じ
     o.push(tap(TXT(TX, ry + 17, TW, 54, wrap(r.title || r.q.title, TW / 28, 1), { st: 'body', ts: 28, ta: 'left', pad: 0, alpha: a, uid: 'hqN' + i })));
     o.push(tap(TXT(R0 - DW, ry + 17, DW, 54, ribbonOf(r.q), { st: 'small', ts: 24, pad: 0, alpha: a, tc: isDark(r.q) ? '#b83a2e' : '#7a6450', uid: 'hqD' + i }))); });
   if (more) o.push(setOn(TXT(L0, Y0 + show.length * RH + 2, R0 - L0, 54, `ほか${more}枚`, { st: 'small', ts: 26, ta: 'left', pad: 0, uid: 'hqM' }), 'go', '掲示板'));
