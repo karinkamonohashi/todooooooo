@@ -1,11 +1,11 @@
 // 冒険日誌：Cloudflare の中継役
 // - /api/letter：週・月のふりかえりの手紙を、相棒の口調で書く
 // - /api/reply ：手紙へのきみの返事に、相棒が1回だけ返す
-// - /api/auth/・/api/sync/：パスキーでログインして、島の記録をしまう（sync.js）
+// - /api/auth/・/api/sync/：Google かパスキーでログインして、島の記録をしまう（sync.js）
 // - それ以外   ：アプリのファイル（dist-pwa）をそのまま返す
 // AI は Cloudflare Workers AI（無料枠）。送った内容は学習に使われない。キーはいらない。
 
-import { Store, handleSync } from './sync.js';
+import { Store, handleSync, googleCallback } from './sync.js';
 export { Store };
 
 const MODELS = ['@cf/google/gemma-3-12b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast']; // 上から順に試す
@@ -27,7 +27,7 @@ const CHARA = `あなたは、小さな島で暮らす「相棒」です。き�
 - 「〜だね」「〜ね」で終わる文は1つまで。同じ終わり方を続けない。
 - 見たもの・したことを具体的に書く（例：「はがした紙のピンの跡が残ってる」「パンを2回こがした」）。`;
 
-const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
+const json = (o, status = 200, more = {}) => new Response(JSON.stringify(o), { status, headers: { ...more, 'content-type': 'application/json; charset=utf-8', 'cache-control': 'no-store' } });
 const clip = (s, n) => String(s || '').replace(/[\u0000-\u001f]/g, ' ').slice(0, n);
 
 function letterPrompt(d) {
@@ -83,6 +83,7 @@ export default {
   async fetch(req, env) {
     const url = new URL(req.url);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
+    if (url.pathname === '/api/auth/g-callback' && req.method === 'GET') return googleCallback(req, env); // Google の画面からもどってくる所
     if (req.method !== 'POST') return json({ error: 'method' }, 405);
     if (url.pathname.startsWith('/api/auth/') || url.pathname.startsWith('/api/sync/')) return handleSync(url.pathname, req, env, json); // ログインと記録の保管（sync.js）
     const raw = await req.text(); if (raw.length > 6000) return json({ error: 'too large' }, 413);

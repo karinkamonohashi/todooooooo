@@ -136,9 +136,11 @@
 | 場面 | どうなるか |
 |---|---|
 | ログインしない | 記録はスマホの中だけ（`localStorage`）。アプリを消すと記録も消える |
-| ログインする | 設定の「ログインして記録を守る」から、パスキーを作る。パスワードもメールもいらない |
+| ログインする | 設定の「ログイン」から、Google かパスキーで入る。パスワードはいらない |
+| Google | もらうのは「だれか」を表す番号だけ（`openid`）。名前・メール・連絡先は受け取らない |
+| パスキーで入っている人 | 「ログイン中」の窓の「Googleとつなぐ」で、同じ記録に Google でも入れるようになる |
 | ログイン中 | 記録を変えるたびに、少し待ってからサーバーにもしまう。開いた時・閉じる時にもそろえる |
-| 機種変更 | 新しい端末で「もう作ってある」を選んでログインすると、記録が戻る |
+| 機種変更 | 新しい端末で、同じ Google（か、同じパスキー）でログインすると、記録が戻る |
 | 2台でべつべつに進んだ | どちらを残すか聞く（勝手に上書きしない） |
 | テスト版（`/test/`） | 本番と同じ鍵でログインできる。記録は別の場所にしまうので、本番とまざらない |
 
@@ -148,6 +150,7 @@ Worker の道：
 |---|---|
 | `POST /api/letter` | 週・月のふりかえりの手紙を書く |
 | `POST /api/reply` | 手紙への返事に、相棒がひとこと返す |
+| `POST /api/auth/g-start`・`g-finish`、`GET /api/auth/g-callback` | Google でログイン（認可コード＋PKCE） |
 | `POST /api/auth/reg-start`・`reg-finish` | パスキーを作る |
 | `POST /api/auth/login-start`・`login-finish` | パスキーでログインする |
 | `POST /api/auth/logout` | ログアウト |
@@ -163,6 +166,12 @@ Worker の道：
 
 - **デモ版と本番版**：`design/island-editor/tools/build-pwa.py` の `PROD` を `True` にすると、お試しのボタンとデモの時計が消える（今は `False`）。
 - 公開された版は、ページの中の `TODO_VER` で確かめられる。アプリは開いた時に新しい版を取りにいく。
+
+### Google でログインの準備（1回だけ）
+
+1. Google Cloud の「Google Auth Platform」で、ウェブアプリのクライアントを作る。リダイレクト URI は `https://todooo.sakaida0226.workers.dev/api/auth/g-callback`
+2. クライアント ID を `wrangler.jsonc` の `GOOGLE_CLIENT_ID` に書く（公開してよい番号。空のあいだは、Google のボタンを出さない）
+3. クライアント シークレットは、Cloudflare の管理画面で `GOOGLE_CLIENT_SECRET` という名前の「シークレット」にする（コードには書かない）
 
 ## 開発状況
 
