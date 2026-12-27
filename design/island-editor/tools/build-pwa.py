@@ -28,6 +28,13 @@ for f in ['pages.js', 'app-pages.js', 'app.js', 'editor.js']:
 for d in ['ts', 'fonts', 'music', 'sfx']:
     shutil.copytree(SRC / d, OUT / d)
 
+# 1b) 絵は、中身のしるしを入れた名前でも置く（例 gicons.1a2b3c4d.png）。絵を変えると名前も変わるので、しまってある前の絵が出ない。
+#      もとの名前の絵は、更新のとちゅうで見つからなかった時のために残す（しまっておくのは、しるし入りだけ）
+ART = {}
+for p in sorted((OUT / 'ts').glob('*.png')):
+    ART[p.stem] = hashlib.sha1(p.read_bytes()).hexdigest()[:8]
+    shutil.copy(p, p.with_name(f'{p.stem}.{ART[p.stem]}.png'))
+
 # 2) アイコン：相棒の笑顔を、海の色の正方形に（ドット絵なので拡大は最近傍）。作ったものは pwa/ にしまっておく
 ICON = SRC / 'pwa'
 if Image:
@@ -74,7 +81,7 @@ LAUNCH = '\n'.join(f'<link rel="apple-touch-startup-image" media="(device-width:
 # 4) オフライン：一度開いたら、電波がなくても開ける（版が変わったら全部取りなおす）
 files = sorted(str(p.relative_to(OUT)) for p in OUT.rglob('*') if p.is_file())
 ver = hashlib.sha1(b''.join(hashlib.sha1((OUT / f).read_bytes()).digest() for f in files) + (SRC / 'app.html').read_bytes() + pathlib.Path(__file__).read_bytes()).hexdigest()[:10]
-core = list(dict.fromkeys(['./', 'index.html', 'manifest.webmanifest'] + [f for f in files if not f.startswith('music/')]))  # 同じ物が2回あると、しまう処理ぜんぶが失敗する
+core = list(dict.fromkeys(['./', 'index.html', 'manifest.webmanifest'] + [f for f in files if not f.startswith('music/') and not (f.startswith('ts/') and f[3:-4] in ART)]))  # 同じ物が2回あると、しまう処理ぜんぶが失敗する
 (OUT / 'sw.js').write_text(f"""const V = 'todooo-{ver}', CORE = {json.dumps(core, ensure_ascii=False)};
 self.addEventListener('install', (e) => {{ e.waitUntil(caches.open(V).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); }});
 self.addEventListener('activate', (e) => {{ e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); }});
@@ -110,7 +117,7 @@ head = f"""<!doctype html>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 {LAUNCH}
-<script>window.TODO_PROD = {1 if PROD else 0}; window.TODO_VER = '{ver[:6]}';</script>
+<script>window.TODO_PROD = {1 if PROD else 0}; window.TODO_VER = '{ver[:6]}'; window.TODO_ART = {json.dumps(ART)};</script>
 <style>html, body {{ background: {BG}; overscroll-behavior: none; }} canvas {{ -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }}</style>
 </head>
 <body>

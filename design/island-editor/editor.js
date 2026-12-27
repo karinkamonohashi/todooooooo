@@ -238,13 +238,14 @@ function starter() {
 }
 
 /* ---------- 読み込み ---------- */
+const artUrl = (n) => (window.TODO_ART && TODO_ART[n] ? `ts/${n}.${TODO_ART[n]}.png` : `ts/${n}.png`); // アプリ版は、中身のしるし入りの名前で読む（前の絵が残らないように）
 const loadImg = (src) => new Promise((res) => { const i = new Image(); i.onload = () => res(i); i.onerror = () => res(null); i.src = src; });
 async function boot() {
   CAT = await fetch('ts/catalog.json').then((r) => r.json());
   const names = new Set(['foam', 'shadow', 'tilemap1', 'tilemap2', 'tilemap3', 'tilemap4', 'tilemap5']);
   const need = APPMODE && APPMODE.need; // アプリでは、使う物の絵だけ読む
   CAT.forEach((c) => { if (need && c.kind !== 'ui' && !need.has(c.id)) return; Object.values(c.anims).forEach((a) => a.src && names.add(a.src)); if (c.fx) Object.values(c.fx).forEach((s) => names.add(s)); if (c.slice) names.add(c.slice.src); if (c.bar) names.add(c.bar.src); });
-  await Promise.all([...names].map(async (n) => (IMG[n] = await loadImg(`ts/${n}.png`))));
+  await Promise.all([...names].map(async (n) => (IMG[n] = (await loadImg(artUrl(n))) || (await loadImg(`ts/${n}.png`)))));
   if (APPMODE && APPMODE.tint) try { APPMODE.tint(CAT, IMG); } catch (e) {} // アプリ側で絵の色を少し直す（ボタンの水色など）
   CAT.push({ id: 'ui-text', g: 'UI・紙と板', label: '文字だけ', kind: 'ui', layer: 'sky', def: 'idle', pause: 0, fw: 240, fh: 64, foot: 64, top: 0, text: 1, virtual: 1, slice: null, anims: { idle: { src: '', n: 1, fps: 8, row: 0 } } });
   if (APPMODE) return bootApp();
