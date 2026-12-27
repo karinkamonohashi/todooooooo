@@ -11,10 +11,10 @@ let E = null; // 描画エンジン（editor.js が渡してくれる）
 
 /* ================= 決まりごと（あとで変えやすいように、ここにまとめる） ================= */
 const DAY_START = 4; // 朝4時で日付が変わる
-const GENRES = { // is：絵の大きさの補正（人の顔の絵は160四方なので、0.4倍でほかの64四方の絵と同じ大きさ。顔は少し小さめに0.36）
+const GENRES = { // is：絵の大きさの補正（人の顔の絵は160四方なので、0.4倍でほかの64四方の絵と同じ大きさ）
   work: { name: '仕事', icon: 'ui-icon05', res: 'g', face: 'ui-avatar06' }, study: { name: '勉強', icon: 'ui-gicon-book', res: 'g', face: 'ui-avatar14' }, life: { name: '暮らし', icon: 'ui-icon01', res: 'w', face: 'ui-avatar07' },
-  body: { name: '健康', icon: 'ui-gicon-heart', res: 'w', face: 'ui-avatar03' }, people: { name: '交流', icon: 'ui-gicon-person', is: 0.36, res: 'm', face: 'ui-avatar20' }, hobby: { name: '趣味', icon: 'ui-icon12', res: 'm', face: 'ui-avatar09' },
-  rest: { name: '休み', icon: 'ui-gicon-sleep', is: 0.36, res: 'm', face: 'ui-avatar12' }, other: { name: 'その他', icon: 'ui-gicon-mushroom', res: 'w', face: 'ui-avatar17' },
+  body: { name: '健康', icon: 'ui-gicon-heart', res: 'w', face: 'ui-avatar03' }, people: { name: '交流', icon: 'ui-gicon-person', is: 0.4, res: 'm', face: 'ui-avatar20' }, hobby: { name: '趣味', icon: 'ui-icon12', res: 'm', face: 'ui-avatar09' },
+  rest: { name: '休み', icon: 'ui-gicon-sleep', is: 0.4, res: 'm', face: 'ui-avatar12' }, other: { name: 'その他', icon: 'ui-gicon-mushroom', res: 'w', face: 'ui-avatar17' },
 };
 let fromHome = false; // クエストの紙を、島の「今日のクエスト」から開いた時
 const gIco = (k, x, y, s, extra = {}) => mk(GENRES[k].icon, x, y, { ...extra, s: s * (GENRES[k].is || 1) }); // ジャンルの絵
@@ -1078,12 +1078,12 @@ function buildJournal() {
   setOn(byU(out, 'i7en0g2'), 'go', 'ホーム'); setOn(byU(out, '229wk6w'), 'go', 'ホーム');
   byU(out, '21ca5a0').text = `${Y}年 ${M}月`;
   ['p5kcvcs', '5me9o0a'].forEach((u) => setOn(byU(out, u), 'month', -1)); ['xgum9x5', '0uqsm9p'].forEach((u) => setOn(byU(out, u), 'month', 1));
-  out.push(mk('ui-letter', 678, 338, { s: 0.75, uid: 'wkh' })); // 右の列：毎週のふりかえり（週が終わると手紙が届く）
+  out.push(mk('ui-letter', 684, 338, { s: 0.75, uid: 'wkh' })); // 右の列：毎週のふりかえり（週が終わると手紙が届く）
   const rows = Math.ceil((first + nd) / 7), banner = byU(out, 'g0t0xxp'); banner.h = Math.max(880, 300 + rows * 104 + 60);
   for (let r = 0; r < rows; r++) { // 週のふりかえり：終わった週には手紙（まだ読んでいないものには赤い点）
     const y = 404 + r * 104, d0 = Math.max(1, r * 7 - first + 1), wk = weekOf(`${Y}-${p2(M)}-${p2(d0)}`);
     out.push(mk('ui-banner-slot', 668, y, { s: 0.42, uid: 'wk' + r }));
-    if (weekReady(wk)) { const seen = (st.weekSeen || []).includes(wk); out.push(setOn(mk('ui-letter', 678, y + 22, { s: 0.75, alpha: seen ? 0.6 : 1, uid: 'wki' + r }), 'week', wk)); setOn(byU(out, 'wk' + r), 'week', wk); if (!seen) out.push(setOn(mk('ui-tbtn-round-red', 670, y + 2, { s: 0.25, uid: 'wkn' + r }), 'week', wk)); }
+    if (weekReady(wk)) { const seen = (st.weekSeen || []).includes(wk); out.push(setOn(mk('ui-letter', 684, y + 17, { s: 0.75, alpha: seen ? 0.6 : 1, uid: 'wki' + r }), 'week', wk)); setOn(byU(out, 'wk' + r), 'week', wk); if (!seen) out.push(setOn(mk('ui-tbtn-round-red', 670, y + 2, { s: 0.25, uid: 'wkn' + r }), 'week', wk)); }
   }
   for (let d = 1; d <= nd; d++) {
     const i = first + d - 1, c = i % 7, r = Math.floor(i / 7), x = 82 + c * 84, y = 404 + r * 104, k = `${Y}-${p2(M)}-${p2(d)}`, fut = k > st.today;
@@ -1091,8 +1091,8 @@ function buildJournal() {
     out.push(setOn(TXT(x, y + 2, 81, 32, String(d), { st: 'small', ts: 24, tc: k === st.jsel ? '#fff4dc' : c === 0 ? '#b83a2e' : '#4a3527', uid: 'dt' + d, alpha: fut ? 0.55 : 1 }), 'day', k));
     if (k === st.today) out.push(setOn(mk('ui-tbtn-round-red', x + 2, y + 2, { s: 0.25, uid: 'dsel' }), 'day', k));
     const g = topGenre(k); // 空白の日は作らない：力を使った日はそのジャンル、ほかの過ぎた日は相棒の顔（日記がある印）
-    if (g) out.push(setOn(gIco(g, x + 18, y + 36, 0.6875, { uid: 'di' + d }), 'day', k));
-    else if (quietOn(k)) out.push(setOn(mk(FACE.calm, x - 2, y + 22, { s: 0.33, uid: 'di' + d }), 'day', k));
+    if (g) out.push(setOn(gIco(g, x + 20, y + 35, 0.625, { uid: 'di' + d }), 'day', k));
+    else if (quietOn(k)) out.push(setOn(gIco('rest', x + 20, y + 35, 0.625, { uid: 'di' + d }), 'day', k));
   }
   // 広い画面：左にカレンダー（下にふりかえり）、右の残り全部に、その日の記録と月の記録（広ければ横に2枚、せまければ縦に2枚）
   const PC = wide(), RX = edgeL() + 874, RW = edgeR() - RX, side = PC && RW >= 1500, DW = PC ? (side ? Math.floor((RW - 40) / 2) : RW) : 732;
