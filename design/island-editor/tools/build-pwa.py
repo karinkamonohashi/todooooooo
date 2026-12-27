@@ -135,7 +135,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => {
 body = body.replace('<meta charset="utf-8">', '', 1)
 (OUT / 'index.html').write_text(head + body + tail, encoding='utf-8')
 
-# 6) テスト版（/test/）：直したり試したりする用。お試しのボタンとデモの時計あり、ログインなし。
+# 6) テスト版（/test/）：直したり試したりする用。お試しのボタンとデモの時計あり。ログインは本番と同じ鍵でできて、倉庫の中の記録の場所は別（worker/sync.js）。
 #    絵やプログラムは本番と同じ物を使い（<base href="../">）、記録は「test:」をつけた別の場所にしまう（本番の記録とまざらない）
 T = OUT / 'test'; T.mkdir()
 (OUT / 'manifest-test.webmanifest').write_text(json.dumps({
