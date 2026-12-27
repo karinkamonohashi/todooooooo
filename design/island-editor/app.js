@@ -1384,17 +1384,18 @@ function talk(_, o) {
 }
 function houseTalk() { if (homeOpen) return talkStep(); openTalk(resting() ? [homeAwayLine()] : nextLines()); refresh(); } // おやすみの日／家の中で何かしている時間
 function gobTalk() { if (homeOpen) return talkStep(); const v = visitNow(); if (v) openTalk(visitLines(v)); refresh(); }
+let clearing = false;
 function clearQuest() {
   const q = st.quests.find((x) => x.id === cur); if (!q) return;
-  // ハンコ → 紙がふわっと消える → 掲示板にもどる。おみやげだけ、相棒が小さく教える（クリアの画面は出さない。相棒の話は、つぎに島にもどったとき）
-  const stamp = mk('ui-tbtn-round-red', 280, 560, { s: 3.2, ts: 52, text: 'クリア', st: 'btn', uid: 'stamp', rot: -0.22, sc: 1 });
-  OV = [stamp]; anim('stamp', { sc: [2.4, 1], alpha: [0, 1] }, 220); refresh();
-  setTimeout(() => { E.S.objs.forEach((o) => !o.fix && anim(o.uid, { alpha: [1, 0] }, 260)); anim('stamp', { alpha: [1, 0] }, 260); }, 700);
+  // 紙がふわっと消える → 掲示板にもどる。おみやげだけ、相棒が小さく教える（クリアの画面もハンコも出さない。相棒の話は、つぎに島にもどったとき）
+  if (clearing) return; clearing = true; // 消えるあいだの連打は1回だけ
+  E.S.objs.forEach((o) => !o.fix && anim(o.uid, { alpha: [1, 0] }, 260));
   setTimeout(() => {
+    clearing = false;
     clr = { qid: q.id, title: q.title, genre: q.genre, star: q.star, chosen: false }; feel(q.star); // 書いたときの★のまま
     const lt = lootLine(clr) || 'おつかれさま。';
     go('掲示板'); say(clr.extra ? lt + '\n' + clr.extra : lt, clr.extra ? 'shy' : 'smile', clr.extra ? 3400 : 2400);
-  }, 980);
+  }, 280);
 }
 const lootLine = (c) => (c.loot ? `${RES[c.loot.r].name}を${c.loot.n > 1 ? c.loot.n + 'こ' : ''}ひろったよ。` : '');
 const REST_DONE = ['ボクも寝てた。', 'おかえり。', 'お茶、いれるとこ。'];
