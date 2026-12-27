@@ -961,7 +961,7 @@ function buildWrite() {
   for (let i = o.length - 1; i >= 0; i--) if (gDel.includes(o[i].uid)) o.splice(i, 1);
   o.forEach((x) => { if (x.uid === 'wotzo18') x.h += extra; else if (x.y >= 790) x.y += extra; });
   GKEYS.forEach((k, i) => { const on = draft.genre === k, bx = 70 + (i % 3) * 220, by = 640 + Math.floor(i / 3) * (GH + 12), [B, I, T] = gT.map((x) => ({ ...deep(x), uid: x.uid + k }));
-    B.x = bx; B.y = by; B.h = GH; B.id = on ? 'ui2-btn9-yellow' : 'ui2-btn9-blue'; I.id = GENRES[k].icon; I.x = bx + 16; I.y = by + 20; I.s = 0.9 * (GENRES[k].is || 1); T.x = bx + 72; T.y = by + 18; T.w = 122; T.h = 64; T.text = GENRES[k].name; T.st = on ? 'body' : 'btn'; T.ts = GENRES[k].name.length > 3 ? 22 : 28;
+    B.x = bx; B.y = by; B.h = GH; B.id = on ? 'ui2-btn9-yellow' : 'ui2-btn9-blue'; I.id = GENRES[k].icon; I.s = 0.8 * (GENRES[k].is || 1); const iw = 52, tw = GENRES[k].name.length * 28, gx = bx + Math.round(((B.w || 186) - iw - 12 - tw) / 2); I.x = gx; I.y = by + 22; T.x = gx + iw + 12; T.y = by + 18; T.w = tw + 8; T.ta = 'left'; T.pad = 0; /* 絵と字をひとまとまりで、ボタンのまんなかに */ T.h = 64; T.text = GENRES[k].name; T.st = on ? 'body' : 'btn'; T.ts = GENRES[k].name.length > 3 ? 22 : 28;
     [B, I, T].forEach((x) => o.push(setOn(x, 'genre', k))); });
   setScreens('クエストを書く', 1470 + extra + 170);
   { // 難易度：★を1つずつタップするだけ（ボタンはなし）。紙の中に★だけ
