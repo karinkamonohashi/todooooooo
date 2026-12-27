@@ -1763,10 +1763,12 @@ function openTint() {
   };
 }
 
-/* ================= 記録の保管（パスキーでログイン） ================= */
+/* ================= 記録の保管（Google・パスキーでログイン） ================= */
 // ログインすると、島の記録を Cloudflare の倉庫にもしまう（worker/sync.js）。スマホを変えても、アプリを入れなおしても、もどせる
 // SM：この端末のメモ { tok：ログインのしるし, base：倉庫の記録の時刻（最後にそろえた時）, h：その時の記録のしるし（ハッシュ）, at：最後にしまった時刻 }
 // 「まだしまっていない変更がある」＝ いまの記録のしるしが h とちがう
+// ログインまわりの知らせ：島では吹き出しを開いて、かならず見えるようにする（say は、島では吹き出しを開かない）
+function tell(text, face, ms) { if (E.S.name !== 'ホーム') return say(text, face, ms); openTalk([L(text, face)]); refresh(); }
 const SYNC_KEY = 'todo.sync';
 // テスト版（/test/）も同じ鍵でログインできる。記録は、サーバーが別の倉庫に分ける（お試しの記録が本番の記録とまざらないように）
 const CAN_SYNC = /^https?:$/.test(location.protocol) &&
@@ -1827,39 +1829,79 @@ async function passkey(make) {
       const f = await api('/api/auth/reg-finish', { clientDataJSON: b64u(c.response.clientDataJSON), attestationObject: b64u(c.response.attestationObject), test: !!window.TODO_TEST });
       if (!f.ok) return fail('鍵を作れなかった。');
       SM = { tok: f.token, base: 0 }; smSave();
-      await syncPush(true); closeModal(); return say('ログインしたよ。', 'smile', 2000);
+      await syncPush(true); closeModal(); return tell('ログインしたよ。', 'smile', 2000);
     }
     const s = await api('/api/auth/login-start'); if (!s.ok) return fail('つながらなかった。');
     const c = await navigator.credentials.get({ publicKey: { challenge: unb64u(s.challenge), rpId: s.rpId, userVerification: 'preferred', timeout: 120000 } });
     const f = await api('/api/auth/login-finish', { id: c.id, clientDataJSON: b64u(c.response.clientDataJSON), authenticatorData: b64u(c.response.authenticatorData), signature: b64u(c.response.signature), test: !!window.TODO_TEST });
     if (!f.ok) return fail(f.status === 401 ? 'この鍵は登録されていない。\n「はじめて」から作れる。' : 'ログインできなかった。');
-    SM = { tok: f.token, base: 0 }; smSave();
-    const r = await api('/api/sync/get'); closeModal();
-    if (!r.state) { await syncPush(true); return say('ログインしたよ。', 'smile', 2000); }
-    if (!hasRecords()) { adopt(r); return say('おかえり。', 'smile', 2000); }
-    modal({ title: '記録が2つある', text: '残すほうを選ぶ。\n選ばなかった記録は消える。', buttons: [{ text: '保存してある記録', wide: true }, { text: 'この端末の記録', wide: true }], h: 700 });
-    modal.cur.done = (i) => { closeModal(); if (i === 0) adopt(r); else syncPush(true); };
+    await loggedIn(f.token);
   } catch (e) { closeModal(); /* 顔認証をやめた時など：なにも言わない */ }
 }
+// ログインできた：保存してある記録があれば、そろえる
+async function loggedIn(tok, more = {}) {
+  SM = { tok, base: 0, ...more }; smSave();
+  const r = await api('/api/sync/get'); closeModal();
+  if (!r.ok) return tell('つながらなかった。\nあとで自動でそろえるよ。', 'worry', 2400); // 保存してあるかが分からないので、この端末の記録で上書きしない
+  if (!r.state) { await syncPush(true); return tell('ログインしたよ。', 'smile', 2000); }
+  if (!hasRecords()) { adopt(r); return tell('おかえり。', 'smile', 2000); }
+  modal({ title: '記録が2つある', text: '残すほうを選ぶ。\n選ばなかった記録は消える。', buttons: [{ text: '保存してある記録', wide: true }, { text: 'この端末の記録', wide: true }], h: 700 });
+  modal.cur.done = (i) => { closeModal(); if (i === 0) adopt(r); else syncPush(true); };
+}
+// Google でログイン：Google の画面に行って、もどってくる。結果は、もどったあとに取りに行く（ホーム画面のアプリで、別の画面にもどった時も受け取れるように）
+const G_KEY = 'todo.glogin', GOOGLE = !!window.TODO_GOOGLE; let gBusy = false;
+async function googleLogin(link) {
+  modal({ title: link ? 'Googleとつなぐ' : 'ログイン', text: 'Googleを開いている…', h: 400 });
+  if (link && isDirty()) await syncPush();
+  const r = await api('/api/auth/g-start', { link: !!link, test: !!window.TODO_TEST });
+  if (!r.ok || !r.url) { closeModal(); return tell('つながらなかった。', 'worry', 2400); }
+  try { localStorage.setItem(G_KEY, JSON.stringify({ poll: r.poll, exp: Date.now() + 10 * 60e3 })); } catch (e) { closeModal(); return tell('この端末では使えなかった。', 'worry', 2400); }
+  location.href = r.url;
+}
+async function googleBack() {
+  let g = null; try { g = JSON.parse(localStorage.getItem(G_KEY)); } catch (e) {} if (!g || gBusy) return;
+  const end = () => { try { localStorage.removeItem(G_KEY); } catch (e) {} if (modal.cur && !modal.cur.buttons) closeModal(); };
+  if (!(g.exp > Date.now())) return end();
+  gBusy = true; const r = await api('/api/auth/g-finish', { poll: g.poll }); gBusy = false;
+  if (!r.ok) return; // つながらない時は、つぎに開いた時にまた
+  if (r.wait) { if (modal.cur && !modal.cur.buttons) closeModal(); return; } // まだ終わっていない（Google の画面から手でもどった時など）
+  end();
+  if (r.err) return r.err === 'cancel' ? undefined : tell(r.err === 'used' ? 'そのGoogleは、\n別の記録で使ってるみたい。' : 'Googleでログイン\nできなかった。', 'worry', 3200);
+  if (r.linked) { SM.g = 1; smSave(); return tell('Googleとつながったよ。', 'smile', 2400); }
+  if (r.token) await loggedIn(r.token, { g: 1 });
+}
+function openPasskey() {
+  modal({ title: 'パスキー', buttons: [{ text: 'はじめて', wide: true }, { text: '前にログインした', wide: true }, { text: 'やめる', wide: true, yellow: true }], h: 900 });
+  modal.cur.done = (i) => { if (i === 2) return closeModal(); passkey(i === 0); };
+}
 function openAccount() {
+  if (!SM.tok && GOOGLE) {
+    modal({ title: 'ログイン', text: '記録を、ほかの端末でも使える。', buttons: [{ text: 'Googleでログイン', wide: true }, { text: 'パスキーでログイン', wide: true }, { text: 'やめる', wide: true, yellow: true }], h: 900 });
+    modal.cur.done = (i) => { if (i === 2) return closeModal(); if (i === 0) googleLogin(); else openPasskey(); };
+    return;
+  }
   if (!SM.tok) {
     modal({ title: 'ログイン', text: '記録を、ほかの端末でも使える。', buttons: [{ text: 'はじめて', wide: true }, { text: '前にログインした', wide: true }, { text: 'やめる', wide: true, yellow: true }], h: 900 });
     modal.cur.done = (i) => { if (i === 2) return closeModal(); passkey(i === 0); };
     return;
   }
+  const canLink = GOOGLE && !SM.g; // パスキーで入っている人が、同じ記録に Google でも入れるようにする
   const at = SM.at ? new Date(SM.at) : null, when = at ? `${at.getMonth() + 1}/${at.getDate()} ${p2(at.getHours())}:${p2(at.getMinutes())}` : 'まだ';
-  modal({ title: 'ログイン中', text: `最後の保存　${when}${isDirty() ? '\n保存していない変更あり' : ''}`, buttons: [{ text: '今すぐ保存', wide: true }, { text: 'ログアウト', wide: true, red: true }, { text: '閉じる', wide: true, yellow: true }], h: 900 });
+  modal({ title: 'ログイン中', text: `最後の保存　${when}${isDirty() ? '\n保存していない変更あり' : ''}`, buttons: [{ text: '今すぐ保存', wide: true }, ...(canLink ? [{ text: 'Googleとつなぐ', wide: true }] : []), { text: 'ログアウト', wide: true, red: true }, { text: '閉じる', wide: true, yellow: true }], h: 900 });
   modal.cur.done = async (i) => {
-    if (i === 0) { const ok = await syncPush(); closeModal(); return ok ? openAccount() : say('つながらなかった。\nあとで自動で保存するよ。', 'worry', 2400); }
+    if (canLink && i > 0) { if (i === 1) return googleLogin(true); i--; }
+    if (i === 0) { const ok = await syncPush(); closeModal(); return ok ? openAccount() : tell('つながらなかった。\nあとで自動で保存するよ。', 'worry', 2400); }
     if (i === 1) { closeModal(); modal({ title: 'ログアウト', text: '記録は消えない。', buttons: [{ text: 'ログアウト', red: true }, { text: 'やめる' }], h: 600 });
       modal.cur.done = async (j) => { closeModal(); if (j !== 0) return; if (isDirty()) await syncPush(); await api('/api/auth/logout'); SM = {}; smSave(); refresh(); }; return; }
     closeModal();
   };
 }
+document.addEventListener('visibilitychange', () => { if (!document.hidden) googleBack(); }); // ログインの結果を取りに行く
+addEventListener('pageshow', (e) => { if (e.persisted) googleBack(); }); // Google の画面から「もどる」で帰ってきた時
 document.addEventListener('visibilitychange', () => { if (!SM.tok) return; if (document.hidden) { if (isDirty()) syncPush(); } else syncPull(); }); // 閉じる時にしまう・開いた時にそろえる
 
 /* ================= つなぐ ================= */
-load(); try { openClean = !!SM.tok && fnv(localStorage.getItem(LS) || '') === SM.h; } catch (e) {} rollover(); st.quests.forEach((q) => { if (!q.created) q.created = st.today; }); st.opens = st.openDay === st.today ? (st.opens || 0) + 1 : 1; st.openDay = st.today; save(); if (SM.tok) setTimeout(syncPull, 800); // 開いただけ（日付の切りかえなど）の変更は、ほかの端末の記録より弱い
+load(); try { openClean = !!SM.tok && fnv(localStorage.getItem(LS) || '') === SM.h; } catch (e) {} rollover(); st.quests.forEach((q) => { if (!q.created) q.created = st.today; }); st.opens = st.openDay === st.today ? (st.opens || 0) + 1 : 1; st.openDay = st.today; save(); if (SM.tok) setTimeout(syncPull, 800); if (CAN_SYNC) setTimeout(googleBack, 1200); // 開いただけ（日付の切りかえなど）の変更は、ほかの端末の記録より弱い
 window.ISE_APP = {
   peace: true,
   // 広い画面で、縦にどれだけ見せるか（小さいほど大きく映る。スマホの1画面は1688）。中身が画面いっぱいになるように、ページごとに決める

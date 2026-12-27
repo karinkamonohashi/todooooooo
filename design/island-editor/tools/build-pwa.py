@@ -7,7 +7,7 @@
 
 使い方：python3 tools/build-pwa.py  → ../../dist-pwa/ ができる
 """
-import json, shutil, hashlib, pathlib
+import json, re, shutil, hashlib, pathlib
 try:
     from PIL import Image  # アイコンを作りなおすときだけ使う（Cloudflare の組み立てでは、しまってある pwa/ のアイコンを使う）
 except ImportError:
@@ -16,6 +16,8 @@ except ImportError:
 SRC = pathlib.Path(__file__).resolve().parent.parent
 OUT = SRC.parent.parent / 'dist-pwa'
 NAME, SHORT, BG = '冒険日誌 Todooo', '冒険日誌', '#241a14'  # BG は起動画面・島のまわりと同じ色
+# クライアントIDが入っている時だけ「Googleでログイン」を出す
+GOOGLE = bool(re.search(r'"GOOGLE_CLIENT_ID":\s*"[^"]+"', (pathlib.Path(__file__).resolve().parents[3] / 'wrangler.jsonc').read_text(encoding='utf-8')))
 PROD = True  # 本番（/）。お試し用のボタンとデモの時計は出さない。テスト版は /test/ に別に作る（下の 6）
 
 if OUT.exists():
@@ -87,6 +89,7 @@ self.addEventListener('install', (e) => {{ e.waitUntil(caches.open(V).then((c) =
 self.addEventListener('activate', (e) => {{ e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); }});
 self.addEventListener('fetch', (e) => {{
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
+  if (u.pathname.startsWith('/api/')) return; // ログインの行き帰りは、そのまま通す
   if (e.request.headers.has('range')) return; // 音楽は、そのまま流す
   const keep = (r) => {{ if (r.ok && !u.pathname.includes('/music/')) {{ const c = r.clone(); caches.open(V).then((ca) => ca.put(e.request, c)); }} return r; }};
   // 画面のしくみ（ページ・プログラム）は、つながっていれば毎回いちばん新しいものを取りにいく。つながらない・遅い時だけ、しまっておいた物
@@ -117,7 +120,7 @@ head = f"""<!doctype html>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 {LAUNCH}
-<script>window.TODO_PROD = {1 if PROD else 0}; window.TODO_VER = '{ver[:6]}'; window.TODO_ART = {json.dumps(ART)};</script>
+<script>window.TODO_PROD = {1 if PROD else 0}; window.TODO_VER = '{ver[:6]}'; window.TODO_GOOGLE = {int(GOOGLE)}; window.TODO_ART = {json.dumps(ART)};</script>
 <style>html, body {{ background: {BG}; overscroll-behavior: none; }} canvas {{ -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }}</style>
 </head>
 <body>

@@ -1,4 +1,5 @@
-// 冒険日誌：ログイン（パスキー）と、記録の保管
+// 冒険日誌：ログイン（Google・パスキー）と、記録の保管
+// - Google：サーバーが Google に直接たしかめる（認可コード＋PKCE）。もらうのは「だれか」を表す番号だけで、名前もメールも受け取らない
 // - パスキー：iPhone の顔認証などでログイン。パスワードもメールもいらない
 // - 保管場所：Cloudflare の Durable Objects（このアプリ専用の小さな倉庫）。管理画面での準備はいらない
 //   ・"auth" という倉庫：パスキーの鍵（公開鍵）・ログイン中のしるし・使い捨ての合図（challenge）
@@ -13,7 +14,21 @@ export class Store extends DurableObject {
   async put(k, v) { await this.ctx.storage.put(k, v); }
   async del(k) { await this.ctx.storage.delete(k); }
   async take(k) { const v = (await this.ctx.storage.get(k)) ?? null; if (v !== null) await this.ctx.storage.delete(k); return v; }
+  // すぐ要らなくなる物（合図など。exp つき）：しまっておき、期限が切れたらまとめて捨てる
+  async putTmp(k, v) { await this.ctx.storage.put(k, v); if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + SWEEP); }
+  async alarm() {
+    let left = false;
+    for (const prefix of ['ch:', 'g:', 'gp:']) {
+      const m = await this.ctx.storage.list({ prefix, limit: 1000 }), old = [...m].filter(([, v]) => !(v && v.exp > Date.now())).map(([k]) => k);
+      for (let i = 0; i < old.length; i += 128) await this.ctx.storage.delete(old.slice(i, i + 128));
+      if (m.size > old.length || m.size === 1000) left = true;
+    }
+    if (left) await this.ctx.storage.setAlarm(Date.now() + SWEEP);
+  }
+  // Google の番号 → この人（uid）。はじめてなら uid をひもづける。もう別の人のものなら、そのまま返す（上書きしない）
+  async claim(k, uid) { const cur = await this.ctx.storage.get(k); if (cur) return cur.uid; await this.ctx.storage.put(k, { uid, at: Date.now() }); return uid; }
 }
+const SWEEP = 10 * 60e3;
 const box = (env, name) => env.STORE.get(env.STORE.idFromName(name));
 
 // ── 小さな道具 ──
@@ -84,11 +99,61 @@ async function newSession(env, uid, test) {
   return tok;
 }
 // ログイン中の人の、記録の倉庫（ログインしていなければ null）
-async function myBox(env, req) {
+async function myBox(env, req) { const s = await mySession(env, req); return s ? box(env, (s.test ? 'ut:' : 'u:') + s.uid) : null; }
+async function mySession(env, req) {
   const tok = (req.headers.get('authorization') || '').replace(/^Bearer\s+/i, '');
   if (!tok || tok.length > 100) return null;
   const s = await box(env, 'auth').get('s:' + b64u(await sha(enc.encode(tok))));
-  return s ? box(env, (s.test ? 'ut:' : 'u:') + s.uid) : null;
+  return s;
+}
+
+// ── Google でログイン ──
+// ① g-start：Google に行く先を作る。合言葉を3つ用意する
+//    state（行きと帰りをつなぐ）・cookie（始めたブラウザだけが終えられる。人に送りつけて横取りするのを防ぐ）・poll（結果を受け取るのは始めたアプリだけ）
+// ② Google から g-callback に戻る：Google に直接たしかめて、結果を poll の場所に置き、アプリに戻す
+// ③ g-finish：アプリが poll を見せて、ログインのしるしを受け取る（1回だけ）
+const G_AUTH = 'https://accounts.google.com/o/oauth2/v2/auth', G_TOKEN = 'https://oauth2.googleapis.com/token', G_COOKIE = '__Host-g';
+const gOn = (env) => !!(env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET && env.STORE);
+const hash = async (s) => b64u(await sha(enc.encode(s)));
+const gCookie = (v, age) => `${G_COOKIE}=${v}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${age}`;
+
+async function googleStart(env, req, d, origin) {
+  if (!gOn(env)) return [{ error: 'google off' }, 503];
+  if (req.headers.get('origin') !== origin) return [{ error: 'origin' }, 403];
+  let link = null; if (d.link === true) { const s = await mySession(env, req); if (!s) return [{ error: 'login' }, 401]; link = s.uid; }
+  const state = b64u(rand(32)), ck = b64u(rand(32)), poll = b64u(rand(32)), nonce = b64u(rand(16)), ver = b64u(rand(32)), ph = await hash(poll);
+  await box(env, 'auth').putTmp('g:' + (await hash(state)), { ck: await hash(ck), ph, nonce, ver, link, test: d.test === true, exp: Date.now() + 10 * 60e3 });
+  const q = new URLSearchParams({ client_id: env.GOOGLE_CLIENT_ID, redirect_uri: origin + '/api/auth/g-callback', response_type: 'code', scope: 'openid', state, nonce, code_challenge: await hash(ver), code_challenge_method: 'S256', prompt: 'select_account' });
+  return [{ url: G_AUTH + '?' + q, poll }, 200, { 'set-cookie': gCookie(ck, 600) }];
+}
+const gPage = (t, home) => new Response(`<!doctype html><html lang="ja"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>冒険日誌</title><body style="margin:0;min-height:100vh;display:grid;place-content:center;gap:20px;text-align:center;background:#3b2a20;color:#f3e7c4;font:18px/1.8 sans-serif"><p style="margin:0">${t}</p><a href="${home}" style="color:#7dd5bc">もどる</a></body></html>`,
+  { status: 400, headers: { 'content-type': 'text/html; charset=utf-8', 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'set-cookie': gCookie('', 0) } });
+
+export async function googleCallback(req, env) {
+  const url = new URL(req.url), origin = url.origin; if (!gOn(env)) return gPage('いまは使えない。', '/');
+  const auth = box(env, 'auth'), state = url.searchParams.get('state') || '', g = state.length < 100 ? await auth.take('g:' + (await hash(state))) : null; // 使い捨て
+  if (!g || g.exp < Date.now()) return gPage('時間が切れた。<br>もう一度ためしてね。', '/');
+  const home = g.test ? '/test/' : '/', ck = ((req.headers.get('cookie') || '').match(/(?:^|;\s*)__Host-g=([\w-]+)/) || [])[1] || '';
+  if (!ck || (await hash(ck)) !== g.ck) return gPage('ログインを始めた画面と、ちがう画面に戻った。<br>アプリにもどって、もう一度ためしてね。', home);
+  const done = async (v) => { await auth.putTmp('gp:' + g.ph, { ...v, exp: Date.now() + 10 * 60e3 }); return new Response(null, { status: 302, headers: { location: home, 'cache-control': 'no-store', 'referrer-policy': 'no-referrer', 'set-cookie': gCookie('', 0) } }); };
+  const code = url.searchParams.get('code'); if (!code) return done({ err: 'cancel' }); // Google の画面でやめた
+  try {
+    const r = await fetch(env.GOOGLE_TOKEN_URL || G_TOKEN, { method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, signal: AbortSignal.timeout(10000),
+      body: new URLSearchParams({ code, client_id: env.GOOGLE_CLIENT_ID, client_secret: env.GOOGLE_CLIENT_SECRET, redirect_uri: origin + '/api/auth/g-callback', grant_type: 'authorization_code', code_verifier: g.ver }) });
+    const t = await r.json(); if (!r.ok || !t.id_token) { console.error('google token', r.status, t && t.error); return done({ err: 'google' }); }
+    // この札は Google から https で直接もらったもの。中身が、このアプリあて・今回の分・期限内かを確かめる
+    const c = JSON.parse(new TextDecoder().decode(unb64u(String(t.id_token).split('.')[1])));
+    if (!['https://accounts.google.com', 'accounts.google.com'].includes(c.iss) || c.aud !== env.GOOGLE_CLIENT_ID || c.nonce !== g.nonce || !(c.exp * 1000 > Date.now()) || typeof c.sub !== 'string' || !c.sub) { console.error('google claims'); return done({ err: 'google' }); }
+    const uid = await auth.claim('gid:' + (await hash('google:' + c.sub)), g.link || b64u(rand(16)));
+    if (g.link && uid !== g.link) return done({ err: 'used' }); // この Google は、別の記録で使っている
+    return done(g.link ? { linked: true } : { uid, test: g.test });
+  } catch (e) { console.error('google', e && e.name); return done({ err: 'google' }); }
+}
+async function googleFinish(env, d) {
+  const k = 'gp:' + (await hash(String(d.poll || '').slice(0, 100))), auth = box(env, 'auth'), v = await auth.take(k); // 1回だけ
+  if (!v || v.exp < Date.now()) return [{ wait: true }, 200];
+  if (v.err) return [{ err: v.err }, 200]; if (v.linked) return [{ linked: true }, 200];
+  return [{ token: await newSession(env, v.uid, v.test) }, 200];
 }
 
 const MAX_STATE = 1_500_000; // 島の記録は 1.5MB まで（ふつうはずっと小さい）
@@ -101,10 +166,12 @@ export async function handleSync(path, req, env, json) {
   let d = {}; if (raw) { try { d = JSON.parse(raw); } catch (e) { return json({ error: 'bad json' }, 400); } }
   const auth = box(env, 'auth');
   try {
+    if (path === '/api/auth/g-start') return json(...(await googleStart(env, req, d, origin)));
+    if (path === '/api/auth/g-finish') return json(...(await googleFinish(env, d)));
     // パスキーを作る：合図を出す
     if (path === '/api/auth/reg-start') {
       const ch = b64u(rand(32)), uid = b64u(rand(16));
-      await auth.put('ch:' + ch, { type: 'webauthn.create', uid, exp: Date.now() + 5 * 60e3 });
+      await auth.putTmp('ch:' + ch, { type: 'webauthn.create', uid, exp: Date.now() + 5 * 60e3 });
       return json({ challenge: ch, uid, rpId: host });
     }
     // パスキーを作る：できた鍵をしまう
@@ -122,7 +189,7 @@ export async function handleSync(path, req, env, json) {
     // ログイン：合図を出す
     if (path === '/api/auth/login-start') {
       const ch = b64u(rand(32));
-      await auth.put('ch:' + ch, { type: 'webauthn.get', exp: Date.now() + 5 * 60e3 });
+      await auth.putTmp('ch:' + ch, { type: 'webauthn.get', exp: Date.now() + 5 * 60e3 });
       return json({ challenge: ch, rpId: host });
     }
     // ログイン：署名を確かめる
