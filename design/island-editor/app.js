@@ -132,7 +132,7 @@ function wrap(s, n, max) {
 /* ================= 日付が変わったとき ================= */
 function rollover() {
   const t = todayKey(); if (st.today === t) return false;
-  const prev = st.today;
+  const prev = st.today; delete st.undo;
   if (!st.start) st.start = t;
   if (prev) {
     const newWeek = weekOf(prev) !== weekOf(t);
@@ -502,7 +502,7 @@ function workHome(pawn, house) { const hb = E.box(house); pawn.home = [Math.roun
 function talkBub(wx, wy, on) { const p = E.w2s(wx, wy), z = E.w2s(wx + 100, wy).x - p.x > 0 ? (E.w2s(wx + 100, wy).x - p.x) / 100 : 1, x = p.x - 3 * z, y = p.y - 34 * z; // 「!」はアプリの字（ほかの「!」と同じ）
   return [setOn(mk('ui-talk', x, y, { s: z, uid: 'newsBang', fx: 'bob', ph: 'nb' }), on), setOn(TXT(x, y + 4 * z, 40 * z, 26 * z, '!', { ts: 52, tsDone: 1, tc: '#b83a2e', pad: 0, uid: 'newsBangT', fx: 'bob', ph: 'nb' }), on)]; }
 const resting = () => !!st.restDays[st.today];
-function openTalk(lines, who = '') { talkWho = who; homeLines = lines; homeI = 0; homeOpen = true; keepOpen(); }
+function openTalk(lines, who = '') { clearTimeout(bubT); BUB = []; talkWho = who; homeLines = lines; homeI = 0; homeOpen = true; keepOpen(); }
 function keepOpen() { clearTimeout(homeT); homeT = setTimeout(() => { homeOpen = false; if (E.S.name === 'ホーム') refresh(); }, 15000); }
 function closeTalk() { clearTimeout(homeT); homeOpen = false; homeLines = []; }
 function nextLines() {
@@ -582,17 +582,41 @@ function inboxLines(ib) {
   if (ib.k === 'gold') return [L(ib.t, 'wow')];
   return greet();
 }
-// 広い画面の島：左のあいた海に、今日のクエスト（受注中の先頭6件）。押すとその紙がひらく
+// 広い画面の島：左のあいた海に、今日のチェックリスト（6行まで）。箱を押すとその場でクリア、もう一度押すと元にもどる。題を押すとその紙がひらく
+// 並びは島を開いた時に決める（まだ→済み）。開いているあいだは動かさない
+let hqOrd = null, hqT0 = 0; // hqOrd：{ day, ids }
+function hqRows() {
+  const open = boardList('today'), rows = new Map(open.map((q) => [q.id, { id: q.id, q }]));
+  logsOn(st.today).forEach((l) => { const e = undoOf(l.id), q = st.quests.find((x) => x.id === l.qid); if (!q || q.done) rows.set(l.qid, { id: l.qid, lg: l, q: (e && e.q) || { due: DUE[l.due] ? l.due : 'today', date: l.on, by: l.by }, title: l.title }); });
+  if (!hqOrd || hqOrd.day !== st.today) hqOrd = { day: st.today, ids: [] };
+  hqOrd.ids.forEach((id) => { const q = !rows.has(id) && st.quests.find((x) => x.id === id && !x.done); if (q) rows.set(id, { id, q }); }); // かばんの物などを元にもどした時も、行は残す
+  hqOrd.ids.push(...[...rows.values()].filter((r) => !hqOrd.ids.includes(r.id)).sort((a, b) => !!a.lg - !!b.lg).map((r) => r.id));
+  return hqOrd.ids.map((id) => rows.get(id)).filter(Boolean);
+}
 function homeQuests() {
-  const list = boardList('today'), room = E.ox - 190; if (room < 440 || !list.length || resting()) return []; // 島の左はしは -100 あたり
-  const N = 6, show = list.slice(0, N), more = list.length - show.length, x = 50 - E.ox, y = 236, w = Math.min(600, room), RH = 74, DW = 132;
-  const o = [mk('ui-paper', x, y, { w, h: 114 + show.length * RH + (more ? 58 : 0) + 34, uid: 'hq' }), setOn(TXT(x + 42, y + 40, w - 84, 56, '受注中', { st: 'h2', ts: 32, ta: 'left', pad: 0, uid: 'hqT' }), 'go', '掲示板')];
-  show.forEach((q, i) => { const ry = y + 114 + i * RH, tap = (z) => setOn(z, 'card', q.id);
-    o.push(tap(TXT(x + 24, ry, w - 48, RH, ' ', { uid: 'hqR' + i })), tap(gIco(q.genre, x + 40, ry + 13, 0.75, { uid: 'hqI' + i })));
-    o.push(tap(TXT(x + 104, ry + 10, w - 104 - DW - 40, 54, wrap(q.title, (w - 104 - DW - 44) / 28, 1), { st: 'body', ts: 28, ta: 'left', pad: 0, uid: 'hqN' + i })));
-    o.push(tap(TXT(x + w - DW - 34, ry + 10, DW, 54, ribbonOf(q), { st: 'small', ts: 24, pad: 0, tc: isDark(q) ? '#b83a2e' : '#7a6450', uid: 'hqD' + i }))); });
-  if (more) o.push(setOn(TXT(x + 42, y + 112 + show.length * RH, w - 84, 54, `ほか${more}枚`, { st: 'small', ts: 26, ta: 'left', pad: 0, uid: 'hqM' }), 'go', '掲示板'));
+  const room = E.ox - 190; if (room < 440 || resting()) return []; const all = hqRows(); if (!all.length) return []; // 島の左はしは -100 あたり
+  const N = 6, show = all.slice(0, N), more = all.length - show.length, x = 50 - E.ox, y = 236, w = Math.min(600, room), RH = 88, DW = 132, L0 = x + 42, R0 = x + w - 42, Y0 = y + 128, CK = 100, TX = L0 + 76, TW = R0 - DW - 12 - TX;
+  const o = [mk('ui-paper', x, y, { w, h: Y0 - y + show.length * RH + (more ? 58 : 0) + 40, uid: 'hq' }), setOn(TXT(L0, y + 48, 220, 64, '受注中', { st: 'h2', ts: 32, ta: 'left', pad: 0, uid: 'hqT' }), 'go', '掲示板'),
+    setOn(mk('ui2-btn3-blue', R0 - 116, y + 44, { w: 116, h: 72, text: '書く', st: 'btn', ts: 28, pad: 0, uid: 'hqW' }), 'write')];
+  show.forEach((r, i) => { const ry = Y0 + i * RH, done = !!r.lg, a = done ? 0.45 : 1, tap = (z) => (done ? z : setOn(z, 'card', r.id)), box = (z) => (done && !undoOf(r.lg.id) ? z : setOn(z, 'check', r.id));
+    if (i) o.push(TXT(L0, ry - 1, R0 - L0, 2, ' ', { dim: 'rgba(122,100,80,.22)', uid: 'hqL' + i }));
+    o.push(box(TXT(x + 14, ry, CK, RH, ' ', { uid: 'hqB' + i })), tap(TXT(x + 14 + CK, ry, w - 28 - CK, RH, ' ', { uid: 'hqR' + i })));
+    if (done) o.push(box(mk('ui-tbtn-square-blue', L0 - 4, ry + 12, { text: '✓', ts: 40, tc: '#fff', pad: 0, uid: 'hqC' + i })));
+    else [[4, 0, 48, 56, '#7a6450'], [0, 4, 56, 48, '#7a6450'], [5, 5, 46, 46, '#fffaf0']].forEach(([dx, dy, bw, bh, c], k) => o.push(box(TXT(L0 + dx, ry + 16 + dy, bw, bh, ' ', { dim: c, uid: 'hqE' + i + k })))); // 空の箱：こげ茶のふちに明るい中（かどは1段けずる）
+    o.push(tap(TXT(TX, ry + 17, TW, 54, wrap(r.title || r.q.title, TW / 28, 1), { st: 'body', ts: 28, ta: 'left', pad: 0, alpha: a, uid: 'hqN' + i })));
+    o.push(tap(TXT(R0 - DW, ry + 17, DW, 54, ribbonOf(r.q), { st: 'small', ts: 24, pad: 0, alpha: a, tc: isDark(r.q) ? '#b83a2e' : '#7a6450', uid: 'hqD' + i }))); });
+  if (more) o.push(setOn(TXT(L0, Y0 + show.length * RH + 2, R0 - L0, 54, `ほか${more}枚`, { st: 'small', ts: 26, ta: 'left', pad: 0, uid: 'hqM' }), 'go', '掲示板'));
   return o;
+}
+// 箱を押した：まだ→クリア、済み→元にもどす。続けて押しても1回だけ
+function checkQuest(id) {
+  if (rollover()) return refresh(); const T = performance.now(); if (T - hqT0 < 400) return; hqT0 = T;
+  const r = hqRows().find((x) => x.id === id); if (!r) return; const i = hqOrd.ids.filter((k) => hqRows().some((x) => x.id === k)).indexOf(id);
+  clearTimeout(bubT); BUB = [];
+  if (r.lg) { undoClear(r.lg.id); return refresh(); }
+  const c = { qid: id, title: r.q.title, genre: r.q.genre }; settle(c, r.q.star); save(); refresh();
+  anim('hqC' + i, { sc: [0.6, 1] }, 180); ['hqN', 'hqD'].forEach((u) => anim(u + i, { alpha: [1, 0.45] }, 180));
+  if (c.loot || c.extra) bubble([lootLine(c), c.extra].filter(Boolean).join('\n'), c.extra ? 'shy' : 'smile', c.extra ? 3400 : 2400, 1130 + VHT() - PH);
 }
 function buildHome() {
   let o = from('ホーム'); const d = homeOpen ? homeLines[Math.min(homeI, homeLines.length - 1)] : null;
@@ -1159,7 +1183,9 @@ function buildShop() {
 let OV = [], BUB = [], bubT = 0;
 function say(text, face = 'smile', ms = 2600) {
   if (E.S.name === 'ホーム') { homeLines = [L(text, face)]; homeI = 0; refresh(); return; }
-  const y = VHT() - 230;
+  bubble(text, face, ms, VHT() - 230);
+}
+function bubble(text, face, ms, y) {
   BUB = [mk(FACE[face] || FACE.smile, 24, y - 10, { s: 0.62, fix: 1, uid: 'bubA' }), mk('ui-paper', 190, y, { w: 560, h: 170, text, st: 'body', ts: 30, fix: 1, uid: 'bubP', hand: 1 })];
   BUB.forEach((o) => anim(o.uid, { dy: [40, 0], alpha: [0, 1] }, 260));
   clearTimeout(bubT); bubT = setTimeout(() => { BUB.forEach((o) => anim(o.uid, { alpha: [1, 0] }, 300)); setTimeout(() => { BUB = []; refresh(); }, 320); }, ms);
@@ -1329,7 +1355,7 @@ function fontGate() {
   const least = new Promise((r) => setTimeout(r, Math.max(0, 1600 - performance.now()))); // 起動画面は1.6秒ほど見せる（一瞬で消えると、チカッとして落ち着かない）
   Promise.all([Promise.race([first, new Promise((r) => setTimeout(r, 2500))]), least]).then(() => requestAnimationFrame(show));
 }
-function go(name, opts = {}) { hideInput(); OV = []; BUB = []; clearTimeout(bubT); E.go(name); refresh(); if (opts.scroll) E.scroll = opts.scroll; } 
+function go(name, opts = {}) { hideInput(); OV = []; BUB = []; clearTimeout(bubT); hqOrd = null; E.go(name); refresh(); if (opts.scroll) E.scroll = opts.scroll; } 
 
 /* ================= 押したとき ================= */
 function topOn(under) { for (let i = under.length - 1; i >= 0; i--) if (under[i].on) return under[i]; return null; }
@@ -1366,32 +1392,55 @@ function clearQuest() {
   setTimeout(() => { E.S.objs.forEach((o) => !o.fix && anim(o.uid, { alpha: [1, 0] }, 260)); anim('stamp', { alpha: [1, 0] }, 260); }, 700);
   setTimeout(() => {
     clr = { qid: q.id, title: q.title, genre: q.genre, star: q.star, chosen: false }; feel(q.star); // 書いたときの★のまま
-    const lt = clr.loot ? `${RES[clr.loot.r].name}を${clr.loot.n > 1 ? clr.loot.n + 'こ' : ''}ひろったよ。` : 'おつかれさま。';
+    const lt = lootLine(clr) || 'おつかれさま。';
     go('掲示板'); say(clr.extra ? lt + '\n' + clr.extra : lt, clr.extra ? 'shy' : 'smile', clr.extra ? 3400 : 2400);
   }, 980);
 }
+const lootLine = (c) => (c.loot ? `${RES[c.loot.r].name}を${c.loot.n > 1 ? c.loot.n + 'こ' : ''}ひろったよ。` : '');
 const REST_DONE = ['ボクも寝てた。', 'おかえり。', 'お茶、いれるとこ。'];
 function feel(s) {
   if (!clr) return;
   if (clr.chosen) { // 選びなおし：★と言葉だけ変える（拾い物はそのまま）
     clr.base = s; clr.star = s; const lg = st.log.find((l) => l.id === clr.logId); if (lg) lg.star = s; const cq = (st.cleared || []).find((c) => c.title === clr.title); if (cq) cq.star = s; const [ln, f] = reaction(s); clr.line = ln; clr.face = f; return refresh();
   }
-  const q = st.quests.find((x) => x.id === clr.qid), t = st.today;
-  clr.chosen = true; clr.base = s; clr.star = s;
+  settle(clr, s); save(); refresh();
+}
+// クリアの中身（紙からも、島のチェックリストからも同じ）。c：{ qid, title, genre }。元にもどす時のために、変える前の値を今日のあいだ st.undo に残す
+function settle(c, s) {
+  const q = st.quests.find((x) => x.id === c.qid), t = st.today;
+  c.chosen = true; c.base = s; c.star = s;
+  const u = { q: q && { ...q }, i: st.quests.indexOf(q), miss: st.miss, genre: st.lastGenre };
   // 拾い物：相棒の気分しだい（★ではあまり増えない）。3回つづけて空なら、次は必ず
-  const mood = st.mood[t] || 'so'; clr.mood = mood;
+  const mood = st.mood[t] || 'so'; c.mood = mood;
   let n = 0; if (st.miss >= 3 || Math.random() < MOODS[mood].p) { n = 1; if (mood === 'good' && Math.random() < 0.25) n++; if (s >= 6 && Math.random() < 0.3) n++; }
   st.miss = n ? 0 : st.miss + 1;
-  const r = GENRES[clr.genre].res; if (n) { st.res[r] += n; clr.loot = { r, n }; } else clr.loot = null;
-  const rest = clr.genre === 'rest'; clr.bond = rest ? 2 : s; st.bond += clr.bond;
-  const lg = { id: rid(), date: t, at: Math.round(hourF() * 10) / 10, on: q && q.due === 'date' ? q.date : t, qid: clr.qid, title: clr.title, genre: clr.genre, star: s, loot: clr.loot, due: q ? q.due : '', rep: !!(q && q.repeat), ...(q && q.due === 'by' ? { by: q.by } : {}) }; st.log.push(lg); clr.logId = lg.id; (st.cleared = st.cleared || []).push({ title: clr.title, genre: clr.genre, star: s });
-  if (!rest) st.starsUsed.push(s); st.lastGenre = clr.genre;
+  const r = GENRES[c.genre].res; if (n) { st.res[r] += n; c.loot = { r, n }; } else c.loot = null;
+  const rest = c.genre === 'rest'; c.bond = rest ? 2 : s; st.bond += c.bond;
+  const lg = { id: rid(), date: t, at: Math.round(hourF() * 10) / 10, on: q && q.due === 'date' ? q.date : t, qid: c.qid, title: c.title, genre: c.genre, star: s, loot: c.loot, due: q ? q.due : '', rep: !!(q && q.repeat), ...(q && q.due === 'by' ? { by: q.by } : {}) }; st.log.push(lg); c.logId = u.id = lg.id; (st.cleared = st.cleared || []).push({ id: lg.id, title: c.title, genre: c.genre, star: s });
+  if (!rest) st.starsUsed.push(s); st.lastGenre = c.genre;
   if (q) { if (q.repeat) { q.done = true; q.later = false; } else st.quests = st.quests.filter((x) => x !== q); }
-  const [ln, f] = rest ? [pick(REST_DONE), 'calm'] : reaction(s, q); clr.line = ln; clr.face = f; clr.extra = '';
+  const [ln, f] = rest ? [pick(REST_DONE), 'calm'] : reaction(s, q); c.line = ln; c.face = f; c.extra = '';
   // たくさんがんばった日・★8が続いたら：今日はもう十分 ＋ おやすみ券
-  const y = st.days[st.days.length - 2], streak8 = s >= 8 && y && logsOn(y).some((l) => l.star >= 8);
-  if ((dayTotal(t) >= 16 || streak8) && st.ticketDay !== t) { st.tickets++; st.ticketDay = t; clr.extra = 'これ、おやすみ券。\n使うかは、まかせる。'; clr.face = 'shy'; }
-  save(); refresh();
+  if (enough(t) && st.ticketDay !== t) { u.tk = { day: st.ticketDay }; st.tickets++; st.ticketDay = t; c.extra = 'これ、おやすみ券。\n使うかは、まかせる。'; c.face = 'shy'; }
+  if (q) (st.undo = st.undo || []).push(u);
+}
+const enough = (t) => { const y = st.days[st.days.length - 2]; return dayTotal(t) >= 16 || (logsOn(t).some((l) => l.star >= 8) && !!y && logsOn(y).some((l) => l.star >= 8)); };
+const undoOf = (id) => (st.undo || []).find((u) => u.id === id);
+// クリアを元にもどす。あとからほかのクエストをクリアしていても、これだけを抜いたのと同じ形にする
+function undoClear(id) {
+  const U = st.undo || [], k = U.findIndex((u) => u.id === id), lg = st.log.find((l) => l.id === id); if (k < 0 || !lg) return;
+  const u = U[k], after = U.slice(k + 1), has = (x) => st.log.find((l) => l.id === x.id); U.splice(k, 1); if (!U.length) delete st.undo;
+  st.log = st.log.filter((l) => l !== lg); if (st.cleared) st.cleared = st.cleared.filter((c) => c.id !== id);
+  if (lg.loot) st.res[lg.loot.r] = Math.max(0, st.res[lg.loot.r] - lg.loot.n); // もう使っていたら、0まで
+  st.bond = Math.max(0, st.bond - (lg.genre === 'rest' ? 2 : lg.star));
+  if (lg.genre !== 'rest') { const i = st.starsUsed.lastIndexOf(lg.star); if (i >= 0) st.starsUsed.splice(i, 1); }
+  let m = u.miss; after.forEach((e) => { e.miss = m; m = has(e) && has(e).loot ? 0 : m + 1; }); st.miss = m;
+  if (after.length) after[0].genre = u.genre; else if (st.lastGenre === lg.genre) st.lastGenre = u.genre;
+  if (u.tk) { if (after.length && enough(st.today)) after[0].tk = u.tk; else if (st.tickets > 0) { st.tickets--; st.ticketDay = u.tk.day; } } // 券をもう使っていたら、そのまま（2枚目は出さない）
+  const q = st.quests.find((x) => x.id === lg.qid);
+  if (q) { q.done = u.q.done; q.later = u.q.later; ['done', 'later'].forEach((p) => q[p] === undefined && delete q[p]); }
+  else { let i = u.i; after.forEach((e) => { if (e.q.repeat) return; if (e.i < i) i--; else e.i++; }); st.quests.splice(i, 0, { ...u.q }); }
+  save();
 }
 function post() {
   if (!draft.title) { say('何をするか、まだ書いてない。', 'smile', 2200); return; }
@@ -1449,7 +1498,7 @@ function setDue(d, k) {
   else { d.due = 'week'; d.repeat = true; d.days = pd && pd.length ? pd : [todayWd()]; }
 }
 const ACT = {
-  noop() {},
+  noop() {}, check: checkQuest,
   go(p) { if (p === 'クエストを書く') newDraft(); go(p); },
   talk, house: houseTalk, gob: gobTalk, music() { st.music = !st.music; save(); Music.set(st.music); refresh(); },
   settings() { openSettings(); },
