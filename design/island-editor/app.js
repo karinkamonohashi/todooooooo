@@ -593,9 +593,8 @@ function hqRows() {
 }
 function homeQuests() {
   const room = E.ox - 190; if (room < 440 || resting()) return []; const all = hqRows(); if (!all.length) return []; // 島の左はしは -100 あたり
-  const N = 6, show = all.slice(0, N), more = all.length - show.length, x = 50 - E.ox, y = 236, w = Math.min(600, room), RH = 88, DW = 132, L0 = x + 42, R0 = x + w - 42, Y0 = y + 128, CK = 100, TX = L0 + 76, TW = R0 - DW - 12 - TX;
-  const o = [mk('ui-paper', x, y, { w, h: Y0 - y + show.length * RH + (more ? 58 : 0) + 40, uid: 'hq' }), setOn(TXT(L0, y + 48, 220, 64, '受注中', { st: 'h2', ts: 32, ta: 'left', pad: 0, uid: 'hqT' }), 'go', '掲示板'),
-    setOn(mk('ui2-btn3-blue', R0 - 116, y + 44, { w: 116, h: 72, text: '書く', st: 'btn', ts: 28, pad: 0, uid: 'hqW' }), 'write')];
+  const N = 6, show = all.slice(0, N), more = all.length - show.length, x = 50 - E.ox, y = 236, w = Math.min(600, room), RH = 88, DW = 132, L0 = x + 42, R0 = x + w - 42, Y0 = y + 112, CK = 100, TX = L0 + 76, TW = R0 - DW - 12 - TX;
+  const o = [mk('ui-paper', x, y, { w, h: Y0 - y + show.length * RH + (more ? 58 : 0) + 40, uid: 'hq' }), setOn(TXT(L0, y + 40, 220, 64, '受注中', { st: 'h2', ts: 32, ta: 'left', pad: 0, uid: 'hqT' }), 'go', '掲示板')];
   show.forEach((r, i) => { const ry = Y0 + i * RH, done = !!r.lg, a = done ? 0.45 : 1, tap = (z) => (done ? z : setOn(z, 'card', r.id)), box = (z) => (done && !undoOf(r.lg.id) ? z : setOn(z, 'check', r.id));
     if (i) o.push(TXT(L0, ry - 1, R0 - L0, 2, ' ', { dim: 'rgba(122,100,80,.22)', uid: 'hqL' + i }));
     o.push(box(TXT(x + 14, ry, CK, RH, ' ', { uid: 'hqB' + i })), tap(TXT(x + 14 + CK, ry, w - 28 - CK, RH, ' ', { uid: 'hqR' + i })));
