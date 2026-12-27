@@ -68,7 +68,7 @@ function fresh() {
       { id: rid(), title: '皿洗い', due: 'daily', genre: 'life', star: 3, repeat: true },
       { id: rid(), title: '今日の授業のレポートを終わらせる', due: 'today', genre: 'work', star: 7 },
     ],
-    log: [], restDays: {}, res: { g: 0, w: 0, m: 0 }, tickets: 0, ticketDay: null, nextRest: null,
+    log: [], restDays: {}, res: { g: 0, w: 0, m: 0 },
     rewards: [{ id: rid(), name: 'ケーキを買う', price: { g: 5 } }, { id: rid(), name: 'ゲーム1時間', price: { g: 3, m: 2 } }, { id: rid(), name: '欲しかった本', price: { g: 12 } }],
     bought: [], deco: [], bond: 0, miss: 0, lastGenre: 'life', starsUsed: [], mood: {}, gold: null, inbox: [], job: '', asked: false, worried: null,
     music: false, tab: 'today', shopTab: 'reward', jm: null, jsel: null, monthSeen: '',
@@ -151,7 +151,6 @@ function rollover() {
   }
   st.today = t; if (!st.days.includes(t)) st.days.push(t);
   st.mood[t] = pick(Object.keys(MOODS));
-  if (st.nextRest === t) { st.restDays[t] = true; st.nextRest = null; st.inbox.push({ k: 'ticketRest' }); }
   if (!st.gold) st.gold = t; // はじめての日は、すぐ見つかる
   if (st.days.length >= 3 && !st.asked && !st.inbox.some((x) => x.k === 'askJob')) st.inbox.push({ k: 'askJob' });
   save(); return true;
@@ -577,7 +576,6 @@ function inboxLines(ib) {
   if (ib.k === 'worry') return [L('ここのところ、毎日\n大きい依頼だね。', 'normal'), L('スープ作りすぎた。\nこっちおいでよ。', 'calm')];
   if (ib.k === 'byOver') return [L(`「${wrap(ib.title, 10, 1)}」、\nしめきり過ぎたから\nかばんに入れといたよ。`, 'calm')];
   if (ib.k === 'weekLetter') return [L('手紙書いた。\n日誌にはさんである。', 'smile')];
-  if (ib.k === 'ticketRest') return [L('今日、おやすみ券の日だよ。\nボクも家にいる。', 'calm')];
   if (ib.k === 'askJob') { setTimeout(askJob, 600); return [L('ねえ、ちょっと聞いてもいい？', 'shy')]; }
   if (ib.k === 'gold') return [L(ib.t, 'wow')];
   return greet();
@@ -615,7 +613,7 @@ function checkQuest(id) {
   if (r.lg) { undoClear(r.lg.id); return refresh(); }
   const c = { qid: id, title: r.q.title, genre: r.q.genre }; settle(c, r.q.star); save(); refresh();
   anim('hqC' + i, { sc: [0.6, 1] }, 180); ['hqN', 'hqD'].forEach((u) => anim(u + i, { alpha: [1, 0.45] }, 180));
-  if (c.loot || c.extra) bubble([lootLine(c), c.extra].filter(Boolean).join('\n'), c.extra ? 'shy' : 'smile', c.extra ? 3400 : 2400, 1130 + VHT() - PH);
+  if (c.loot) bubble(lootLine(c), 'smile', 2400, 1130 + VHT() - PH);
 }
 function buildHome() {
   let o = from('ホーム'); const d = homeOpen ? homeLines[Math.min(homeI, homeLines.length - 1)] : null;
@@ -926,7 +924,7 @@ function buildClear() {
   lootT.text = `相棒のおみやげ（今日は${MOODS[clr.mood].name}）`;
   if (clr.loot) { coin.id = RES[clr.loot.r].icon; coinT.text = `${RES[clr.loot.r].name} ×${clr.loot.n}`; } else { coin.hide = 1; coinT.text = '今日は見つからなかった'; coinT.x = 110; coinT.w = 280; coinT.st = 'small'; }
   heart.id = 'ui-icon06'; bondT.text = `なかよし +${clr.bond}`;
-  av.id = FACE[clr.face]; say.text = clr.extra || 'おつかれさま！'; // くわしい話は、つぎに島にもどったとき相棒がする
+  av.id = FACE[clr.face]; say.text = 'おつかれさま！'; // くわしい話は、つぎに島にもどったとき相棒がする
   close.text = '閉じる'; // 掲示板にもどる。相棒の話は、つぎに島にもどったとき
   // 「どれくらい大変だった？」は聞かない：質問と4つのボタンを消して、結果を上につめる
   const drop = new Set([qq, ...btns]), DY = -340;
@@ -1395,7 +1393,7 @@ function clearQuest() {
     clearing = false;
     clr = { qid: q.id, title: q.title, genre: q.genre, star: q.star, chosen: false }; feel(q.star); // 書いたときの★のまま
     const lt = lootLine(clr) || 'おつかれさま。';
-    go('掲示板'); say(clr.extra ? lt + '\n' + clr.extra : lt, clr.extra ? 'shy' : 'smile', clr.extra ? 3400 : 2400);
+    go('掲示板'); say(lt, 'smile', 2400);
   }, 280);
 }
 const lootLine = (c) => (c.loot ? `${RES[c.loot.r].name}を${c.loot.n > 1 ? c.loot.n + 'こ' : ''}ひろったよ。` : '');
@@ -1421,12 +1419,9 @@ function settle(c, s) {
   const lg = { id: rid(), date: t, at: Math.round(hourF() * 10) / 10, on: q && q.due === 'date' ? q.date : t, qid: c.qid, title: c.title, genre: c.genre, star: s, loot: c.loot, due: q ? q.due : '', rep: !!(q && q.repeat), ...(q && q.due === 'by' ? { by: q.by } : {}) }; st.log.push(lg); c.logId = u.id = lg.id; (st.cleared = st.cleared || []).push({ id: lg.id, title: c.title, genre: c.genre, star: s });
   if (!rest) st.starsUsed.push(s); st.lastGenre = c.genre;
   if (q) { if (q.repeat) { q.done = true; q.later = false; } else st.quests = st.quests.filter((x) => x !== q); }
-  const [ln, f] = rest ? [pick(REST_DONE), 'calm'] : reaction(s, q); c.line = ln; c.face = f; c.extra = '';
-  // たくさんがんばった日・★8が続いたら：今日はもう十分 ＋ おやすみ券
-  if (enough(t) && st.ticketDay !== t) { u.tk = { day: st.ticketDay }; st.tickets++; st.ticketDay = t; c.extra = 'これ、おやすみ券。\n使うかは、まかせる。'; c.face = 'shy'; }
+  const [ln, f] = rest ? [pick(REST_DONE), 'calm'] : reaction(s, q); c.line = ln; c.face = f;
   if (q) (st.undo = st.undo || []).push(u);
 }
-const enough = (t) => { const y = st.days[st.days.length - 2]; return dayTotal(t) >= 16 || (logsOn(t).some((l) => l.star >= 8) && !!y && logsOn(y).some((l) => l.star >= 8)); };
 const undoOf = (id) => (st.undo || []).find((u) => u.id === id);
 // クリアを元にもどす。あとからほかのクエストをクリアしていても、これだけを抜いたのと同じ形にする
 function undoClear(id) {
@@ -1438,7 +1433,6 @@ function undoClear(id) {
   if (lg.genre !== 'rest') { const i = st.starsUsed.lastIndexOf(lg.star); if (i >= 0) st.starsUsed.splice(i, 1); }
   let m = u.miss; after.forEach((e) => { e.miss = m; m = has(e) && has(e).loot ? 0 : m + 1; }); st.miss = m;
   if (after.length) after[0].genre = u.genre; else if (st.lastGenre === lg.genre) st.lastGenre = u.genre;
-  if (u.tk) { if (after.length && enough(st.today)) after[0].tk = u.tk; else if (st.tickets > 0) { st.tickets--; st.ticketDay = u.tk.day; } } // 券をもう使っていたら、そのまま（2枚目は出さない）
   const q = st.quests.find((x) => x.id === lg.qid);
   if (q) { q.done = u.q.done; q.later = u.q.later; ['done', 'later'].forEach((p) => q[p] === undefined && delete q[p]); }
   else { let i = u.i; after.forEach((e) => { if (e.q.repeat) return; if (e.i < i) i--; else e.i++; }); st.quests.splice(i, 0, { ...u.q }); }
@@ -1516,26 +1510,23 @@ const ACT = {
     showMemo({ x: NOTE_X, y: NOTE_Y, w: NOTE_W, h: Math.min(P.h - 92, 1100) }, n.text, (v) => { noteWriting = false; if (v !== n.text) { n.text = v; n.upd = st.today + ' ' + Date.now(); save(); } refresh(); }, 3000, true); },
   noteClose() { hideInput(); st.notes = notes().filter((x) => x.text.trim()); save(); noteCur = null; E.scroll = 0; refresh(); },
   noteDel() { modal({ title: '消す？', text: '元にはもどせない。', buttons: [{ text: '消す', red: true }, { text: 'やめる' }], h: 460 }); modal.cur.done = (i) => { if (i === 0) { st.notes = notes().filter((x) => x.id !== noteCur); noteCur = null; save(); } closeModal(); }; },
-  // おやすみは、掲示板の「今日は休む」ひとつから（券もここで使う）。印はどこでも相棒の寝顔
+  // おやすみは、掲示板の「今日は休む」ひとつから。印はどこでも相棒の寝顔
   locked() {
     modal({ title: 'おやすみ中', buttons: [{ text: 'おやすみをやめる', wide: true }, { text: '閉じる', wide: true }] });
     modal.cur.done = (i) => { closeModal(); if (i === 0) unrest(); };
   },
   rest() {
-    const t = st.today, resting = !!st.restDays[t], tk = st.tickets > 0 && !st.nextRest;
+    const t = st.today, resting = !!st.restDays[t];
     const btns = resting ? [{ text: 'おやすみをやめる', wide: true }] : [{ text: '休む', yellow: true, wide: true }];
-    if (tk) btns.push({ text: `券で明日休む（${st.tickets}枚）`, wide: true });
     btns.push({ text: resting ? '閉じる' : 'やめる', wide: true });
-    const text = resting ? '' : '今日のクエストも休みになる。' + (st.nextRest ? '\n明日もおやすみ券で休み。' : '');
+    const text = resting ? '' : '今日のクエストも休みになる。';
     modal({ title: resting ? 'おやすみ中' : '今日は休む？', text, buttons: btns });
     modal.cur.done = (i) => {
       const b = btns[i].text; closeModal();
       if (b === '休む') { st.restDays[t] = true; if (st.restGift !== t) { st.res.m += 1; st.restGift = t; } closeTalk(); save(); refresh(); say('じゃあ、ボクも家にいる。\n肉、1つ置いとくね。', 'calm', 3000); }
       else if (b === 'おやすみをやめる') unrest();
-      else if (b.startsWith('おやすみ券')) { st.tickets--; st.nextRest = addDays(t, 1); save(); refresh(); say('明日ね。わかった。', 'shy'); }
     };
   },
-  useTicket() { if (st.tickets < 1) return; modal({ title: 'おやすみ券', text: '1枚使って、明日を休みにする。', buttons: [{ text: '使う', yellow: true }, { text: 'やめる' }], h: 520 }); modal.cur.done = (i) => { if (i === 0) { st.tickets--; st.nextRest = addDays(st.today, 1); save(); closeModal(); say('明日ね。わかった。', 'shy'); } else closeModal(); }; },
   clear: clearQuest,
   edit() { pe = deep(st.quests.find((x) => x.id === cur)); refresh(); E.S.objs.filter((o) => o.dash).forEach((o) => anim(o.uid, { alpha: [0, 1] }, 260)); }, // 直し方は、はじめての時だけ相棒がひとこと
   peStarN(n) { pe.star = n; refresh(); pulse('pst' + n); },
