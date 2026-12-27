@@ -1044,7 +1044,9 @@ function writeWide(o, pp) {
   right.forEach((x) => (x.y += DY));
   // 左：まんなかに寄せて、上下も紙のまんなかに
   const LX = Math.round(390 - half / 2 - 390); left.forEach((x) => move(x, LX));
-  let y = low(left) + 40; if (!lab.hide) { Object.assign(lab, { x: 70 + LX, w: 640, y: y - 10, ta: 'center' }); left.push(lab); y += 70; }
+  // 題の下に、ジャンルの顔（貼ったあとの紙と同じ人）。ジャンルを変えると変わる
+  const FS = 1.6, fy = low(left) + 34, av = mk(GENRES[draft.genre].face, 390 + LX - 128 * FS, fy - 40 * FS, { s: FS, uid: 'wface' }); o.push(av); left.push(av);
+  let y = fy + 165 * FS + 34; if (!lab.hide) { Object.assign(lab, { x: 70 + LX, w: 640, y: y - 10, ta: 'center' }); left.push(lab); y += 70; }
   Object.assign(go, { x: 190 + LX, y }); left.push(go);
   const top = Math.min(...left.map((x) => x.y)), H = Math.round(Math.max(low(right) - Y0 + 50, low(left) - top + 130, Math.min(VHT() - Y0 - 60, 1000))), up = Math.round(Y0 + (H - (low(left) - top)) / 2 - top);
   left.forEach((x) => (x.y += up)); Object.assign(pp, { x: X, w: W, h: H });
