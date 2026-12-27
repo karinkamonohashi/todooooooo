@@ -1788,7 +1788,9 @@ const b64u = (buf) => { let s = ''; new Uint8Array(buf).forEach((x) => (s += Str
 const unb64u = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); };
 function api(path, body, ms = 12000) {
   const ac = new AbortController(), t = setTimeout(() => ac.abort(), ms), h = { 'content-type': 'application/json' }; if (SM.tok) h.authorization = 'Bearer ' + SM.tok;
-  return fetch(path, { method: 'POST', headers: h, body: JSON.stringify(body || {}), signal: ac.signal, keepalive: JSON.stringify(body || {}).length < 60000 })
+  // keepalive（閉じても送りきる）で送れるのは 64KiB まで。文字数でなくバイト数で見る（日本語は1文字3バイト）。こえると送信そのものが失敗する
+  const s = JSON.stringify(body || {}), keepalive = new Blob([s]).size < 60000;
+  return fetch(path, { method: 'POST', headers: h, body: s, signal: ac.signal, keepalive })
     .then((r) => r.json().catch(() => ({})).then((j) => ({ ok: r.ok, status: r.status, ...j }))).catch(() => ({ ok: false, status: 0 })).finally(() => clearTimeout(t));
 }
 // 変えたら、少し待ってからしまう（続けて変えた時は、まとめて1回）
