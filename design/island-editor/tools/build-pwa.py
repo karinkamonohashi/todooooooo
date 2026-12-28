@@ -7,7 +7,7 @@
 
 使い方：python3 tools/build-pwa.py  → ../../dist-pwa/ ができる
 """
-import json, re, shutil, hashlib, pathlib
+import json, shutil, hashlib, pathlib
 try:
     from PIL import Image  # アイコンを作りなおすときだけ使う（Cloudflare の組み立てでは、しまってある pwa/ のアイコンを使う）
 except ImportError:
@@ -16,8 +16,6 @@ except ImportError:
 SRC = pathlib.Path(__file__).resolve().parent.parent
 OUT = SRC.parent.parent / 'dist-pwa'
 NAME, SHORT, BG = '冒険日誌 Todooo', '冒険日誌', '#241a14'  # BG は起動画面・島のまわりと同じ色
-# クライアントIDが入っている時だけ「Googleでログイン」を出す
-GOOGLE = bool(re.search(r'"GOOGLE_CLIENT_ID":\s*"[^"]+"', (pathlib.Path(__file__).resolve().parents[3] / 'wrangler.jsonc').read_text(encoding='utf-8')))
 PROD = True  # 本番（/）。お試し用のボタンとデモの時計は出さない。テスト版は /test/ に別に作る（下の 6）
 
 if OUT.exists():
@@ -25,7 +23,7 @@ if OUT.exists():
 OUT.mkdir()
 
 # 1) ファイルをそのまま写す
-for f in ['pages.js', 'app-pages.js', 'app.js', 'editor.js']:
+for f in ['pages.js', 'app-pages.js', 'app.js', 'editor.js', 'fb.js']:
     shutil.copy(SRC / f, OUT / f)
 for d in ['ts', 'fonts', 'music', 'sfx']:
     shutil.copytree(SRC / d, OUT / d)
@@ -83,13 +81,13 @@ LAUNCH = '\n'.join(f'<link rel="apple-touch-startup-image" media="(device-width:
 # 4) オフライン：一度開いたら、電波がなくても開ける（版が変わったら全部取りなおす）
 files = sorted(str(p.relative_to(OUT)) for p in OUT.rglob('*') if p.is_file())
 ver = hashlib.sha1(b''.join(hashlib.sha1((OUT / f).read_bytes()).digest() for f in files) + (SRC / 'app.html').read_bytes() + pathlib.Path(__file__).read_bytes()).hexdigest()[:10]
-core = list(dict.fromkeys(['./', 'index.html', 'manifest.webmanifest'] + [f for f in files if not f.startswith('music/') and not (f.startswith('ts/') and f[3:-4] in ART)]))  # 同じ物が2回あると、しまう処理ぜんぶが失敗する
+core = list(dict.fromkeys(['./', 'index.html', 'manifest.webmanifest'] + [f for f in files if f != 'fb.js' and not f.startswith('music/') and not (f.startswith('ts/') and f[3:-4] in ART)]))  # 同じ物が2回あると、しまう処理ぜんぶが失敗する
 (OUT / 'sw.js').write_text(f"""const V = 'todooo-{ver}', CORE = {json.dumps(core, ensure_ascii=False)};
 self.addEventListener('install', (e) => {{ e.waitUntil(caches.open(V).then((c) => c.addAll(CORE)).then(() => self.skipWaiting())); }});
 self.addEventListener('activate', (e) => {{ e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== V).map((k) => caches.delete(k)))).then(() => self.clients.claim())); }});
 self.addEventListener('fetch', (e) => {{
   const u = new URL(e.request.url); if (e.request.method !== 'GET' || u.origin !== location.origin) return;
-  if (u.pathname.startsWith('/api/')) return; // ログインの行き帰りは、そのまま通す
+  if (/^\\/(api|__)\\//.test(u.pathname)) return; // ログインの行き帰りは、そのまま通す
   if (e.request.headers.has('range')) return; // 音楽は、そのまま流す
   const keep = (r) => {{ if (r.ok && !u.pathname.includes('/music/')) {{ const c = r.clone(); caches.open(V).then((ca) => ca.put(e.request, c)); }} return r; }};
   // 画面のしくみ（ページ・プログラム）は、つながっていれば毎回いちばん新しいものを取りにいく。つながらない・遅い時だけ、しまっておいた物
@@ -120,7 +118,7 @@ head = f"""<!doctype html>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 {LAUNCH}
-<script>window.TODO_PROD = {1 if PROD else 0}; window.TODO_VER = '{ver[:6]}'; window.TODO_GOOGLE = {int(GOOGLE)}; window.TODO_ART = {json.dumps(ART)};</script>
+<script>window.TODO_PROD = {1 if PROD else 0}; window.TODO_VER = '{ver[:6]}'; window.TODO_ART = {json.dumps(ART)};</script>
 <style>html, body {{ background: {BG}; overscroll-behavior: none; }} canvas {{ -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }}</style>
 </head>
 <body>
@@ -138,7 +136,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => {
 body = body.replace('<meta charset="utf-8">', '', 1)
 (OUT / 'index.html').write_text(head + body + tail, encoding='utf-8')
 
-# 6) テスト版（/test/）：直したり試したりする用。お試しのボタンとデモの時計あり。ログインは本番と同じ鍵でできて、倉庫の中の記録の場所は別（worker/sync.js）。
+# 6) テスト版（/test/）：直したり試したりする用。お試しのボタンとデモの時計あり。ログインと記録の保管は Firebase（firebase/）。本番はまだ Cloudflare（worker/sync.js）。
 #    絵やプログラムは本番と同じ物を使い（<base href="../">）、記録は「test:」をつけた別の場所にしまう（本番の記録とまざらない）
 T = OUT / 'test'; T.mkdir()
 (OUT / 'manifest-test.webmanifest').write_text(json.dumps({
@@ -149,7 +147,7 @@ T = OUT / 'test'; T.mkdir()
 thead = (head.replace('<head>\n', '<head>\n<base href="../">\n', 1)
     .replace('href="manifest.webmanifest"', 'href="manifest-test.webmanifest"')
     .replace(f'content="{SHORT}"', 'content="テスト"')
-    .replace(f"window.TODO_PROD = {1 if PROD else 0};", "window.TODO_PROD = 0; window.TODO_TEST = 1; (() => { const P = 'test:', S = Storage.prototype, g = S.getItem, s = S.setItem, r = S.removeItem; S.getItem = function (k) { return g.call(this, P + k); }; S.setItem = function (k, v) { return s.call(this, P + k, v); }; S.removeItem = function (k) { return r.call(this, P + k); }; })();"))
+    .replace(f"window.TODO_PROD = {1 if PROD else 0};", "window.TODO_PROD = 0; window.TODO_TEST = 1; window.TODO_FBJS = 'fb.js?' + window.TODO_VER; (() => { const P = 'test:', S = Storage.prototype, g = S.getItem, s = S.setItem, r = S.removeItem; S.getItem = function (k) { return g.call(this, P + k); }; S.setItem = function (k, v) { return s.call(this, P + k, v); }; S.removeItem = function (k) { return r.call(this, P + k); }; })();"))
 assert 'TODO_TEST' in thead and '<base href' in thead
 mark = "<script>(() => { const d = document.createElement('div'); d.textContent = 'テスト版'; d.style.cssText = 'position:fixed;left:50%;top:max(4px,env(safe-area-inset-top));transform:translateX(-50%);z-index:90;padding:1px 10px;border-radius:99px;background:rgba(36,26,20,.7);color:#f3e7c4;font:700 11px/1.6 sans-serif;pointer-events:none'; document.documentElement.appendChild(d); })();</script>"  # body の中の物はアプリの画面がかくすので、html の直下に出す
 (T / 'index.html').write_text(thead + body + mark + '\n</body>\n</html>\n', encoding='utf-8')
