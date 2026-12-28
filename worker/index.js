@@ -80,11 +80,13 @@ async function ask(env, prompt, maxLen) {
 }
 
 // Firebase のログインの通り道（/__/auth/）：Firebase の住所から取ってきて、アプリと同じ住所で見せる
-// ちがう住所のままだと、iPhone などのブラウザが結果の受けわたしを止める。通すのはこの2つだけで、アプリの Cookie は渡さない
+// ちがう住所のままだと、iPhone などのブラウザが結果の受けわたしを止める。通すのはこの下だけで、アプリの Cookie は渡さない
 const FB_HOST = 'https://todooo-519113.firebaseapp.com';
 async function authPath(url, req) {
   if (req.method !== 'GET' && req.method !== 'HEAD') return new Response(null, { status: 405 });
-  if (!/^\/__\/(auth\/[\w.-]+|firebase\/init\.json)$/.test(url.pathname)) return new Response(null, { status: 404 });
+  // init.json は、Firebase Hosting を使っていないと向こうに無い。同じ形の「宛先」を、ここで返す（見られてよい値）
+  if (url.pathname === '/__/firebase/init.json') return new Response(JSON.stringify({ apiKey: 'AIzaSyA3RT_ZwsvZSjFHc0q5icVG0LiVEyNgoEw', authDomain: url.host, projectId: 'todooo-519113' }), { headers: { 'content-type': 'application/json; charset=utf-8' } });
+  if (!/^\/__\/auth\/[\w.-]+$/.test(url.pathname)) return new Response(null, { status: 404 });
   const r = await fetch(FB_HOST + url.pathname + url.search, { method: req.method, headers: { accept: req.headers.get('accept') || '*/*' }, redirect: 'manual' });
   const h = new Headers(r.headers); h.delete('set-cookie'); return new Response(r.body, { status: r.status, headers: h });
 }
