@@ -1,11 +1,11 @@
 // 冒険日誌：Cloudflare の中継役
 // - /api/letter：週・月のふりかえりの手紙を、相棒の口調で書く
 // - /api/reply ：手紙へのきみの返事に、相棒が1回だけ返す
-// - /api/auth/・/api/sync/：Google かパスキーでログインして、島の記録をしまう（sync.js）
+// - /api/auth/・/api/sync/：パスキーでログインして、島の記録をしまう（sync.js）
 // - それ以外   ：アプリのファイル（dist-pwa）をそのまま返す
 // AI は Cloudflare Workers AI（無料枠）。送った内容は学習に使われない。キーはいらない。
 
-import { Store, handleSync, googleCallback } from './sync.js';
+import { Store, handleSync } from './sync.js';
 export { Store };
 
 const MODELS = ['@cf/google/gemma-3-12b-it', '@cf/meta/llama-3.3-70b-instruct-fp8-fast']; // 上から順に試す
@@ -79,11 +79,21 @@ async function ask(env, prompt, maxLen) {
   return null;
 }
 
+// Firebase のログインの通り道（/__/auth/）：Firebase の住所から取ってきて、アプリと同じ住所で見せる
+// ちがう住所のままだと、iPhone などのブラウザが結果の受けわたしを止める。通すのはこの2つだけで、アプリの Cookie は渡さない
+const FB_HOST = 'https://todooo-519113.firebaseapp.com';
+async function authPath(url, req) {
+  if (req.method !== 'GET' && req.method !== 'HEAD') return new Response(null, { status: 405 });
+  if (!/^\/__\/(auth\/[\w.-]+|firebase\/init\.json)$/.test(url.pathname)) return new Response(null, { status: 404 });
+  const r = await fetch(FB_HOST + url.pathname + url.search, { method: req.method, headers: { accept: req.headers.get('accept') || '*/*' }, redirect: 'manual' });
+  const h = new Headers(r.headers); h.delete('set-cookie'); return new Response(r.body, { status: r.status, headers: h });
+}
+
 export default {
   async fetch(req, env) {
     const url = new URL(req.url);
+    if (url.pathname.startsWith('/__/')) return authPath(url, req);
     if (!url.pathname.startsWith('/api/')) return env.ASSETS.fetch(req);
-    if (url.pathname === '/api/auth/g-callback' && req.method === 'GET') return googleCallback(req, env); // Google の画面からもどってくる所
     if (req.method !== 'POST') return json({ error: 'method' }, 405);
     if (url.pathname.startsWith('/api/auth/') || url.pathname.startsWith('/api/sync/')) return handleSync(url.pathname, req, env, json); // ログインと記録の保管（sync.js）
     const raw = await req.text(); if (raw.length > 6000) return json({ error: 'too large' }, 413);
