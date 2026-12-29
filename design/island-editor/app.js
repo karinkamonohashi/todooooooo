@@ -129,7 +129,6 @@ const ribbonOf = (q) => (q.later ? 'かばん' : q.due === 'date' ? (q.date === 
 const dueLong = (q) => (q.due === 'date' ? mdw(q.date) : q.due === 'by' ? `${mdw(q.by)}まで` : q.due === 'week' ? `毎週 ${[...daysTxt(q.days)].join('・')}` : q.repeat ? '毎日' : DUE[q.due].name);
 const isDark = (q) => !q.later && (q.due === 'today' || (q.due === 'date' && q.date <= st.today) || (q.due === 'by' && leftDays(q.by) <= 0)); // 今日やるもの（赤い帯と「！」）
 const DIV = '━━━ ◆ ━━━'; // 紙の区切り（星と同じ手書きの字で）
-const GOLD = 6; // ★がこの数からは、難しいクエスト：列まるごと金の★（editor.js の starGold）
 const starsTxt = (n) => '★'.repeat(n) + '☆'.repeat(8 - n);
 const priceList = (p) => RKEYS.filter((k) => p[k] > 0).map((k) => [k, p[k]]);
 const canPay = (p) => RKEYS.every((k) => (st.res[k] || 0) >= (p[k] || 0));
@@ -863,7 +862,7 @@ function buildPaper() {
   if (ed) add(TXT(cx - 170, Y + 514, 340, 262, '', { uid: 'pavE', ...dash }));
   add(mk(G.face, cx - 154, Y + 500, { s: 1.2, uid: 'pav' })); add(mk(R.icon, cx + 50, Y + 636, { s: 1.7, uid: 'plo' }));
   if (ed) { // さわったところを、その場で直す
-    if (q.genre !== 'rest') { const st0 = o.find((x) => x.uid === 'pst'); st0.text = ''; /* 色の下地だけ残す（直せる印） */ for (let n = 1; n <= 8; n++) add(TXT(cx - 4 * SW + (n - 1) * SW, Y + 84, SW, 76, n <= q.star ? '★' : '☆', { tc: red, gold: q.star >= GOLD, ts: 56, tsDone: 1, pad: 0, uid: 'pst' + n })).on = 'peStarN'; o.filter((x) => /^pst\d$/.test(x.uid)).forEach((x) => { x.arg = +x.uid.slice(3); }); } // ★は1つずつタップ
+    if (q.genre !== 'rest') { const st0 = o.find((x) => x.uid === 'pst'); st0.text = ''; /* 色の下地だけ残す（直せる印） */ for (let n = 1; n <= 8; n++) add(TXT(cx - 4 * SW + (n - 1) * SW, Y + 84, SW, 76, n <= q.star ? '★' : '☆', { tc: red, star: n, ts: 56, tsDone: 1, pad: 0, uid: 'pst' + n })).on = 'peStarN'; o.filter((x) => /^pst\d$/.test(x.uid)).forEach((x) => { x.arg = +x.uid.slice(3); }); } // ★は1つずつタップ
     const on = { pst: q.genre === 'rest' ? 'noop' : 'peStar', prb: 'peDue', prbE: 'peDue', pti: 'peTitle', pav: 'peGenre', plo: 'peGenre', pavE: 'peGenre' };
     o.forEach((x) => { if (on[x.uid]) setOn(x, on[x.uid]); });
   }
@@ -1000,7 +999,7 @@ function buildWrite() {
     const P = ['dagppp2', '0zkgayb', 'xdrayam', 'gs5a272'].map((u) => byU(o, u)), sr = byU(o, '2vi7ae5'), y0 = P[0].y, oldEnd = sr.y + sr.h, tc = '#c4473a', BH = 176;
     sr.hide = 1; P.forEach((b) => (b.hide = 1));
     o.push(mk('ui-paper', 70, y0, { w: 640, h: BH, uid: 'starBox' }));
-    for (let n = 1; n <= 8; n++) o.push(setOn(TXT(90 + (n - 1) * 75, y0 + 18, 75, 72, n <= draft.star ? '★' : '☆', { tc, gold: draft.star >= GOLD, ts: 60, tsDone: 1, pad: 0, uid: 'sc' + n }), 'starPick', n));
+    for (let n = 1; n <= 8; n++) o.push(setOn(TXT(90 + (n - 1) * 75, y0 + 18, 75, 72, n <= draft.star ? '★' : '☆', { tc, star: n, ts: 60, tsDone: 1, pad: 0, uid: 'sc' + n }), 'starPick', n));
     const D = y0 + BH - oldEnd; // 下にずらす分
     o.forEach((x) => { if (x.uid === 'wotzo18') x.h += D; else if (x.y >= oldEnd - 4 && !P.includes(x) && x !== sr && !/^sc\d$|^starBox$/.test(x.uid)) x.y += D; });
   }
@@ -2002,7 +2001,7 @@ window.ISE_APP = {
   // 広い画面で、縦にどれだけ見せるか（小さいほど大きく映る。スマホの1画面は1688）。中身が画面いっぱいになるように、ページごとに決める
   vh: { 'ホーム': 1440, '掲示板': 1440, '冒険日誌': 1250, 'ショップ': 1250, 'クエストを書く': 1180, 'クエストの紙': 1380, 'メモ帳': 1250 },
   backdrop: (name) => (FLOAT.includes(name) ? shot : null),
-  starGold: { fill: '#e2a52e', edge: '#4a3527', rest: '#8f7657' },
+  stars: { fill: '#e2a52e', hard: '#cb4a40', edge: '#4a3527', rest: '#8f7657' },
   boldUme: true, // うめぼしを少し太く（読みやすさ）
   allFont: ALLFONT, // 全部の文字をこの書体に（? af=umeboshi で前の書き分けにもどせる）
   // ボタンの字の高さ：絵の「面」（上のふちと、下の厚みのあいだ）のまんなかに。横長ボタンは64の高さのうち 10～40 が面、押した絵は4下がる

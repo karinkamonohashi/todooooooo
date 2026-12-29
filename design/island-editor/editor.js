@@ -537,12 +537,12 @@ function drawUIInner(o, c, alpha) {
     const thick = APPMODE && APPMODE.boldUme && fam === 'umeboshi' && !/[★☆━◆◇]|- -/.test(o.text); // ★や区切りの線は太くしない // うめぼしは線が細いので、同じ色の細い線を重ねて少し太く
     if (thick) { ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.03; ctx.strokeStyle = ctx.fillStyle; }
     for (const ln of lines) { const mw = Math.max(10, b.w - pad * (o.ta === 'left' ? 1 : 2)); if (thick) ctx.strokeText(ln, tx, ty, mw);
-      const G = APPMODE && APPMODE.starGold;
-      if (G && (o.gold || /^★{6,8}☆{0,2}$/.test(ln))) { // 難しいクエスト（★6から）は、列まるごと、ふちのついた金の★。残りの☆はうすい茶色
-        const w = Math.min(ctx.measureText(ln).width, mw), x0 = ctx.textAlign === 'center' ? tx - w / 2 : tx, n = ln.lastIndexOf('★') + 1, end = x0 + (w * n) / ln.length, lw = Math.max(3, Math.round(size * 0.11)), H = b.h + 200;
-        const side = (l, r, f) => { if (r <= l) return; ctx.save(); ctx.beginPath(); ctx.rect(l, ty - H / 2, r - l, H); ctx.clip(); f(); ctx.restore(); };
-        side(x0 - 50, n === ln.length ? end + 50 : end, () => { ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = G.edge; ctx.strokeText(ln, tx, ty, mw); ctx.fillStyle = G.fill; ctx.fillText(ln, tx, ty, mw); });
-        side(end, x0 + w + 50, () => { if (n === ln.length) return; ctx.fillStyle = G.rest; ctx.fillText(ln, tx, ty, mw); });
+      const G = APPMODE && APPMODE.stars;
+      if (G && (o.star || /^(?=.{8}$)★*☆*$/.test(ln))) { // 大変さの★：ふちのついた金。6つ目からは赤。塗っていない☆はうすい茶色（o.star：1つずつ置く時の、何番目か）
+        const w = Math.min(ctx.measureText(ln).width, mw), x0 = ctx.textAlign === 'center' ? tx - w / 2 : tx, N = ln.length, n = ln.lastIndexOf('★') + 1, at = (k) => (k <= 0 ? x0 - 50 : k >= N ? x0 + w + 50 : x0 + (w * k) / N), H = b.h + 200, k5 = o.star ? (o.star > 5 ? 0 : N) : 5;
+        const side = (from, to, f) => { if (to <= from) return; ctx.save(); ctx.beginPath(); ctx.rect(at(from), ty - H / 2, at(to) - at(from), H); ctx.clip(); f(); ctx.restore(); };
+        const full = (col) => () => { ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, Math.round(size * 0.11)); ctx.strokeStyle = G.edge; ctx.strokeText(ln, tx, ty, mw); ctx.fillStyle = col; ctx.fillText(ln, tx, ty, mw); };
+        side(0, Math.min(n, k5), full(G.fill)); side(k5, n, full(G.hard)); side(n, N, () => { ctx.fillStyle = G.rest; ctx.fillText(ln, tx, ty, mw); });
       } else ctx.fillText(ln, tx, ty, mw);
       if (o.strike) { const w = Math.min(mw, ctx.measureText(ln).width), h = Math.max(2, Math.round(size / 9)); ctx.fillRect(o.ta === 'left' ? tx - 4 : tx - w / 2 - 4, Math.round(ty - h / 2), w + 8, h); } // 終わったものの横線
       ty += lh; }
