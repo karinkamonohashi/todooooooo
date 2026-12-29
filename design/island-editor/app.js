@@ -1881,10 +1881,10 @@ function expired() { SM.exp = 1; smSave(); tellOnce(401, 'ログインの有効�
 async function syncPull() {
   if (frozen || !authed() || asking()) return; tabCheck(); const own = SM.uid, base = SM.base, r = await api('/api/sync/get'); if (SM.uid !== own || SM.base !== base) return; // 待っている間に、こちらでしまった：この返事はもう古い
   if (r.status === 401) return expired();
-  if (r.ok) return settle(r);
+  if (r.ok) return pulled(r);
 }
 // 倉庫の記録 r と、この端末の記録をくらべて、そろえる。選んでもらう時は 'ask'
-async function settle(r) {
+async function pulled(r) {
   if (!r.state) { SM.base = 0; SM.h = ''; syncLater(0); return; } // 倉庫が空：この端末の記録をしまう
   const h = fnv(r.state), mine = (SM.pend || []).find((x) => x.ts === r.ts && x.h === h); if (mine) { SM.base = r.ts; SM.h = h; SM.at = r.ts; } // 返事は聞けなかったけれど、自分がしまった物だった
   if (r.ts === SM.base) { openClean = false; if (isDirty()) syncLater(0); return; } // ほかで変わっていない
@@ -1928,7 +1928,7 @@ async function loggedIn(tok, uid) {
   SM = { ...SM, tok, uid }; delete SM.exp; delete told[401]; smSave(); openClean = false; notice('データを同期中…', 0);
   const r = await api('/api/sync/get');
   if (!r.ok) { syncLater(30000); return notice('データを同期できませんでした\nあとで自動的に再試行します', 3600); }
-  if ((await settle(r)) !== 'ask') notice('ログインしました');
+  if ((await pulled(r)) !== 'ask') notice('ログインしました');
 }
 // この端末の記録の持ち主を uid にする。前の人の記録は、その人の物として別にしまう（ほかの人の保存先に入れない）
 function setOwner(uid) {

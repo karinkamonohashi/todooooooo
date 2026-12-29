@@ -7,7 +7,7 @@
 
 使い方：python3 tools/build-pwa.py  → ../../dist-pwa/ ができる
 """
-import json, shutil, hashlib, pathlib
+import json, re, sys, shutil, hashlib, pathlib
 try:
     from PIL import Image  # アイコンを作りなおすときだけ使う（Cloudflare の組み立てでは、しまってある pwa/ のアイコンを使う）
 except ImportError:
@@ -17,6 +17,13 @@ SRC = pathlib.Path(__file__).resolve().parent.parent
 OUT = SRC.parent.parent / 'dist-pwa'
 NAME, SHORT, BG = '冒険日誌 Todooo', '冒険日誌', '#241a14'  # BG は起動画面・島のまわりと同じ色
 PROD = True  # 本番（/）。お試し用のボタンとデモの時計は出さない。テスト版は /test/ に別に作る（下の 6）
+
+# 0) 同じ名前の関数が2つあると、JavaScript は何も言わずに後ろのほうだけを使う（クリアが動かなくなったことがある）。見つけたら、作らずに止める
+for f in ['app.js', 'editor.js']:
+    names = re.findall(r'^(?:async\s+)?(?:function\*?|const|let|var|class)\s+([\w$]+)', (SRC / f).read_text(), re.M)
+    twice = sorted({n for n in names if names.count(n) > 1})
+    if twice:
+        sys.exit(f'{f}：同じ名前が2つあります → ' + ', '.join(twice))
 
 if OUT.exists():
     shutil.rmtree(OUT)
