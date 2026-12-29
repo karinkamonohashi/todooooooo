@@ -826,8 +826,9 @@ function weekTable() {
       // 予定の日は、日誌のカレンダーと同じくぼんだマス。できたら、そこに青い丸の✓
       const sched = r.days.includes(i) && (!r.from || d >= r.from || done); if (r.later && !done) return; // くり返すものは、書いた日から
       if (sched) o.push(mk('ui-banner-slot', cx + 5, y + 11, { s: 0.27, uid: id + 's' })); // マスの色はどれも同じ
+      if (r.flag === i) { const f = done ? { c: '#8a7560' } : d < st.today ? { c: 'rgba(184,58,46,.6)', dash: 1 } : { c: '#b83a2e', t: d === st.today ? 2 : 1 }; // しめきりの日：マスを赤い枠でかこむ（今日なら太く、過ぎたら切れ目、終わったら茶色）
+        o.push(on(mk('ui-text', cx + 1, y + 7, { w: 60, h: 60, frame: f, uid: id + 'f' }))); }
       if (done) o.push(mk('ui-tbtn-round-blue', cx + (CW - 38) / 2, y + 18, { s: 0.6, text: '✓', ts: 26, tc: '#fff', pad: 0, uid: id }));
-      else if (r.flag === i) o.push(TXT(cx, y + 8, CW, RH - 16, 'まで', { st: 'small', ts: 24, tsDone: 1, tc: '#b83a2e', uid: id })); // しめきりの日：マスの中に赤く「まで」
       else if (!sched) o.push(TXT(cx, y + 8, CW, RH - 16, '・', { tc: 'rgba(74,53,39,.35)', ts: 26, uid: id })); });
     if (r.later) o.push(on(TXT(C0, y + 8, CW * 7, RH - 16, r.later, { st: 'small', ts: 24, tc: '#7a6450', uid: 'wtL' + j }))); // この週より先のもの：点のかわりに日付
   });
