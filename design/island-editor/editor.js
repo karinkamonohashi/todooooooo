@@ -535,7 +535,11 @@ function drawUIInner(o, c, alpha) {
     let ty = b.y + b.h / 2 - ((lines.length - 1) * lh) / 2 - (c.bar ? 0 : size * 0.06) + (APPMODE && APPMODE.textDy ? APPMODE.textDy(o, b.h) : 0); // ボタンの絵は下にふちがあるので、字は「面」のまんなかへ
     const thick = APPMODE && APPMODE.boldUme && fam === 'umeboshi' && !/[★☆━◆◇]|- -/.test(o.text); // ★や区切りの線は太くしない // うめぼしは線が細いので、同じ色の細い線を重ねて少し太く
     if (thick) { ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.03; ctx.strokeStyle = ctx.fillStyle; }
-    for (const ln of lines) { const mw = Math.max(10, b.w - pad * (o.ta === 'left' ? 1 : 2)); if (thick) ctx.strokeText(ln, tx, ty, mw); ctx.fillText(ln, tx, ty, mw);
+    for (const ln of lines) { const mw = Math.max(10, b.w - pad * (o.ta === 'left' ? 1 : 2)); if (thick) ctx.strokeText(ln, tx, ty, mw);
+      if (APPMODE && APPMODE.starHard && /^★{6,8}☆{0,2}$/.test(ln)) { // 難しいほうの★（6つ目から）は、色を変える：同じ行を、境目で左右に分けて2回塗る
+        const w = Math.min(ctx.measureText(ln).width, mw), x0 = ctx.textAlign === 'center' ? tx - w / 2 : tx, cut = x0 + (w * 5) / 8, n = ln.lastIndexOf('★') + 1, end = x0 + (w * n) / 8, base = ctx.fillStyle, H = b.h + 200;
+        [[x0 - 50, cut, base], [cut, end, APPMODE.starHard], [end, x0 + w + 50, base]].forEach(([l, r, col]) => { ctx.save(); ctx.beginPath(); ctx.rect(l, ty - H / 2, r - l, H); ctx.clip(); ctx.fillStyle = col; ctx.fillText(ln, tx, ty, mw); ctx.restore(); });
+      } else ctx.fillText(ln, tx, ty, mw);
       if (o.strike) { const w = Math.min(mw, ctx.measureText(ln).width), h = Math.max(2, Math.round(size / 9)); ctx.fillRect(o.ta === 'left' ? tx - 4 : tx - w / 2 - 4, Math.round(ty - h / 2), w + 8, h); } // 終わったものの横線
       ty += lh; }
     ctx.restore();
