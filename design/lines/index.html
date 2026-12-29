@@ -1,0 +1,129 @@
+<!DOCTYPE html><html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>冒険日誌のセリフ</title>
+<meta name="claude:search" content="冒険日誌のセリフの一覧。どんな時に、だれが、何を言うかを場面ごとに読み、その場で文を直したり、使わない物を外したり、新しい会話を足したりできる台本の編集ページ。ドット絵の顔と、ゲームの会話の窓の形で並ぶ。">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Kaisei+Decol:wght@500;700&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap" rel="stylesheet">
+<style>
+body{color-scheme:light;--wood:#4a2f2a;--plank:#8a5748;--paper:#f0e3c6;--ink:#3f2a22;--teal:#2f7f86;--red:#b5473f;--dim:#7a5d4c;--win:#33272c;--cream:#f5e9cd}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--paper);color:var(--ink);font:500 16px/1.6 "Zen Kaku Gothic New",sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Kaisei Decol",serif;line-height:1.25;margin:0;text-wrap:balance}
+button,select,textarea,input{font:inherit;color:inherit}button{cursor:pointer}
+:focus-visible{outline:3px solid #e2a52e;outline-offset:2px}
+header{background:var(--wood);color:var(--cream);padding:22px 16px 0}
+.in{max-width:1240px;margin:auto}
+header h1{font-size:clamp(28px,5vw,40px)}
+header p{margin:6px 0 16px;max-width:46em;color:#e2cdb0}
+.cast{display:flex;gap:6px;overflow-x:auto;padding-bottom:4px}
+.cast button{flex:none;width:92px;background:none;border:0;border-radius:8px 8px 0 0;padding:8px 4px;color:#e2cdb0;font-size:13px}
+.cast img{display:block;height:58px;max-width:78px;margin:0 auto 4px;object-fit:contain;image-rendering:pixelated}
+.cast button[aria-pressed=true]{background:var(--plank);color:#fff}
+nav{background:var(--plank);color:#fff;padding:10px 16px}
+nav .in{display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center}
+.tabs{display:flex;flex-wrap:wrap;gap:4px}.tabs button{min-height:44px;border:0;border-radius:6px;padding:0 14px;background:none;color:#fff}.tabs button[aria-pressed=true]{background:var(--paper);color:var(--ink);font-weight:700}
+nav input{flex:1 1 180px;max-width:280px;min-height:44px;border:0;border-radius:6px;padding:0 12px;background:#fff;color:var(--ink)}
+nav label{display:flex;gap:8px;align-items:center;min-height:44px}nav input[type=checkbox]{flex:none;width:20px;min-height:20px;accent-color:var(--teal)}
+main{max-width:1272px;margin:auto;padding:24px 16px 80px}
+#msg{margin:0 0 16px;color:var(--dim)}#msg.bad{color:var(--red);font-weight:700}
+section{margin:0 0 44px;scroll-margin-top:16px}
+section h2{font-size:25px}section>.when{margin:4px 0 14px;max-width:52em;color:var(--dim)}
+.grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,340px),1fr));gap:16px;align-items:start}
+article{display:flex;flex-direction:column}
+article .cond{font-size:14px;color:var(--dim);margin:0 0 5px;display:flex;flex-wrap:wrap;gap:2px 10px}
+.tag{color:var(--teal);font-weight:700}.tag.chg{color:var(--red)}
+.win{background:var(--win);color:var(--cream);border-radius:8px;padding:12px;display:grid;gap:10px}
+.off .win{opacity:.4}.off .say{text-decoration:line-through}
+.line{display:grid;grid-template-columns:56px 1fr;gap:12px;align-items:center}
+.line img{width:56px;height:52px;object-fit:contain;image-rendering:pixelated}
+.say{white-space:pre-line;font:500 18px/1.5 "Kaisei Decol",serif;overflow-wrap:anywhere}
+.memo{margin:8px 0 0;padding:8px 10px;background:#fff8e4;border-radius:6px;font-size:15px;white-space:pre-line}
+.act{display:flex;flex-wrap:wrap;gap:0 4px}.act button,.txt{min-height:44px;padding:0 10px;background:none;border:0;color:var(--teal);font-size:15px;font-weight:700}
+.act button.r{color:var(--red)}
+.ed{background:#fff8e4;border-radius:8px;padding:12px;display:grid;gap:12px}
+.ed .row{display:grid;gap:6px;border-bottom:1px solid #dcc7a0;padding-bottom:12px}
+.ed .sel{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.ed select,.ed textarea,.ed input{border:1px solid #b99d74;border-radius:6px;background:#fff;padding:8px 10px;font-size:16px}
+.ed select{min-height:44px}.ed textarea,.ed input{width:100%;resize:vertical}.ed input{min-height:44px}
+.ed .n{font-size:14px;color:var(--dim)}.ed .n.long{color:var(--red);font-weight:700}
+.go{min-height:44px;border:0;border-radius:6px;background:var(--teal);color:#fff;font-weight:700;padding:0 20px}
+.faces{display:grid;grid-template-columns:repeat(auto-fill,minmax(172px,1fr));gap:20px 12px}figure{margin:0;text-align:center}figure img{width:156px;height:144px;object-fit:contain;image-rendering:pixelated}figcaption{display:grid;justify-items:center;font-size:15px;color:var(--dim)}figcaption b{color:var(--ink);font-size:17px}
+.person{display:grid;grid-template-columns:120px 1fr;gap:20px;margin:0 0 40px}.person>img{width:120px;height:112px;object-fit:contain;image-rendering:pixelated}
+.person p{margin:4px 0 12px;max-width:44em}dl{margin:0;display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:12px 28px}dt{font-weight:700;color:var(--teal)}dd{margin:0}
+ol.rules{max-width:44em;padding-inline-start:1.5em}ol.rules li{margin:0 0 14px}ol.rules b{display:block}
+@media(max-width:600px){.person{grid-template-columns:1fr;gap:8px}}
+</style></head><body>
+<header><div class="in"><h1>冒険日誌のセリフ</h1><p>どんな時に、だれが、何を言うか。気になる所は「直す」で書きかえられる。まだアプリには入っていない。</p><div class="cast" id="cast"></div></div></header>
+<nav><div class="in"><div class="tabs" id="tabs"></div><input id="find" type="search" placeholder="ことばでさがす" aria-label="ことばでさがす"><label><input id="only" type="checkbox">直した物だけ</label></div></nav>
+<main><p id="msg" role="status">読みこみ中</p><div id="body"></div></main>
+<script>{
+const $=(i)=>document.getElementById(i),el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a in e?e[a]=v:e.setAttribute(a,v);e.append(...k.filter((x)=>x!=null&&x!==false));return e};
+const FACES=[['normal','いつも'],['plain','まがお'],['calm','おだやか'],['smile','にっこり'],['happy','うれしい'],['nico','にこっ'],['shy','てれ'],['worry','しんぱい'],['wow','びっくり'],['shock','ぎょっ'],['cry','なきそう'],['panic','あわあわ'],['laugh','大笑い'],['sparkle','キラキラ'],['drool','よだれ'],['sulk','むっ']];
+let fc='';let D={people:[],scenes:[],talks:[],rules:[]},NOW=[],ED={},db=null,view='talk',who='',open=null,draft=null;
+const P=(id)=>D.people.find((p)=>p.id===id)||{name:id,face:'normal'};
+const face=(w,f)=>'face/'+(w==='pal'?(FACES.some((x)=>x[0]===f)?f:'normal'):P(w).face)+'.png';
+const say=(t,bad)=>{$('msg').textContent=t;$('msg').className=bad?'bad':''};
+const all=()=>[...D.talks,...Object.entries(ED).filter(([,e])=>e.isNew).map(([id,e])=>({id,who:e.who,scene:e.scene,cond:e.cond||'',lines:e.lines,mine:1}))];
+const cur=(t)=>{const e=ED[t.id]||{};return{...t,lines:e.lines||t.lines,cond:e.cond??t.cond,off:!!e.off,memo:e.memo||'',chg:!!(e.lines&&!t.mine)}};
+const saving={};
+async function save(id,patch){ // 1つの会話につき1つずつ、順番に保存する
+  const old=ED[id],next={...(old||{}),...patch};for(const k in next)if(next[k]===undefined)delete next[k];
+  ED[id]=next;draw();
+  if(!db){say('いまは保存できない。ログインした画面で開いてから直してね。',1);return}
+  const run=async()=>{const d=ED[id],o=db.doc('edits/'+id);if(!d||!Object.keys(d).length){delete ED[id];await o.delete()}else await o.set({...d,at:new Date().toISOString()})};
+  try{await(saving[id]=(saving[id]||Promise.resolve()).catch(()=>{}).then(run));say('保存した')}catch(e){say('保存できなかった。もう一度「保存」を押してね。',1)}
+}
+function lineView(w,f,t){if(w==='note')return el('div',{className:'say',style:'color:#cbb596;font-size:16px',textContent:t});return el('div',{className:'line'},el('img',{src:face(w,f),alt:P(w).name,loading:'lazy'}),el('div',{className:'say',textContent:t}))}
+function editor(t,isNew){
+  const box=el('div',{className:'ed'}),rows=el('div',{style:'display:grid;gap:12px'}),ws=D.people;
+  const drawRows=()=>rows.replaceChildren(...draft.lines.map((l,i)=>{
+    const n=el('div',{className:'n'}),ck=()=>{const m=Math.max(0,...l.t.split('\n').map((x)=>[...x].length)),r=l.t.split('\n').length;n.className='n'+(m>14||r>2?' long':'');n.textContent=`いちばん長い行：${m}字（14字まで）　${r}行（2行まで）`};ck();
+    const s=el('select',{ariaLabel:'話す人'},...ws.map((p)=>el('option',{value:p.id,textContent:p.name})));s.value=l.who;s.onchange=()=>{l.who=s.value;drawRows()};
+    const f=l.who==='pal'&&el('select',{ariaLabel:'顔'},...FACES.map(([v,x])=>el('option',{value:v,textContent:x})));if(f){f.value=l.face||'normal';f.onchange=()=>{l.face=f.value;im.src=face('pal',l.face)}}
+    const im=el('img',{src:face(l.who,l.face),alt:'',style:'width:44px;height:40px;object-fit:contain;image-rendering:pixelated'});
+    const a=el('textarea',{rows:2,value:l.t,ariaLabel:'セリフ'});a.oninput=()=>{l.t=a.value;ck()};
+    return el('div',{className:'row'},el('div',{className:'sel'},im,s,f,draft.lines.length>1&&el('button',{className:'txt',textContent:'この吹き出しを消す',onclick:()=>{draft.lines.splice(i,1);drawRows()}})),a,n)}));
+  drawRows();
+  const c=el('input',{value:draft.cond||'',placeholder:'例：雨の日だけ',ariaLabel:'この会話だけの条件'});c.oninput=()=>draft.cond=c.value;
+  const m=el('textarea',{rows:2,value:draft.memo||'',placeholder:'例：もう少しそっけなく',ariaLabel:'Claudeへのメモ'});m.oninput=()=>draft.memo=m.value;
+  box.append(rows,el('button',{className:'txt',style:'justify-self:start',textContent:'吹き出しを足す',onclick:()=>{const l=draft.lines.at(-1);draft.lines.push({who:l?.who||who||'pal',face:'normal',t:''});drawRows()}}),el('label',{},'条件',c),el('label',{},'Claudeへのメモ',m),
+    el('div',{className:'act'},el('button',{className:'go',style:'color:#fff',textContent:'保存',onclick:()=>{const ls=draft.lines.map((l)=>({...l,t:l.t.replace(/\s+$/,'')})).filter((l)=>l.t.trim());if(!ls.length){say('セリフが空のまま。文を書いてから保存してね。',1);return}
+      const same=!isNew&&!t.mine&&JSON.stringify(ls)===JSON.stringify(t.lines),d=draft;open=null;draft=null;
+      if(isNew)save('new-'+Date.now().toString(36),{isNew:true,who:ls[0].who,scene:t.scene,cond:d.cond,lines:ls,memo:d.memo||undefined});
+      else save(t.id,{lines:same?undefined:ls,cond:d.cond===t.cond&&!t.mine?undefined:d.cond,memo:d.memo||undefined})}}),
+      el('button',{textContent:'やめる',onclick:()=>{open=null;draft=null;draw()}}),
+      !isNew&&!t.mine&&ED[t.id]?.lines&&el('button',{className:'r',textContent:'もとの文にもどす',onclick:()=>{open=null;draft=null;save(t.id,{lines:undefined,cond:undefined})}}),
+      t.mine&&el('button',{className:'r',textContent:'この会話を消す',onclick:()=>{open=null;draft=null;const id=t.id;save(id,Object.fromEntries(Object.keys(ED[id]).map((k)=>[k,undefined])))}})));
+  return box}
+function card(t0){const t=cur(t0),a=el('article',{className:t.off?'off':''});
+  a.append(el('p',{className:'cond'},t.layer&&el('span',{className:'tag',textContent:t.layer}),t.cond&&el('span',{textContent:t.cond}),t.chg&&el('span',{className:'tag chg',textContent:'直した'}),t.mine&&el('span',{className:'tag chg',textContent:'自分で足した'}),t.off&&el('span',{className:'tag chg',textContent:'使わない'})));
+  if(open===t.id){a.append(editor(t0));return a}
+  a.append(el('div',{className:'win'},...t.lines.map((l)=>lineView(l.who,l.face,l.t))));if(t.memo)a.append(el('p',{className:'memo',textContent:'メモ：'+t.memo}));
+  a.append(el('div',{className:'act'},el('button',{textContent:'直す',onclick:()=>{open=t.id;draft={lines:structuredClone(t.lines),cond:t.cond,memo:t.memo};draw()}}),el('button',{textContent:t.off?'やっぱり使う':'使わない',onclick:()=>save(t.id,{off:t.off?undefined:true})})));
+  return a}
+function draw(){
+  $('cast').replaceChildren(...[{id:'',name:'みんな',face:''},...D.people].map((p)=>el('button',{ariaPressed:String(who===p.id),onclick:()=>{who=p.id;open=null;draw()}},el('img',{src:'face/'+(p.id===''?'smile':p.face)+'.png',alt:''}),p.name)));
+  $('tabs').replaceChildren(...[['talk','新しいセリフ'],['face','顔'],['cast','人物'],['rule','書き方のきまり'],['now','いまのアプリのセリフ']].map(([v,n])=>el('button',{textContent:n,ariaPressed:String(view===v),onclick:()=>{view=v;open=null;draw()}})));
+  const B=$('body'),q=$('find').value.trim(),hit=(ls)=>!q||ls.some((t)=>t.replace(/\n/g,'').includes(q));
+  if(view==='face'){const use=(f)=>all().map(cur).filter((t)=>!t.off&&t.lines.some((l)=>l.who==='pal'&&(l.face||'normal')===f)),ot=D.people.filter((p)=>p.id!=='pal'),fig=(src,n,sub)=>el('figure',{},el('img',{src,alt:n}),el('figcaption',{},el('b',{textContent:n}),sub));
+    const N5=['panic','laugh','sparkle','drool','sulk'],pick=(l)=>el('div',{className:'faces'},...l.map(([v,n])=>{const u=use(v).length;return fig(face('pal',v),n,u?el('button',{className:'txt',textContent:`${u}本で使用`,onclick:()=>{view='talk';fc=v;who='';draw()}}):el('span',{textContent:'まだ使っていない'}))}));
+    B.replaceChildren(el('section',{},el('h2',{textContent:'もらった顔'}),el('p',{className:'when',textContent:'前からある顔と、同じドットの大きさと色にそろえた。'}),pick(FACES.filter((x)=>N5.includes(x[0])))),el('section',{},el('h2',{textContent:'前からある相棒の顔'}),pick(FACES.filter((x)=>!N5.includes(x[0])))),el('section',{},el('h2',{textContent:'ほかの人'}),el('div',{className:'faces'},...ot.map((p)=>fig('face/'+p.face+'.png',p.name,null)))));return}
+  if(view==='cast'){B.replaceChildren(...D.people.filter((p)=>!who||p.id===who).map((p)=>el('div',{className:'person'},el('img',{src:'face/'+p.face+'.png',alt:''}),el('div',{},el('h2',{textContent:p.name}),el('p',{textContent:p.intro}),el('dl',{},...(p.sheet||[]).map(([k,v])=>el('div',{},el('dt',{textContent:k}),el('dd',{textContent:v}))))))));return}
+  if(view==='rule'){B.replaceChildren(el('ol',{className:'rules'},...D.rules.map(([b,t])=>el('li',{},el('b',{textContent:b}),t))));return}
+  const S=[];
+  if(view==='now'){const id={pal:'相棒',gob:'ゴブリン'};NOW.forEach((s)=>{const ts=s.talks.filter((t)=>hit(t.lines.map((l)=>l[2]))&&(!who||t.lines.some((l)=>nowWho(l)===who)));if(ts.length)S.push([s,ts.map((t)=>el('article',{},t.cond&&el('p',{className:'cond',textContent:t.cond}),el('div',{className:'win'},...t.lines.map((l)=>lineView(nowWho(l),l[1],l[2])))))])})}
+  else D.scenes.forEach((s)=>{let ts=all().filter((t)=>t.scene===s.id).filter((t)=>{const c=cur(t);return hit(c.lines.map((l)=>l.t))&&(!fc||c.lines.some((l)=>l.who==='pal'&&(l.face||'normal')===fc))&&(!who||t.who===who||c.lines.some((l)=>l.who===who))&&(!$('only').checked||ED[t.id])||open===t.id});
+    const adding=open==='+'+s.id;if(!ts.length&&!adding&&(q||who||fc||$('only').checked))return;
+    S.push([s,[...ts.map(card),adding?el('article',{},editor({scene:s.id,cond:''},true)):el('div',{className:'act'},el('button',{textContent:'ここに会話を足す',onclick:()=>{open='+'+s.id;draft={lines:[{who:who||s.who||'pal',face:'normal',t:''}],cond:'',memo:''};draw()}}))]])});
+  const fb=fc&&view==='talk'?el('div',{className:'act',style:'align-items:center'},el('span',{textContent:`「${(FACES.find((x)=>x[0]===fc)||[])[1]}」の顔が出る会話`}),el('button',{textContent:'全部にもどす',onclick:()=>{fc='';draw()}})):'';
+  B.replaceChildren(fb,S.length>2?el('p',{className:'ed',style:'padding:0;background:none;margin:0 0 28px;max-width:26em'},el('select',{ariaLabel:'場面へとぶ',onchange:(e)=>{$('s-'+e.target.value)?.scrollIntoView();e.target.value=''}},el('option',{value:'',textContent:`場面へとぶ（${S.length}）`}),...S.map(([s,k])=>el('option',{value:s.id,textContent:s.name})))):'',...S.map(([s,k])=>el('section',{id:'s-'+s.id},el('h2',{textContent:s.name}),el('p',{className:'when',textContent:s.when||''}),el('div',{className:'grid'},...k))));
+  if(!S.length)B.append(el('p',{textContent:D.talks.length||view==='now'?'あてはまるセリフがない。さがすことばか、人をかえてみてね。':'新しいセリフは、いま書いている。今のセリフは「いまのアプリのセリフ」で見られる。'}))}
+const VN={'v-fisher':'sun','v-monk':'tue','v-archer':'thu','v-merchant':'fri','v-hanabi':'sat',goblin:'gob'};
+const nowWho=(l)=>VN[l[1]]||(l[0]==='相棒'?'pal':(D.people.find((p)=>l[0].includes(p.old||'\0'))||{id:'pal'}).id);
+let tm;$('find').oninput=()=>{clearTimeout(tm);tm=setTimeout(draw,150)};$('only').onchange=draw;
+const H=self.claude?.hot;H?.snapshot(()=>({view,who,open,draft}));
+const boot=async(h)=>{if(h&&h.view){view=h.view;who=h.who;open=h.open;draft=h.draft}
+  const j=(u)=>fetch(u).then((r)=>{if(!r.ok)throw 0;return r.json()});
+  try{[D,NOW]=await Promise.all([j('talks.json'),j('now.json')])}catch(e){say('セリフを読みこめなかった。ページを開きなおしてね。',1);return}
+  if(!D.talks.length&&view==='talk')view='face';say('');draw();
+  const cl=self.claude;db=cl?await cl.use('db'):null;if(!db){say(D.talks.length?`会話 ${D.talks.length}本。いまは見るだけで、直しても保存できない。`:'');return}
+  db.collection('edits').onSnapshot((s)=>{const n={};s.docs.forEach((d)=>{const{at,...x}=d.data();n[d.id]=x});ED=n;if(!open)draw();const c=Object.keys(n).length;say(D.talks.length?`会話 ${D.talks.length}本${c?`。きみが直したのは ${c}か所`:''}`:'')},()=>say('直した記録を読みこめなかった。ページを開きなおしてね。',1))};
+if(H?.ready)H.ready(boot);else boot({});
+}</script></body></html>

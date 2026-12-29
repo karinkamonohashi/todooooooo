@@ -188,6 +188,7 @@ function rollover() {
 
 /* ================= 相棒のことば ================= */
 const FACE = { goblin: 'ui-face-goblin', normal: 'ui-face-normal', smile: 'ui-face-smile', calm: 'ui-face-calm', wow: 'ui-face-wow', worry: 'ui-face-worry', shy: 'ui-face-shy', nico: 'ui-face-nico', shock: 'ui-face-shock', happy: 'ui-face-happy', plain: 'ui-face-plain', cry: 'ui-face-cry',
+  panic: 'ui-face-panic', laugh: 'ui-face-laugh', sparkle: 'ui-face-sparkle', drool: 'ui-face-drool', sulk: 'ui-face-sulk',
   'v-fisher': 'ui-face-v-fisher', 'v-merchant': 'ui-face-v-merchant', 'v-archer': 'ui-face-v-archer', 'v-monk': 'ui-face-v-monk', 'v-hanabi': 'ui-face-v-hanabi' }; // お客さんの顔（お客さんごとにちがう人。相棒の色ちがいは使わない）
 const L = (t, f = 'normal') => ({ t, f });
 // 会話：1つの「話」は何行かのセリフ（相棒とゴブリンのかけあいもある）。最近話したものは、しばらく出さない
