@@ -12,6 +12,8 @@ export class Store extends DurableObject {
   async get(k) { return (await this.ctx.storage.get(k)) ?? null; }
   async put(k, v) { await this.ctx.storage.put(k, v); }
   async del(k) { await this.ctx.storage.delete(k); }
+  // 島の記録：前の時刻が base と同じ時だけしまう。くらべるのとしまうのを1つにして、2台が同時でも、だまって上書きしない
+  async putState(base, force, v) { return this.ctx.storage.transaction(async (t) => { const c = await t.get('state'); if (c && c.ts !== base && !force) return c.ts; await t.put('state', v); return null; }); }
   async take(k) { const v = (await this.ctx.storage.get(k)) ?? null; if (v !== null) await this.ctx.storage.delete(k); return v; }
   // すぐ要らなくなる物（合図など。exp つき）：しまっておき、期限が切れたらまとめて捨てる
   async putTmp(k, v) { await this.ctx.storage.put(k, v); if (!(await this.ctx.storage.getAlarm())) await this.ctx.storage.setAlarm(Date.now() + SWEEP); }
@@ -164,9 +166,8 @@ export async function handleSync(path, req, env, json) {
       const u = await myBox(env, req); if (!u) return json({ error: 'login' }, 401);
       const ts = +d.ts || 0, state = String(d.state || '');
       if (!state || state.length > MAX_STATE) return json({ error: 'size' }, 413);
-      const cur = await u.get('state');
-      if (cur && cur.ts !== (+d.base || 0) && !d.force) return json({ ok: false, ts: cur.ts }, 409); // この端末が知らないうちに、ほかの端末でしまわれていた
-      await u.put('state', { ts, state });
+      const other = await u.putState(+d.base || 0, !!d.force, { ts, state });
+      if (other !== null) return json({ ok: false, ts: other }, 409); // この端末が知らないうちに、ほかの端末でしまわれていた
       return json({ ok: true, ts });
     }
   } catch (e) { return json({ error: 'auth', why: String(e && e.message || e).slice(0, 40) }, 400); }

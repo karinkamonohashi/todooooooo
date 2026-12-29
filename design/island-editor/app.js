@@ -74,11 +74,41 @@ function fresh() {
     music: false, tab: 'today', shopTab: 'reward', jm: null, jsel: null, monthSeen: '',
   };
 }
-function load() { try { st = JSON.parse(localStorage.getItem(LS)); } catch (e) { st = null; } if (!st || st.v !== 1) st = fresh();
+let lsRaw = null, lsBad = false, frozen = false; // lsRaw：この画面が最後に読み書きした、端末の記録そのもの／lsBad：端末にしまえなかった／frozen：新しい版の記録なので、さわらない
+const lsGet = (k) => { try { return localStorage.getItem(k); } catch (e) { return null; } };
+function load() {
+  lsRaw = lsGet(LS); try { st = JSON.parse(lsRaw); } catch (e) { st = null; }
+  if (!st || st.v !== 1) { // 読めない：はじめの状態で動かすが、元の文字は捨てない。保存先にあれば、そちらからもどす（syncPull）
+    if (st && st.v > 1) frozen = true; else if (lsRaw) try { localStorage.setItem('todo.broken', lsRaw); } catch (e) {}
+    st = fresh(); if (!frozen) { SM.base = 0; SM.h = ''; }
+  }
   fixQuests(); }
 // 前の形のクエストを今の形に：1回きりの「今週」は、その週の土曜までのしめきりに。毎週は必ず曜日がある
 function fixQuests() { st.quests.forEach((q) => { if (q.due === 'week' && !q.repeat) { q.due = 'by'; q.by = addDays(weekOf(q.created || st.today || todayKey()), 6); delete q.days; } if (q.due === 'week' && !(q.days && q.days.length)) q.days = [parse(q.created || st.today || todayKey()).getDay()]; }); }
-function save() { try { localStorage.setItem(LS, JSON.stringify(st)); } catch (e) {} syncLater(); }
+// 変わった時だけしまう。ほかのタブで先に変わっていたら、古い内容で上書きせず、新しいほうを取りこむ
+function save() {
+  if (frozen) return; const j = JSON.stringify(st); if (tabCheck(j) || (j === lsRaw && !lsBad)) return;
+  lsWrite(j); syncLater();
+}
+function lsWrite(j) {
+  try { localStorage.setItem(LS, j); lsRaw = j; lsBad = false; } catch (e) { if (!lsBad && E && E.S) setTimeout(() => notice('このデバイスに保存できませんでした\n空き容量をご確認ください', 4200), 0); lsBad = true; }
+  return !lsBad;
+}
+function tabCheck(j) {
+  const a = lsGet(LS), b = lsGet(SYNC_KEY); let own = false;
+  if (b !== smRaw) { let m; try { m = JSON.parse(b) || {}; } catch (e) { m = {}; } own = m.uid !== SM.uid; SM = m; smRaw = b; }
+  if (a === lsRaw || a === null) return false;
+  let s; try { s = JSON.parse(a); } catch (e) { return false; } if (!s || s.v !== 1) return false;
+  if ((j || JSON.stringify(st)) !== lsRaw && !own) keepCopy(st, 'tab'); // この画面にも、まだしまっていない変更があった：控えに
+  st = s; lsRaw = a; lsBad = false; fixQuests(); homeLines = [];
+  setTimeout(() => { if (modal.cur && modal.cur.ask) closeModal(); if (E && E.S) { if (modal.cur) refresh(); else go(E.S.name); } }, 0); return true;
+}
+// 使わないほうの記録を捨てる前に、控えを取る（この端末に、新しい順に3つまで）
+function keepCopy(x, why) {
+  let a; try { a = JSON.parse(lsGet('todo.kept')) || []; } catch (e) { a = []; }
+  a.unshift({ at: Date.now(), why, uid: SM.uid || '', state: typeof x === 'string' ? x : JSON.stringify(x) });
+  for (let n = 3; n; n--) try { localStorage.setItem('todo.kept', JSON.stringify(a.slice(0, n))); return true; } catch (e) {} return false;
+}
 
 const usualStar = () => { const a = st.starsUsed.slice(-12); if (!a.length) return 4; const c = {}; a.forEach((s) => (c[s] = (c[s] || 0) + 1)); return +Object.entries(c).sort((x, y) => y[1] - x[1] || y[0] - x[0])[0][0]; };
 const bondLv = () => BOND.filter((b) => st.bond >= b).length; // 1～
@@ -1681,7 +1711,7 @@ function openMusic() {
 }
 function openSettings() {
   const lv = bondLv(), hearts = '♥'.repeat(lv) + '♡'.repeat(Math.max(0, BOND.length - lv));
-  const B = (CAN_SYNC ? [['acct', SM.tok ? 'ログイン中' : 'ログイン']] : []).concat([['music', '音楽'], ['sfx', `効果音：${st.sfx === false ? 'オフ' : 'オン'}`], ['job', 'ふだんの過ごし方'], ['aiT', `手紙に題名を使う：${st.aiTitles === false ? 'オフ' : 'オン'}`]])
+  const B = (CAN_SYNC ? [['acct', authed() ? 'ログイン中' : 'ログイン']] : []).concat([['music', '音楽'], ['sfx', `効果音：${st.sfx === false ? 'オフ' : 'オン'}`], ['job', 'ふだんの過ごし方'], ['aiT', `手紙に題名を使う：${st.aiTitles === false ? 'オフ' : 'オン'}`]])
     .concat(DEMO ? [['demo', 'デモ：時間をうごかす'], ['sample', 'お試しの記録を入れる'], ['aiTry', 'デモ：AIの手紙'], ['tint', 'デモ：時間帯の色']] : [], [['reset', 'すべて消す'], ['close', '閉じる']]);
   modal({ title: '設定', text: `なかよし度　${hearts}` + (window.TODO_VER ? `\n版　${window.TODO_VER}` : ''), buttons: B.map(([k, text]) => ({ text, wide: true, red: k === 'reset', yellow: k === 'close' })), h: 1000 });
   modal.cur.done = (i) => {
@@ -1695,7 +1725,7 @@ function openSettings() {
     if (k === 'aiT') { st.aiTitles = st.aiTitles === false; save(); closeModal(); return openSettings(); }
     if (k === 'aiTry') { closeModal(); const wk = weekOf(addDays(st.today, -7)); if (st.ai) delete st.ai['w:' + wk]; return openWeek(weekOf(addDays(st.today, -7))); }
     if (k === 'sample') { sampleData(); closeModal(); return say('日誌に、お試しの記録を入れたよ。', 'smile', 3000); }
-    if (k === 'reset') { closeModal(); modal({ title: 'すべて消す？', text: SM.tok ? 'この端末と、保存先の\n記録と飾りが消える。\n元にはもどせない。' : '記録と飾りが消える。\n元にはもどせない。', buttons: [{ text: '消す', red: true }, { text: 'やめる' }], h: 520 }); modal.cur.done = (j) => { if (j === 0) { st = fresh(); clkReal(); rollover(); homeLines = []; closeModal(); go('ホーム'); } else closeModal(); }; return; }
+    if (k === 'reset') { closeModal(); modal({ title: 'すべて消す？', text: SM.tok ? 'この端末と、保存先の\n記録と飾りが消える。\n元にはもどせない。' : '記録と飾りが消える。\n元にはもどせない。', buttons: [{ text: '消す', red: true }, { text: 'やめる' }], h: 520 }); modal.cur.done = (j) => { if (j === 0) { st = fresh(); ['todo.kept', 'todo.broken'].forEach((k) => { try { localStorage.removeItem(k); } catch (e) {} }); clkReal(); rollover(); homeLines = []; closeModal(); go('ホーム'); } else closeModal(); }; return; }
     closeModal();
   };
 }
@@ -1776,15 +1806,18 @@ function openTint() {
 /* ================= 記録の保管とログイン（本番：パスキー／テスト版：Firebase） ================= */
 // ログインすると、島の記録を Cloudflare の倉庫にもしまう（worker/sync.js）。スマホを変えても、アプリを入れなおしても、もどせる
 // SM：この端末のメモ { tok：ログインのしるし, base：倉庫の記録の時刻（最後にそろえた時）, h：その時の記録のしるし（ハッシュ）, at：最後にしまった時刻 }
+// uid：この端末の記録の持ち主（ログアウトしても残す）, pend：送ったけれど、返事をまだ聞いていない保存 [{ ts, h }], exp：ログインが切れた
 // 「まだしまっていない変更がある」＝ いまの記録のしるしが h とちがう
 const SYNC_KEY = 'todo.sync';
 const CAN_SYNC = /^https?:$/.test(location.protocol) &&
    !!window.PublicKeyCredential && (/\.workers\.dev$/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
-let SM = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (e) { return {}; } })(), syncT = null, syncBusy = false, openClean = false;
+let SM = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (e) { return {}; } })(), syncT = null, syncBusy = false, openClean = false, openCore = '', smRaw = lsGet(SYNC_KEY);
 if (window.TODO_FBJS && SM.tok && !/^fb:/.test(SM.tok)) SM = {}; // 前のログイン（パスキー）のしるしは、Firebase では使えない
+if (/^fb:/.test(SM.tok || '') && !SM.uid) SM.uid = SM.tok.slice(3);
+const authed = () => !!SM.tok && !SM.exp;
 const fnv = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + t.length; };
 const isDirty = () => fnv(JSON.stringify(st)) !== SM.h;
-const smSave = () => { try { localStorage.setItem(SYNC_KEY, JSON.stringify(SM)); } catch (e) {} };
+const smSave = () => { if (lsBad) return; const t = JSON.stringify(SM); try { localStorage.setItem(SYNC_KEY, t); smRaw = t; } catch (e) {} }; // 記録を端末にしまえていない時は、「そろえた」ことにしない
 const b64u = (buf) => { let s = ''; new Uint8Array(buf).forEach((x) => (s += String.fromCharCode(x))); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const unb64u = (s) => { s = s.replace(/-/g, '+').replace(/_/g, '/'); while (s.length % 4) s += '='; return Uint8Array.from(atob(s), (c) => c.charCodeAt(0)); };
 function api(path, body, ms = 12000) {
@@ -1795,36 +1828,54 @@ function api(path, body, ms = 12000) {
   return fetch(path, { method: 'POST', headers: h, body: s, signal: ac.signal, keepalive })
     .then((r) => r.json().catch(() => ({})).then((j) => ({ ok: r.ok, status: r.status, ...j }))).catch(() => ({ ok: false, status: 0 })).finally(() => clearTimeout(t));
 }
+// 記録の中身だけ（開いた日・見ているタブなど、勝手に変わる物はのぞく）。「使う人が変えたか」を見る
+const core = (x) => JSON.stringify([x.quests.map((q) => [q.title, q.due, q.star, q.genre, q.date, q.by, q.days, !!q.done, !!q.later, q.memo]), x.log.filter((l) => !l.sample), x.res, (x.rewards || []).map((w) => [w.name, w.price]), x.bought, x.deco, x.notes || [], x.restDays, x.job || '']);
+const hasRecords = () => { const f = fresh(), o = f.quests.map((q) => q.title + q.star + q.due); return st.quests.some((q) => q.done || q.later || !o.includes(q.title + q.star + q.due)) || core({ ...st, quests: [] }) !== core({ ...f, quests: [] }); }; // はじめのままなら「記録なし」
 // 変えたら、少し待ってからしまう（続けて変えた時は、まとめて1回）
-function syncLater() { if (!CAN_SYNC || !SM.tok) return; clearTimeout(syncT); syncT = setTimeout(syncPush, 2500); }
-async function syncPush(force) {
-  if (!SM.tok || syncBusy) return; clearTimeout(syncT);
-  const j = JSON.stringify(st), h = fnv(j); if (!force && h === SM.h) return true; // 変わっていなければ、しまわない
-  syncBusy = true; const ts = Date.now(), r = await api('/api/sync/put', { ts, base: SM.base || 0, state: j, force: !!force });
-  syncBusy = false;
-  if (r.ok) { SM.base = ts; SM.h = h; SM.at = ts; smSave(); return true; }
-  if (r.status === 401) { SM = {}; smSave(); return false; } // ログインが切れた
-  if (r.status === 409) return syncPull(); // ほかの端末で変わっていた
-  return false; // つながらない時は、次に変えた時か、次に開いた時にまた
+function syncLater(ms = 2500) { if (!CAN_SYNC || !authed()) return; clearTimeout(syncT); syncT = setTimeout(syncPush, ms); }
+const asking = () => !!(modal.cur && modal.cur.ask); // どちらの記録を使うか選んでいる間は、しまわない・取りこまない
+const told = {}; const tellOnce = (k, t) => { if (!told[k]) { told[k] = 1; notice(t, 4800); } };
+let syncNow = null;
+function syncPush() { if (syncNow) return syncNow.then(() => syncPush()); return (syncNow = pushOne().finally(() => { syncNow = null; })); }
+async function pushOne() {
+  clearTimeout(syncT); if (frozen || !authed() || asking()) return false; tabCheck(); if (!authed()) return false;
+  const j = JSON.stringify(st), h = fnv(j), own = SM.uid; if (h === SM.h) return true; // 変わっていなければ、しまわない
+  if (j !== lsRaw) lsWrite(j);
+  const ts = Math.max(Date.now(), (SM.base || 0) + 1); SM.pend = [{ ts, h }].concat(SM.pend || []).slice(0, 5); smSave(); // 返事を聞く前に閉じられても、つぎに開いた時に「自分がしまった物」と分かるように
+  syncBusy = true; const r = await api('/api/sync/put', { ts, base: SM.base || 0, state: j }); syncBusy = false;
+  if (SM.uid !== own) return false; // 待っている間に、別の人に変わった
+  if (r.ok) { SM.base = ts; SM.h = h; SM.at = ts; SM.pend = []; smSave(); if (isDirty()) syncLater(); return true; } // しまっている間の変更は、つぎで
+  if (r.status === 401) return expired();
+  if (r.status === 409) { await syncPull(); return !isDirty(); } // ほかの端末で変わっていた
+  if (r.status === 413) tellOnce(413, 'データが大きすぎるため\n同期できません'); else if (r.status === 403 || r.status === 429) tellOnce(r.status, '現在、データを同期できません\nデータはこのデバイスに保存されています');
+  syncLater(r.status === 0 ? 30000 : 300000); return false; // つながらない時は、あとでもう一度
 }
+// ログインが切れた：この端末の記録と「どこまでそろえたか」は残す。同じ人が入りなおしたら、続きから
+function expired() { SM.exp = 1; smSave(); tellOnce(401, 'ログインの有効期限が切れました\nもう一度ログインしてください'); return false; }
 // 倉庫の記録を見て、そろえる
 async function syncPull() {
-  if (!SM.tok) return; const r = await api('/api/sync/get'), clean = openClean; openClean = false;
-  if (r.status === 401) { SM = {}; smSave(); return; }
-  if (!r.ok) return;
-  if (!r.state) return syncPush(true); // 倉庫が空：この端末の記録をしまう
-  if (r.ts === SM.base) return isDirty() ? syncPush() : undefined; // ほかで変わっていない
-  if (clean || !isDirty() || fnv(r.state) === fnv(JSON.stringify(st))) return adopt(r); // この端末は変えていない（開いただけ）：倉庫のほうにそろえる
-  // 両方で変わっていた（めったにない）：どっちを残すか聞く
-  modal({ title: 'データの選択', text: '使用するデータを選択してください。\n選択しなかったデータは削除されます。', buttons: [{ text: 'このデバイス', wide: true }, { text: 'ほかのデバイス', wide: true }], h: 700 });
-  modal.cur.done = (i) => { closeModal(); if (i === 0) syncPush(true); else adopt(r); };
+  if (frozen || !authed() || asking()) return; tabCheck(); const own = SM.uid, base = SM.base, r = await api('/api/sync/get'); if (SM.uid !== own || SM.base !== base) return; // 待っている間に、こちらでしまった：この返事はもう古い
+  if (r.status === 401) return expired();
+  if (r.ok) return settle(r);
+}
+// 倉庫の記録 r と、この端末の記録をくらべて、そろえる。選んでもらう時は 'ask'
+async function settle(r) {
+  if (!r.state) { SM.base = 0; SM.h = ''; syncLater(0); return; } // 倉庫が空：この端末の記録をしまう
+  const h = fnv(r.state), mine = (SM.pend || []).find((x) => x.ts === r.ts && x.h === h); if (mine) { SM.base = r.ts; SM.h = h; SM.at = r.ts; } // 返事は聞けなかったけれど、自分がしまった物だった
+  if (r.ts === SM.base) { openClean = false; if (isDirty()) syncLater(0); return; } // ほかで変わっていない
+  const clean = openClean && core(st) === openCore;
+  if (clean || !isDirty() || !hasRecords() || h === fnv(JSON.stringify(st))) { openClean = false; return adopt(r); } // この端末は変えていない（開いただけ）：倉庫のほうにそろえる
+  if (modal.cur) return; // ほかの窓を使っている：つぎの時に聞く
+  unnote(); // 両方で変わっていた：どちらを使うか聞く。ボタンの順番は、いつも同じ
+  modal({ title: 'データの選択', text: '使用するデータを選択してください。\n選択しなかったデータは削除されます。', buttons: [{ text: 'このデバイス', wide: true }, { text: '保存済みのデータ', wide: true }], h: 700 });
+  modal.cur.ask = 1; modal.cur.done = (i) => { closeModal(); if (i) { keepCopy(st, 'device'); return adopt(r); } keepCopy(r.state, 'cloud'); SM.base = r.ts; SM.h = ''; smSave(); syncPush(); }; // 見せた記録（r.ts）の次としてしまう。選んでいる間にほかで変わっていたら、もう一度聞く
+  return 'ask';
 }
 function adopt(r) {
-  let s; try { s = JSON.parse(r.state); } catch (e) { return; } if (!s || s.v !== 1) return;
-  st = s; fixQuests(); const j = JSON.stringify(st); try { localStorage.setItem(LS, j); } catch (e) {} SM.base = r.ts; SM.h = fnv(r.state); SM.at = r.ts; smSave();
+  let s; try { s = JSON.parse(r.state); } catch (e) { return; } if (!s) return; if (s.v !== 1) return tellOnce('v', 'アプリを最新版に更新してください');
+  st = s; fixQuests(); if (!lsWrite(JSON.stringify(st))) return; SM.base = r.ts; SM.h = fnv(r.state); SM.at = r.ts; SM.pend = []; smSave();
   if (rollover()) syncLater(); homeLines = []; if (!modal.cur) go(E.S ? E.S.name : 'ホーム'); else refresh();
 }
-const hasRecords = () => st.log.some((l) => !l.sample) || st.quests.map((q) => q.title).join() !== fresh().quests.map((q) => q.title).join(); // はじめのままなら「記録なし」
 // パスキーを作る（はじめて）／使う（もう作ってある）
 async function passkey(make) {
   closeModal(); notice('ログイン中…', 0);
@@ -1837,26 +1888,32 @@ async function passkey(make) {
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, attestation: 'none', timeout: 120000 } });
       const f = await api('/api/auth/reg-finish', { clientDataJSON: b64u(c.response.clientDataJSON), attestationObject: b64u(c.response.attestationObject), test: !!window.TODO_TEST });
       if (!f.ok) return fail('パスキーを作成できませんでした。\nもう一度お試しください。');
-      SM = { tok: f.token, base: 0 }; smSave();
-      await syncPush(true); return notice('ログインしました');
+      await loggedIn(f.token, f.uid); return;
     }
     const s = await api('/api/auth/login-start'); if (!s.ok) return fail('接続できませんでした。\nもう一度お試しください。');
     const c = await navigator.credentials.get({ publicKey: { challenge: unb64u(s.challenge), rpId: s.rpId, userVerification: 'preferred', timeout: 120000 } });
     const f = await api('/api/auth/login-finish', { id: c.id, clientDataJSON: b64u(c.response.clientDataJSON), authenticatorData: b64u(c.response.authenticatorData), signature: b64u(c.response.signature), test: !!window.TODO_TEST });
     if (!f.ok) return fail(f.status === 401 ? 'このパスキーは登録されていません。\n「新規登録」をお試しください。' : 'ログインできませんでした。\nもう一度お試しください。');
-    await loggedIn(f.token);
+    await loggedIn(f.token, f.uid);
   } catch (e) { unnote(); /* 顔認証をやめた時など：なにも言わない */ }
 }
 // ログインできた：保存してある記録があれば、そろえる
-async function loggedIn(tok) {
-  SM = { tok, base: 0 }; smSave();
+async function loggedIn(tok, uid) {
+  if (!setOwner(uid)) return notice('このデバイスに保存できませんでした\n空き容量をご確認ください', 4200);
+  SM = { ...SM, tok, uid }; delete SM.exp; delete told[401]; smSave(); openClean = false; notice('データを同期中…', 0);
   const r = await api('/api/sync/get');
-  if (!r.ok) return notice('データを同期できませんでした\nあとで自動的に再試行します', 3600); // 保存してあるかが分からないので、この端末の記録で上書きしない
-  if (!r.state) { await syncPush(true); return notice('ログインしました'); }
-  if (!hasRecords()) { adopt(r); return notice('ログインしました'); }
-  unnote();
-  modal({ title: 'データの選択', text: '使用するデータを選択してください。\n選択しなかったデータは削除されます。', buttons: [{ text: '保存済みのデータ', wide: true }, { text: 'このデバイス', wide: true }], h: 700 });
-  modal.cur.done = (i) => { closeModal(); if (i === 0) adopt(r); else syncPush(true); };
+  if (!r.ok) { syncLater(30000); return notice('データを同期できませんでした\nあとで自動的に再試行します', 3600); }
+  if ((await settle(r)) !== 'ask') notice('ログインしました');
+}
+// この端末の記録の持ち主を uid にする。前の人の記録は、その人の物として別にしまう（ほかの人の保存先に入れない）
+function setOwner(uid) {
+  const was = SM.uid; if (!was) { SM = { base: 0 }; return true; } if (!uid || was === uid) return true;
+  try { localStorage.setItem('todo.of.' + was, JSON.stringify({ state: st, base: SM.base, h: SM.h, pend: SM.pend })); } catch (e) { return false; }
+  let k; try { k = JSON.parse(lsGet('todo.of.' + uid)); } catch (e) {}
+  const has = k && k.state && k.state.v === 1; SM = has ? { base: k.base, h: k.h, pend: k.pend } : { base: 0 };
+  st = has ? k.state : fresh(); fixQuests(); rollover(); st.quests.forEach((q) => { if (!q.created) q.created = st.today; }); SM.uid = uid;
+  if (!lsWrite(JSON.stringify(st))) return false; try { localStorage.removeItem('todo.of.' + uid); } catch (e) {}
+  homeLines = []; go('ホーム'); return true;
 }
 // ── Firebase（いまはテスト版だけ）── ログインは Google、記録は Firestore。部品（fb.js）は大きいので、要る時だけ読みこむ
 const FBJS = window.TODO_FBJS || '', FB_BACK = 'todo.fbback'; let fbP = null, fbBusy = false;
@@ -1864,7 +1921,8 @@ const fb = () => fbP || (fbP = new Promise((ok, no) => { const s = document.crea
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 async function fbApi(path, body) {
   const uid = SM.tok ? SM.tok.slice(3) : ''; let F; try { F = await fb(); } catch (e) { return { ok: false, status: 0 }; }
-  if (path === '/api/sync/get') return F.get(uid); if (path === '/api/sync/put') return F.put(uid, body);
+  const limit = (p) => Promise.race([p.catch(() => ({ ok: false, status: 0 })), new Promise((ok) => setTimeout(() => ok({ ok: false, status: 0 }), 15000))]); // 返事が来ないまま、ずっと待たない
+  if (path === '/api/sync/get') return limit(F.get(uid)); if (path === '/api/sync/put') return new Blob([body.state]).size > 1040000 ? { ok: false, status: 413 } : limit(F.put(uid, body)); // Firestore は1件 約1MBまで
   if (path === '/api/auth/logout') { await F.logout().catch(() => {}); return { ok: true }; } return { ok: false, status: 404 };
 }
 async function fbLogin() {
@@ -1873,7 +1931,7 @@ async function fbLogin() {
   fbBusy = true; notice('Googleでログイン中…', 0);
   try {
     if (standalone()) { try { localStorage.setItem(FB_BACK, String(Date.now())); } catch (e) {} return await F.login(true); }
-    const uid = await F.login(false); notice('データを同期中…', 0); await loggedIn('fb:' + uid);
+    const uid = await F.login(false); notice('データを同期中…', 0); await loggedIn('fb:' + uid, uid);
   } catch (e) { fbFail(e); } finally { fbBusy = false; }
 }
 function fbFail(e) {
@@ -1885,16 +1943,16 @@ function fbFail(e) {
 async function fbBack() {
   let t = 0; try { t = +localStorage.getItem(FB_BACK) || 0; localStorage.removeItem(FB_BACK); } catch (e) {} if (!t || Date.now() - t > 15 * 60e3) return;
   notice('ログイン中…', 0);
-  try { const F = await fb(), uid = await F.back(); if (uid) await loggedIn('fb:' + uid); else unnote(); } catch (e) { fbFail(e); }
+  try { const F = await fb(), uid = await F.back(); if (uid) await loggedIn('fb:' + uid, uid); else unnote(); } catch (e) { fbFail(e); }
 }
 function openAccount() {
-  if (!SM.tok && FBJS) {
+  if (!authed() && FBJS) {
     fb().catch(() => {}); // 押される前に、部品を読んでおく
     modal({ title: 'ログイン', text: 'ログインすると、ほかのデバイスでも\n同じデータを利用できます。', buttons: [{ text: 'Googleでログイン', wide: true }, { text: 'キャンセル', wide: true, yellow: true }], h: 900 });
     modal.cur.done = (i) => { if (i === 0) fbLogin(); else closeModal(); };
     return;
   }
-  if (!SM.tok) {
+  if (!authed()) {
     modal({ title: 'ログイン', text: 'ログインすると、ほかのデバイスでも\n同じデータを利用できます。', buttons: [{ text: '新規登録', wide: true }, { text: 'ログイン', wide: true }, { text: 'キャンセル', wide: true, yellow: true }], h: 900 });
     modal.cur.done = (i) => { if (i === 2) return closeModal(); passkey(i === 0); };
     return;
@@ -1904,14 +1962,16 @@ function openAccount() {
   modal.cur.done = async (i) => {
     if (i === 0) { const ok = await syncPush(); closeModal(); return ok ? openAccount() : notice('データを同期できませんでした\nあとで自動的に再試行します', 3600); }
     if (i === 1) { closeModal(); modal({ title: 'ログアウト', text: 'ログアウトしますか？\nこのデバイスのデータは残ります。', buttons: [{ text: 'ログアウト', red: true }, { text: 'キャンセル' }], h: 600 });
-      modal.cur.done = async (j) => { closeModal(); if (j !== 0) return; if (isDirty()) await syncPush(); await api('/api/auth/logout'); SM = {}; smSave(); notice('ログアウトしました'); }; return; }
+      modal.cur.done = async (j) => { closeModal(); if (j !== 0) return; if (isDirty()) await syncPush(); await api('/api/auth/logout'); delete SM.tok; smSave(); notice('ログアウトしました'); }; return; }
     closeModal();
   };
 }
-document.addEventListener('visibilitychange', () => { if (!SM.tok) return; if (document.hidden) { if (isDirty()) syncPush(); } else syncPull(); }); // 閉じる時にしまう・開いた時にそろえる
+document.addEventListener('visibilitychange', () => { if (!document.hidden) tabCheck(); if (!authed()) return; if (document.hidden) { if (isDirty()) syncPush(); } else syncPull(); }); // 閉じる時にしまう・開いた時にそろえる
+
+addEventListener('storage', (e) => { if (!frozen && (!e.key || /todo\.(state|sync)$/.test(e.key))) tabCheck(); }); // ほかのタブで変わったら、すぐ取りこむ
 
 /* ================= つなぐ ================= */
-load(); try { openClean = !!SM.tok && fnv(localStorage.getItem(LS) || '') === SM.h; } catch (e) {} rollover(); st.quests.forEach((q) => { if (!q.created) q.created = st.today; }); st.opens = st.openDay === st.today ? (st.opens || 0) + 1 : 1; st.openDay = st.today; save(); if (SM.tok) setTimeout(syncPull, 800); if (CAN_SYNC && FBJS) setTimeout(fbBack, 600); // 開いただけ（日付の切りかえなど）の変更は、ほかの端末の記録より弱い
+load(); try { openClean = !!SM.tok && fnv(lsRaw || '') === SM.h; } catch (e) {} rollover(); st.quests.forEach((q) => { if (!q.created) q.created = st.today; }); st.opens = st.openDay === st.today ? (st.opens || 0) + 1 : 1; st.openDay = st.today; openCore = core(st); save(); if (frozen) setTimeout(() => notice('アプリを最新版に更新してください', 0), 1500); if (authed()) setTimeout(syncPull, 800); if (CAN_SYNC && FBJS) setTimeout(fbBack, 600); // 開いただけ（日付の切りかえなど）の変更は、ほかの端末の記録より弱い
 window.ISE_APP = {
   peace: true,
   // 広い画面で、縦にどれだけ見せるか（小さいほど大きく映る。スマホの1画面は1688）。中身が画面いっぱいになるように、ページごとに決める
