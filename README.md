@@ -235,10 +235,9 @@ todooooooo
 │   ├── index.js                      - 入口。AI の手紙（/api/letter・/api/reply）と道の振り分け
 │   └── sync.js                       - パスキーでのログインと記録の保管（/api/auth/*・/api/sync/*）
 │
+├── tests/sync.test.cjs               - 記録の保管（同期）のテスト。node tests/sync.test.cjs
 ├── docs/readme/                      - README 用のスクリーンショットと構成図（src/ は図を作るスクリプト）
 ├── assets-src/                       - 素材のダウンロードしたままのファイル（再配布 NG を含む）
-├── audio/ images/                    - 最初の試作で使った素材
-├── index.html / script.js / style.css - 最初の試作（今のアプリとは別物）
 │
 ├── wrangler.jsonc                    - Cloudflare の設定（Static Assets・Workers AI・Durable Objects）
 ├── .gitignore                        - dist-pwa/ などを除外
@@ -259,7 +258,6 @@ todooooooo
 | [design/island-editor/README.md](design/island-editor/README.md) | 島づくりエディタの使い方とデータの形 |
 | [design/island-editor/INVENTORY.md](design/island-editor/INVENTORY.md) | Tiny Swords の素材の一覧 |
 | [assets-src/README.md](assets-src/README.md) | 素材集の作者とライセンス |
-| [audio/CREDITS.md](audio/CREDITS.md) | 最初の試作の音のクレジット |
 
 ## 素材とライセンス
 
@@ -270,7 +268,6 @@ todooooooo
 | Tiny Swords（Pixel Frog） | 島・人・UI の絵（`design/island-editor/ts/`） | 商用・改造 OK、再配布・再販 NG（配布ページの条件） |
 | 梅干雑メモ | 手書きの文字（`fonts/umeboshi_zatumemo.ttf`） | 無断での再配布禁止 |
 | Springin' Sound Stock | BGM（`music/`） | 配布元の条件にしたがう |
-| `audio/` の音 | 最初の試作 | [audio/CREDITS.md](audio/CREDITS.md) |
 | `assets-src/` | 素材の元ファイル | [assets-src/README.md](assets-src/README.md) |
 
 コードのライセンスはまだ決めていない。公開する時は、素材それぞれの条件をもう一度確かめる。

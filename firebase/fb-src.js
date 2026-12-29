@@ -17,7 +17,7 @@ if (EMU) { connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings:
 const ref = (uid) => doc(db, TEST ? 'test' : 'users', uid);
 const me = async () => { await auth.authStateReady(); return auth.currentUser ? auth.currentUser.uid : null; };
 const google = () => { const p = new GoogleAuthProvider(); p.setCustomParameters({ prompt: 'select_account' }); return p; };
-const denied = (e) => /permission-denied|unauthenticated/.test(String(e && e.code));
+const code = (e) => { const c = String(e && e.code); return /permission-denied|unauthenticated/.test(c) ? 403 : /resource-exhausted/.test(c) ? 429 : 0; }; // 429：1日の無料枠を使いきった
 
 window.TODO_FB = {
   me,
@@ -28,7 +28,7 @@ window.TODO_FB = {
   // 返事の形は、worker/sync.js の /api/sync/ と同じ（app.js の「そろえる」しくみを、そのまま使う）
   async get(uid) {
     if ((await me()) !== uid) return { ok: false, status: 401 };
-    try { const s = await getDoc(ref(uid)); return s.exists() ? { ok: true, ts: s.data().ts, state: s.data().state } : { ok: true, ts: 0, state: null }; } catch (e) { return { ok: false, status: denied(e) ? 403 : 0 }; }
+    try { const s = await getDoc(ref(uid)); return s.exists() ? { ok: true, ts: s.data().ts, state: s.data().state } : { ok: true, ts: 0, state: null }; } catch (e) { return { ok: false, status: code(e) }; }
   },
   async put(uid, { ts, base, state, force }) {
     if ((await me()) !== uid) return { ok: false, status: 401 };
@@ -37,7 +37,7 @@ window.TODO_FB = {
         const s = await t.get(ref(uid)); if (s.exists() && s.data().ts !== base && !force) return { ok: false, status: 409, ts: s.data().ts };
         t.set(ref(uid), { ts, state }); return { ok: true, ts };
       });
-    } catch (e) { return { ok: false, status: denied(e) ? 403 : 0 }; }
+    } catch (e) { return { ok: false, status: code(e) }; }
   },
   ...(EMU ? { fake: async (sub) => (await signInWithCredential(auth, GoogleAuthProvider.credential(JSON.stringify({ sub, email: sub + '@example.com', email_verified: true })))).user.uid } : {}),
 };
