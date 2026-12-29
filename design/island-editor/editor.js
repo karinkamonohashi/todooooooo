@@ -525,6 +525,7 @@ function drawUIInner(o, c, alpha) {
   } else if (!c.virtual) { const a = c.anims.idle; ctx.drawImage(IMG[a.src], a.ox || 0, a.oy || 0, c.fw, c.fh, b.x, b.y, b.w, b.h); }
   if (o.dim) { ctx.fillStyle = o.dim; ctx.fillRect(b.x, b.y, b.w, b.h); }
   if (o.book) drawBook(b, o.book);
+  if (o.frame) drawFrame(b, o.frame);
   if (o.hl) { ctx.fillStyle = o.hl; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, 18) : ctx.rect(b.x, b.y, b.w, b.h); ctx.fill(); }
   if (c.virtual && mode === 'place' && o === sel) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.setLineDash([4, 4]); ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); }
   ctx.restore();
@@ -543,6 +544,15 @@ function drawUIInner(o, c, alpha) {
       if (o.strike) { const w = Math.min(mw, ctx.measureText(ln).width), h = Math.max(2, Math.round(size / 9)); ctx.fillRect(o.ta === 'left' ? tx - 4 : tx - w / 2 - 4, Math.round(ty - h / 2), w + 8, h); } // 終わったものの横線
       ty += lh; }
     ctx.restore();
+  }
+}
+// ドット絵の枠（4つで1ドット。かどは1つ落とす）。f：{ c: 色, t: 太さのドット数, dash: 切れ目を入れる }
+function drawFrame(b, f) {
+  const u = 4, X = Math.round(b.x), Y = Math.round(b.y), n = Math.round(b.w / u), m = Math.round(b.h / u), t = f.t || 1; ctx.fillStyle = f.c;
+  const gap = (i, len) => { const k = Math.min(i, len - 1 - i), g = Math.floor(len / 4); return f.dash && k >= g && k < g + 2; }; // 1辺を3つに切る（かどは残す）
+  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
+    const dx = Math.min(i, n - 1 - i), dy = Math.min(j, m - 1 - j), d = Math.min(dx, dy); if (dx + dy === 0) continue;
+    if (d < t ? !gap(dy <= dx ? i : j, dy <= dx ? n : m) : dx === t && dy === t) ctx.fillRect(X + i * u, Y + j * u, u, u);
   }
 }
 // 見開きの本（パソコンの日誌）：素材に無いので、同じ粗さ（4つで1ドット）のドット絵で描く
