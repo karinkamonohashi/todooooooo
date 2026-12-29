@@ -573,6 +573,7 @@ function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; foamT += dt;
   ctx.imageSmoothingEnabled = false;
   ctx.fillStyle = isScreen() ? S.bg || WATER : WATER; ctx.fillRect(0, 0, cv.width, cv.height);
+  { const back = mode === 'play' && APPMODE && APPMODE.backdrop && APPMODE.backdrop(S.name); if (back) { const k = Math.max(cv.width / back.width, cv.height / back.height); ctx.imageSmoothingEnabled = true; ctx.drawImage(back, (cv.width - back.width * k) / 2, (cv.height - back.height * k) / 2, back.width * k, back.height * k); ctx.imageSmoothingEnabled = false; } } // 前の画面をぼかした背景（スクロールしても動かない）
   ctx.save(); ctx.translate(OX, 0); // アプリで左右にのばした分
   const C = camOf(S), K0 = kOf(), ff = Math.floor(foamT * 8) % 16, sy = SY();
   ctx.save(); ctx.translate(0, -sy); // スクロール

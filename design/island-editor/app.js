@@ -840,7 +840,7 @@ let pe = null; // 紙の上で編集中の写し（null なら見るだけ）
 function buildPaper() {
   const tpl = from('掲示板'), back = from('クエストの紙').filter((o) => ['o152pvz', 'i3snj37'].includes(o.uid)), q0 = st.quests.find((x) => x.id === cur);
   const wood = mk('ui-wood', -20, 140, { w: 820, h: 1600, uid: 'pwood' }), o = [wood, ...back]; // 板は掲示板と同じ幅（絵のふちが内側46にあるので、見た目は左右26から）
-  back.forEach((b) => setOn(b, 'go', fromHome ? 'ホーム' : '掲示板')); if (!q0) return o;
+  back.forEach((b) => setOn(b, 'closeFloat')); if (!q0) return o;
   if (pe && pe.id !== q0.id) pe = null;
   const ed = !!pe, q = pe || q0; // 編集中は、写しの紙をそのまま書きかえる
   const today = isDark(q), dark = false, ink = '#4a3527', red = '#b83a2e'; // 紙はぜんぶ白
@@ -878,6 +878,10 @@ function buildPaper() {
     if (ed) setOn(mb, 'peMemo'); }
   if (today) add(mk('ui-tbtn-round-red', X + W - 110, Y + 690, { ...BANG, s: 1.1, ts: 44, uid: 'pbang' }));
   const by = Y + H + 24;
+  const float = (bottom) => { // 前の画面の上に浮かべる：板は出さず、紙とボタンだけ
+    o.splice(o.indexOf(wood), 1); const DY = wide() ? 44 - Y : 0; if (wide()) o.forEach((x) => { if (back.includes(x)) return move(x, edgeL() + 21); move(x, 0, DY); if (x.zy != null) x.zy += DY; });
+    setScreens('クエストの紙', bottom + DY + (wide() ? 10 : 40)); return o;
+  };
   const spread = () => { // 広い画面：左に紙、右にボタン（板も横に広げる）
     if (!wide()) return; const bs = ['pclear', 'pedit', 'del'].map((u) => o.find((x) => x.uid === u)).filter(Boolean), DX = -190, DY = -96, BX = X + W + DX + 54, y0 = Y + DY + H / 2 - (ed ? 116 : 162);
     o.forEach((x) => { if (x === wood || bs.includes(x)) return; if (x.zx == null) return move(x, -330); move(x, DX, DY); x.zx += DX; x.zy += DY; }); // もどるは板の左どなりに
@@ -887,12 +891,14 @@ function buildPaper() {
   if (ed) {
     o.push(setOn(mk('ui2-btn9-blue', 230, by + 50, { w: 320, h: 116, text: '保存', st: 'btn', ts: 44, uid: 'pclear' }), 'peSave'));
     o.push(setOn(mk('ui2-btn3-blue', 275, by + 184, { w: 230, h: 76, text: 'やめる', st: 'btn', uid: 'pedit' }), 'peCancel'));
+    if (shot) { ['pclear', 'pedit'].forEach((u) => (o.find((x) => x.uid === u).y -= 50)); return float(by + 210); }
     wood.h = by + 260 + 96 - wood.y; setScreens('クエストの紙', wood.y + wood.h + 40); spread();
     return o;
   }
   o.push(setOn(mk('ui2-btn9-blue', 230, by, { w: 320, h: 116, text: 'クリア！', st: 'btn', ts: 44, uid: 'pclear' }), 'clear'));
   o.push(setOn(mk('ui2-btn3-blue', 150, by + 134, { w: 230, h: 76, text: q.later ? 'もどす' : '編集', st: 'btn', uid: 'pedit' }), q.later ? 'back' : 'edit'));
   o.push(setOn(mk('ui2-btn3-blue', 400, by + 134, { w: 230, h: 76, text: '消す', st: 'btn', uid: 'del' }), 'del'));
+  if (shot) return float(by + 210);
   wood.h = by + 210 + 86 - wood.y; setScreens('クエストの紙', wood.y + wood.h + 24); spread(); // 板は、ボタンの下まで（下に同じだけ余白）
   return o;
 }
@@ -1102,7 +1108,7 @@ function buildJournal() {
   const isCal = (o) => o.y >= 400 && o.y < 900 && (/slot$/.test(o.id) || /^ui-icon/.test(o.id) || (o.id === 'ui-text' && CAL_DEL.test(o.text || '')));
   const dayRec = ['ca90geg', 'v8h1hi0', 'n8vsarm'], month = tpl.filter((o) => o.grp === '3n8rywc'), rib = ['ites0do', 'u7r6u3s'];
   const out = tpl.filter((o) => !isCal(o) && !dayRec.includes(o.uid) && o.grp !== '3n8rywc' && !rib.includes(o.uid));
-  setOn(byU(out, 'i7en0g2'), 'go', 'ホーム'); setOn(byU(out, '229wk6w'), 'go', 'ホーム');
+  setOn(byU(out, 'i7en0g2'), shot ? 'closeFloat' : 'go', 'ホーム'); setOn(byU(out, '229wk6w'), shot ? 'closeFloat' : 'go', 'ホーム');
   byU(out, '21ca5a0').text = `${Y}年 ${M}月`;
   ['p5kcvcs', '5me9o0a'].forEach((u) => setOn(byU(out, u), 'month', -1)); ['xgum9x5', '0uqsm9p'].forEach((u) => setOn(byU(out, u), 'month', 1));
   out.push(mk('ui-letter', 684, 338, { s: 0.75, uid: 'wkh' })); // 右の列：毎週のふりかえり（週が終わると手紙が届く）
@@ -1152,13 +1158,13 @@ function buildJournal() {
   const r0 = deep(byU(tpl, 'ites0do')); r0.y = my + mh + 66; const r0Y = r0.y; r0.text = unread ? `${parse(prevM + '-01').getMonth() + 1}月のふりかえりが届いた` : `${M}月のふりかえり`; setOn(r0, 'letter', unread ? prevM : st.jm); out.push(r0);
   if (unread) { const b = deep(byU(tpl, 'u7r6u3s')); b.y = r0.y + 14; setOn(b, 'letter', prevM); out.push(b); }
   if (PC) {
-    const line = (y, x, w, k) => mk('ui-text', x, y, { w, h: 4, dim: 'rgba(74,53,39,.28)', uid: 'jln' + k }), book = (x, y, w, h) => mk('ui-text', x, y, { w, h, book: 1, uid: 'jbook' });
+    const line = (y, x, w, k) => mk('ui-text', x, y, { w, h: 4, dim: 'rgba(74,53,39,.28)', uid: 'jln' + k }), book = (x, y, w, h) => mk('ui-text', x, y, { w, h, book: 1, uid: 'jbook', on: 'noop' });
     const T = rows > 5 ? -14 : 8, BW = PW * 2 + 56, BX = 390 - BW / 2, BY = 166, LX = BX + 24 + PW / 2 - 416, RX = BX + BW / 2 + 46, top = BY + 34, day = out.filter((o) => o.y >= y0 && o.y < my - 4), mon = out.filter((o) => o.y >= my - 4 && o !== r0 && o.uid !== 'u7r6u3s'), BH = Math.max(1046, 34 + ph + mh + 70);
     out.forEach((o) => { if (o.uid === 'ha1u46s' || day.includes(o) || mon.includes(o)) return; if (o === r0 || o.uid === 'u7r6u3s') return move(o, BX + 24 + PW / 2 - 390, BY + BH - 134 - r0Y); if (['i7en0g2', '229wk6w'].includes(o.uid)) return move(o, edgeL() + 21, 0); move(o, LX, T); });
     day.forEach((o) => move(o, RX - 40, top - y0)); mon.forEach((o) => move(o, RX - 40, top + ph + 14 - my));
     out.unshift(book(BX, BY, BW, BH), line(top + ph, RX + 26, DW - 46, 0)); setScreens('冒険日誌', BY + BH + 50); return out;
   }
-  setScreens('冒険日誌', r0.y + 140);
+  [banner, byU(out, 'rec'), mp].forEach((o) => setOn(o, 'noop')); setScreens('冒険日誌', r0.y + 140);
   return out;
 }
 
@@ -1368,7 +1374,8 @@ function arrowFix(objs) {
 }
 function refresh() {
   const n = E.S.name, objs = (BUILD[n] ? BUILD[n]() : from(n)).concat(BUB, OV, NOTE);
-  if (WOOD_PAGES[n]) { const P = E.PAGES.find((p) => p.name === n), H = ((P.screens && P.screens.phone) || 1) * PH; objs.unshift(...woodBG(H, WOOD_PAGES[n])); } // ただのこげ茶の背景をやめて、木の板のマス
+  if (FLOAT.includes(n) && shot) objs.unshift(mk('ui-text', -4000, -400, { w: 8780, h: 9000, uid: 'outTap', on: pe && n === 'クエストの紙' ? 'noop' : 'closeFloat' })); // 外側を押したら、もとの画面へ（編集中は、書きかけが消えないように閉じない）
+  else if (WOOD_PAGES[n]) { const P = E.PAGES.find((p) => p.name === n), H = ((P.screens && P.screens.phone) || 1) * PH; objs.unshift(...woodBG(H, WOOD_PAGES[n])); } // ただのこげ茶の背景をやめて、木の板のマス
   objs.forEach(typeScale);
   objs.forEach((o) => { if (o.text && /[★☆━◆]/.test(o.text)) { o.font = 'umeboshi'; if (o.st === 'h1') delete o.st; } }); // 星・区切りの形はどこでも同じ
   // 動きの途中の値を引きつぐ
@@ -1394,7 +1401,23 @@ function fontGate() {
   const least = new Promise((r) => setTimeout(r, Math.max(0, 1600 - performance.now()))); // 起動画面は1.6秒ほど見せる（一瞬で消えると、チカッとして落ち着かない）
   Promise.all([Promise.race([first, new Promise((r) => setTimeout(r, 2500))]), least]).then(() => requestAnimationFrame(show));
 }
-function go(name, opts = {}) { hideInput(); OV = []; BUB = []; clearTimeout(bubT); hqOrd = null; E.go(name); refresh(); if (opts.scroll) E.scroll = opts.scroll; } 
+// ページを移らず、前の画面の上に浮かべて見せるページ（後ろは、前の画面をぼかした1枚の絵）
+const FLOAT = ['クエストの紙', '冒険日誌'];
+let shot = null, shotOf = null; // shot：ぼかした絵　shotOf：もどる先 { name, scroll }
+function blurShot() {
+  const c = E.cv, W = Math.max(1, Math.round(c.width / 8)), H = Math.max(1, Math.round(c.height / 8)), cv = (w, h, f) => { const x = document.createElement('canvas'); x.width = w; x.height = h; const g = x.getContext('2d'); g.imageSmoothingEnabled = true; f(g); return x; };
+  let a = c; for (const k of [2, 4, 8]) { const p = a; a = cv(Math.round(c.width / k), Math.round(c.height / k), (g) => g.drawImage(p, 0, 0, g.canvas.width, g.canvas.height)); } // 半分ずつ小さく
+  for (let i = 0; i < 2; i++) { const p = a; a = cv(W, H, (g) => { let n = 0; for (let y = -1; y <= 1; y++) for (let x = -1; x <= 1; x++) { g.globalAlpha = 1 / ++n; g.drawImage(p, 0, 0, p.width, p.height, x, y, W, H); } }); } // まわりとまぜる（ctx.filter は古い Safari で使えない）
+  return cv(W * 4, H * 4, (g) => { g.drawImage(a, 0, 0, W * 4, H * 4); g.fillStyle = 'rgba(20,14,12,.5)'; g.fillRect(0, 0, W * 4, H * 4); });
+}
+function go(name, opts = {}) {
+  const from = E.S && E.S.name, open = FLOAT.includes(name) && from !== name;
+  if (open) { shot = null; if (['ホーム', '掲示板'].includes(from)) try { shot = blurShot(); shotOf = { name: from, scroll: E.scroll }; } catch (e) { shot = null; } } else if (!FLOAT.includes(name)) shot = null;
+  goPage(name, opts);
+  if (open && shot && name === '冒険日誌') { const y = E.scroll + VHT() / 2; E.S.objs.forEach((o) => { if (o.uid !== 'outTap') { o.zx = 390; o.zy = y; anim(o.uid, { zs: [0.94, 1] }, 180); } }); }
+}
+function closeFloat() { const b = shotOf; if (shot && b) go(b.name, { scroll: b.scroll }); else go(fromHome ? 'ホーム' : '掲示板'); }
+function goPage(name, opts = {}) { hideInput(); OV = []; BUB = []; clearTimeout(bubT); hqOrd = null; E.go(name); refresh(); if (opts.scroll) E.scroll = opts.scroll; } 
 
 /* ================= 押したとき ================= */
 function topOn(under) { for (let i = under.length - 1; i >= 0; i--) if (under[i].on) return under[i]; return null; }
@@ -1403,7 +1426,7 @@ const HIT = 88;
 function hitOn(under, p) {
   const o = topOn(under); if (o && o.on !== 'noop') return o; if (!p) return o;
   let best = null, bd = 1e9;
-  for (const x of E.S.objs) { if (x.hide || !x.on || x.on === 'noop' || (OV.length && !OV.includes(x) && !x.fix)) continue; const b = E.box(x); if (!b) continue;
+  for (const x of E.S.objs) { if (x.hide || !x.on || x.on === 'noop' || x.uid === 'outTap' || (OV.length && !OV.includes(x) && !x.fix)) continue; const b = E.box(x); if (!b) continue;
     const py = x.fix ? p.y - E.scroll : p.y, gx = Math.max(0, (HIT - b.w) / 2), gy = Math.max(0, (HIT - b.h) / 2);
     const dx = Math.max(b.x - p.x, 0, p.x - (b.x + b.w)), dy = Math.max(b.y - py, 0, py - (b.y + b.h)); if (dx > gx || dy > gy) continue;
     const d = dx * dx + dy * dy; if (d < bd) { bd = d; best = x; } }
@@ -1426,14 +1449,14 @@ function gobTalk() { if (homeOpen) return talkStep(); const v = visitNow(); if (
 let clearing = false;
 function clearQuest() {
   const q = st.quests.find((x) => x.id === cur); if (!q) return;
-  // 紙がふわっと消える → 掲示板にもどる。おみやげだけ、相棒が小さく教える（クリアの画面もハンコも出さない。相棒の話は、つぎに島にもどったとき）
+  // 紙がふわっと消える → 開いた画面にもどる。おみやげだけ、相棒が小さく教える（クリアの画面もハンコも出さない。相棒の話は、つぎに島にもどったとき）
   if (clearing) return; clearing = true; // 消えるあいだの連打は1回だけ
   E.S.objs.forEach((o) => !o.fix && anim(o.uid, { alpha: [1, 0] }, 260));
   setTimeout(() => {
     clearing = false;
     clr = { qid: q.id, title: q.title, genre: q.genre, star: q.star, chosen: false }; feel(q.star); // 書いたときの★のまま
     const lt = lootLine(clr) || 'おつかれさま。';
-    go('掲示板'); say(lt, 'smile', 2400);
+    closeFloat(); say(lt, 'smile', 2400); // 開いた画面（ホームか掲示板）へ
   }, 280);
 }
 const lootLine = (c) => (c.loot ? `${RES[c.loot.r].name}を${c.loot.n > 1 ? c.loot.n + 'こ' : ''}ひろったよ。` : '');
@@ -1596,9 +1619,10 @@ const ACT = {
     modal({ title: 'できなかったら', buttons: [{ text: '消す', sel: now === 0 }, { text: 'かばんに残す', sel: now === 1 }], h: 540 });
     modal.cur.done = (i) => { pe.miss = i ? 'keep' : 'drop'; pe.missSet = 1; closeModal(); };
   },
+  closeFloat() { closeFloat(); },
   peCancel() { pe = null; hideInput(); refresh(); },
   back() { const q = st.quests.find((x) => x.id === cur); if (q) { q.later = false; if (!q.repeat) setDue(q, 'today'); delete q.laterFrom; } st.tab = 'today'; save(); go('掲示板'); },
-  del() { modal({ title: '消す？', text: '元にはもどせない。', buttons: [{ text: '消す', red: true }, { text: 'やめる' }], h: 500 }); modal.cur.done = (i) => { if (i === 0) { st.quests = st.quests.filter((x) => x.id !== cur); save(); go('掲示板'); } else closeModal(); }; },
+  del() { modal({ title: '消す？', text: '元にはもどせない。', buttons: [{ text: '消す', red: true }, { text: 'やめる' }], h: 500 }); modal.cur.done = (i) => { if (i === 0) { st.quests = st.quests.filter((x) => x.id !== cur); save(); OV = []; closeFloat(); } else closeModal(); }; },
   feel, fine(_, o, p) { if (!clr || !clr.chosen) return; const n = Math.max(1, Math.min(8, Math.ceil(((p.x - o.x) / o.w) * 8))); feel(n); },
   // 書く
   input(_, o) { showInput(o, draft.title, (v) => { draft.title = v; refresh(); }, { pad: 32, ts: o.ts, ta: 'center', fit: true, uid: 'titleBox' }); },
@@ -1977,6 +2001,7 @@ window.ISE_APP = {
   peace: true,
   // 広い画面で、縦にどれだけ見せるか（小さいほど大きく映る。スマホの1画面は1688）。中身が画面いっぱいになるように、ページごとに決める
   vh: { 'ホーム': 1440, '掲示板': 1440, '冒険日誌': 1250, 'ショップ': 1250, 'クエストを書く': 1180, 'クエストの紙': 1380, 'メモ帳': 1250 },
+  backdrop: (name) => (FLOAT.includes(name) ? shot : null),
   boldUme: true, // うめぼしを少し太く（読みやすさ）
   allFont: ALLFONT, // 全部の文字をこの書体に（? af=umeboshi で前の書き分けにもどせる）
   // ボタンの字の高さ：絵の「面」（上のふちと、下の厚みのあいだ）のまんなかに。横長ボタンは64の高さのうち 10～40 が面、押した絵は4下がる
