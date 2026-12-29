@@ -524,6 +524,7 @@ function drawUIInner(o, c, alpha) {
     if (c.bar) { const v = Math.max(0, Math.min(100, o.val ?? 60)) / 100, x0 = b.x + c.bar.x0, x1 = b.x + W - c.bar.x1, fy = b.y + (c.bar.y / 64) * H, fh = (c.bar.h / 64) * H; if (v > 0) ctx.drawImage(IMG[c.bar.src], c.bar.ox || 0, (c.bar.oy || 0) + c.bar.y, 64, c.bar.h, x0, fy, (x1 - x0) * v, fh); }
   } else if (!c.virtual) { const a = c.anims.idle; ctx.drawImage(IMG[a.src], a.ox || 0, a.oy || 0, c.fw, c.fh, b.x, b.y, b.w, b.h); }
   if (o.dim) { ctx.fillStyle = o.dim; ctx.fillRect(b.x, b.y, b.w, b.h); }
+  if (o.book) drawBook(b, o.book);
   if (o.hl) { ctx.fillStyle = o.hl; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, 18) : ctx.rect(b.x, b.y, b.w, b.h); ctx.fill(); }
   if (c.virtual && mode === 'place' && o === sel) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.setLineDash([4, 4]); ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); }
   ctx.restore();
@@ -539,6 +540,20 @@ function drawUIInner(o, c, alpha) {
       ty += lh; }
     ctx.restore();
   }
+}
+// 見開きの本（パソコンの日誌）：素材に無いので、同じ粗さ（4つで1ドット）のドット絵で描く
+function drawBook(b) {
+  const u = 4, q = (v) => Math.round(v / u) * u, X = q(b.x), Y = q(b.y), W = q(b.w), H = q(b.h), R = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(x, y, w, h); };
+  const box = (x, y, w, h, c, n) => { for (let i = 0; i < n; i++) { const k = (n - i) * u; R(x + k, y + i * u, w - 2 * k, u, c); R(x + k, y + h - (i + 1) * u, w - 2 * k, u, c); } R(x, y + n * u, w, h - 2 * n * u, c); }; // 角を、段々に落とした四角
+  const INK = '#1d2136', mid = q(X + W / 2), L = X + 24, T = Y + 20, PW = W - 48, PH = H - 48;
+  box(X, Y + 8, W, H, 'rgba(12,8,8,.35)', 3); box(X, Y, W, H, INK, 3); box(X + u, Y + u, W - 2 * u, H - 2 * u, '#a3504c', 3); // 影・表紙
+  R(X + 16, Y + u, W - 32, u, '#c9756a'); R(X + 12, Y + H - 12, W - 24, 8, '#6f3240'); R(mid - 28, Y + u, 56, H - 2 * u, '#6f3240');
+  [[0, 0], [1, 0], [0, 1], [1, 1]].forEach(([i, j]) => { const x = i ? X + W - 32 : X + u, y = j ? Y + H - 32 : Y + u; box(x, y, 28, 28, '#e2b552', 2); }); // 角の金具
+  ['#8f7657', '#dcc79c', '#b39a72', '#efe0ba'].forEach((c, i) => { const k = (3 - i) * u; R(L - k, T, PW + 2 * k, PH + k, c); }); // 重なった紙のふち
+  R(L, T, PW, PH, '#efe3c6'); R(L, T, PW, u, '#fbf3dd');
+  [.34, .24, .17, .12, .08, .05, .03].forEach((a, i) => [mid + i * 12, mid - (i + 1) * 12].forEach((x) => R(x, T, 12, PH, `rgba(96,60,36,${a})`))); // のど（まんなか）に向かって暗く
+  R(mid - 2, T, u, PH + 12, '#5b3a2c'); [28, 12].forEach((w, i) => { R(mid - w, T + i * u, 2 * w, u, '#6f3240'); R(mid - w, T + PH + 12 - (i + 1) * u, 2 * w, u, '#6f3240'); });
+  const bx = X + W - 104, by = T + PH; R(bx - u, by - 20, 36, 80, INK); R(bx, by - 20, 28, 76, '#c5473f'); R(bx, by - 20, 8, 76, '#de6b5a'); R(bx + 8, by + 48, 12, 12, INK); R(bx + 12, by + 44, u, u, INK); // しおり
 }
 // 文字の書体。アプリで「全部この書体に」（APPMODE.allFont）のときは、★・区切りの線・お知らせの「!」のほかは全部それにする
 function famOf(o, st) { const f = o.font || (st && st.font) || S.font || APP.font; return APPMODE && APPMODE.allFont && !/[★☆━◆◇]|- -|^[!！]$/.test(o.text) ? APPMODE.allFont : f; }
