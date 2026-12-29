@@ -1,77 +1,90 @@
-# 組み立て・公開・フォルダ
+# 開発手順の詳細
 
-[README](../README.md) の「動かし方」の続き。
+[README](../README.md) の「実行方法」の詳細です。
+
+## 目次
+
+1. [環境](#環境)
+2. [デプロイ](#デプロイ)
+3. [画面の決まり](#画面の決まり)
+4. [構造](#構造)
+5. [素材とライセンス](#素材とライセンス)
 
 ## 環境
 
 | 環境 | 説明 |
-|---|---|
-| 本番 | https://todooo.sakaida0226.workers.dev/ 。ログインはパスキー |
-| テスト版 | https://todooo.sakaida0226.workers.dev/test/ 。設定に、お試し用のボタン（時間をうごかす、見本の記録を入れる など）がある。ログインは Google |
-| ローカル（本番と同じ形） | `build-pwa.py` のあとに `npx wrangler dev` |
-| ローカル（画面だけ） | `design/island-editor` で `python3 -m http.server 8000` → http://localhost:8000/app.html 。エディタは `index.html` |
+| :-- | :-- |
+| 本番 | https://todooo.sakaida0226.workers.dev/ 。パスキーでログインする |
+| テスト版 | https://todooo.sakaida0226.workers.dev/test/ 。Google でログインする。設定から、時刻の変更や見本の記録の追加ができる |
+| ローカル | `build-pwa.py` でビルドし、`npx wrangler dev` で起動する。`http://localhost:8787/` |
+| ローカル (画面のみ) | `design/island-editor` で `python3 -m http.server 8000` を実行する。アプリは `/app.html`、エディタは `/index.html` |
 
-- `build-pwa.py` を1回動かすと、本番とテスト版の両方ができる。
-- `wrangler dev` で AI を使うには、Cloudflare へのログインが必要。
-- パスキーは、アドレスが `localhost` の時に使える（`127.0.0.1` では使えない）。
+- `build-pwa.py` は、本番版とテスト版を一度にビルドする
+- `wrangler dev` で手紙を生成するには、Cloudflare へのログインが必要
+- パスキーは `localhost` で使える。`127.0.0.1` では使えない
 
-## 公開
+## デプロイ
 
-`main` に入ると、Cloudflare Workers Builds が `build-pwa.py` を動かして公開する。Durable Objects は `wrangler.jsonc` の `migrations` で作られる。
+`main` に変更が入ると、Cloudflare Workers Builds が `build-pwa.py` を実行し、本番環境に反映します。Durable Objects は `wrangler.jsonc` の `migrations` で作成されます。
 
-公開された版は、ページの中の `TODO_VER` で確かめられる。アプリは、開いた時に新しい版を取りにいく。
+反映された版は、ページ内の `TODO_VER` で確認できます。アプリは起動時に新しい版を取得します。
 
 ## 画面の決まり
 
-変えたら、スマホ（390×844）とパソコン（1440×900）で全部の画面を開き、文字のはみ出しとエラーがないかを見る。
+画面を変更したら、スマホ (390×844) と PC (1440×900) の両方で全画面を開き、文字のはみ出しとエラーがないことを確認します。
 
 - 文字は 11px 以上
 - ボタンの文字は、ボタンの幅の7割まで
-- 絵は Tiny Swords を土台にする。自分たちで足すのは、相棒の表情とアイコンだけ
+- 画像は Tiny Swords を基にする。追加で作るのは、相棒の表情とアイコンだけ
 
-## フォルダの中身
+## 構造
 
 ```text
-todooooooo
+todooooooo/
 ├── design/
 │   ├── island-editor/                - アプリ本体
-│   │   ├── app.html                  - 画面の入口（起動画面つき）
-│   │   ├── app.js                    - アプリの中身（画面・クエスト・相棒・手紙・ログインと同期）
-│   │   ├── editor.js                 - 描画のしくみ（島・物・UI 部品・雲）。エディタと共用
-│   │   ├── talks.js                  - セリフ（自動で作る。直すのは design/lines/talks.json）
-│   │   ├── fb.js                     - Firebase の部品（自動で作る。元は firebase/fb-src.js）
-│   │   ├── app-pages.js              - 各画面のレイアウト（エディタで作ったもの）
+│   │   ├── app.html                  - 画面の入口 (起動画面を含む)
+│   │   ├── app.js                    - 画面、クエスト、相棒、手紙、同期
+│   │   ├── editor.js                 - Canvas の描画エンジン (エディタと共用)
+│   │   ├── talks.js                  - セリフのデータ (design/lines/talks.json から生成)
+│   │   ├── fb.js                     - Firebase の処理 (firebase/fb-src.js から生成)
+│   │   ├── app-pages.js              - 各画面のレイアウト (エディタの出力)
 │   │   ├── index.html                - 島づくりエディタ
-│   │   ├── ts/                       - 絵と、その設定（catalog.json）
-│   │   ├── fonts/ music/ sfx/        - 文字・BGM・効果音
-│   │   ├── pwa/                      - ホーム画面用のアイコンと起動画面の絵
-│   │   └── tools/                    - 組み立てと、絵の準備の道具
-│   ├── lines/                        - セリフの原稿と、一覧で見て直すページ
+│   │   ├── ts/                       - 画像素材と設定 (catalog.json)
+│   │   ├── fonts/ music/ sfx/        - フォント、BGM、効果音
+│   │   ├── pwa/                      - アイコンと起動画面の画像
+│   │   └── tools/                    - ビルドと素材加工のスクリプト
+│   ├── lines/                        - セリフの原稿と、一覧で確認するページ
 │   ├── DESIGN.md / CHARACTER.md / WORLD.md / AI-PROMPT.md / FACE-PROMPTS.md
-│   └── mock-*/                       - 見た目の見本（試作）
+│   └── mock-*/                       - 画面の試作
 ├── worker/
-│   ├── index.js                      - 入口。AI の手紙と、道の振り分け
-│   └── sync.js                       - パスキーでのログインと、記録の保管
-├── firebase/                         - テスト版のログインと記録（ルール、部品の元）
-├── tests/                            - テスト3本
-├── docs/                             - くわしい説明。readme/ は画像、readme/src/ は構成図を作るスクリプト
-├── assets-src/                       - 素材のダウンロードしたままのファイル
+│   ├── index.js                      - Worker の入口、手紙の生成
+│   └── sync.js                       - パスキー認証と記録の保存
+├── firebase/                         - テスト版のログインと記録
+├── tests/                            - 自動テスト
+├── docs/                             - 詳細な説明 (readme/ は画像と、構成図の生成スクリプト)
+├── assets-src/                       - 配布元から取得した素材
 └── wrangler.jsonc                    - Cloudflare の設定
 ```
 
-ほかの資料：[島づくりエディタの使い方](../design/island-editor/README.md)、[素材の一覧](../design/island-editor/INVENTORY.md)、[島の世界（たたき台）](../design/WORLD.md)、[相棒の顔の絵の頼み方](../design/FACE-PROMPTS.md)
+関連ドキュメント:
+
+- [island-editor/README.md](../design/island-editor/README.md): 島づくりエディタの使い方とデータ形式
+- [island-editor/INVENTORY.md](../design/island-editor/INVENTORY.md): Tiny Swords の素材一覧
+- [WORLD.md](../design/WORLD.md): 島の世界設定 (草案)
+- [FACE-PROMPTS.md](../design/FACE-PROMPTS.md): 相棒の表情を画像生成で作るときのプロンプト
 
 ## 素材とライセンス
 
-**このリポジトリは非公開のまま使う。** 再配布できない素材が入っている。ファイルを消しても履歴に残るので、公開する時は、素材を外した新しいリポジトリを作る。
+再配布できない素材を含むため、このリポジトリは非公開です。ファイルを削除しても履歴に残るため、公開する場合は、素材を含まない新しいリポジトリを作成します。
 
-| 素材 | 使っている所 | 条件 |
-|---|---|---|
-| Tiny Swords（Pixel Frog） | 島・人・UI の絵（`design/island-editor/ts/`） | 商用・改造 OK、再配布・再販 NG（配布ページの条件） |
-| 梅干雑メモ | 起動画面の題や、記号、予備の文字（`fonts/umeboshi_zatumemo.ttf`） | 無断での再配布禁止 |
-| Kaisei Decol ほか | 画面の文字（Google Fonts から読む） | 配布元（Google Fonts）の条件にしたがう |
-| Springin' Sound Stock | BGM（`music/`） | 配布元の条件にしたがう |
-| `assets-src/` | 素材の元ファイル | [assets-src/README.md](../assets-src/README.md) |
-| Lucide、Simple Icons | 構成図のアイコン | ISC、CC0（ロゴは各社の商標） |
+| 素材 | 使用箇所 | 利用条件 |
+| :-- | :-- | :-- |
+| Tiny Swords (Pixel Frog) | 島、人物、UI の画像 (`design/island-editor/ts/`) | 商用利用と改変は可、再配布と再販は不可 |
+| 梅干雑メモ | 起動画面の題名、記号、予備のフォント (`fonts/umeboshi_zatumemo.ttf`) | 無断での再配布は不可 |
+| Kaisei Decol ほか | 画面の文字 (Google Fonts から読み込み) | Google Fonts の各フォントのライセンスに従う |
+| Springin' Sound Stock | BGM (`music/`) | 配布元の利用条件に従う |
+| `assets-src/` | 取得元のファイル | [assets-src/README.md](../assets-src/README.md) |
+| Lucide、Simple Icons | 構成図のアイコン | ISC、CC0 (ロゴは各社の商標) |
 
-コードのライセンスは、まだ決めていない。
+コードのライセンスは未定です。
