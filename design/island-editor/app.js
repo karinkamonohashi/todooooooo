@@ -882,16 +882,17 @@ function buildPaper() {
     setScreens('クエストの紙', bottom + DY + (wide() ? 10 : 40)); return o;
   };
   const spread = () => { // 広い画面：左に紙、右にボタン（板も横に広げる）
-    if (!wide()) return; const bs = ['pclear', 'pedit', 'del'].map((u) => o.find((x) => x.uid === u)).filter(Boolean), DX = -190, DY = -96, BX = X + W + DX + 54, y0 = Y + DY + H / 2 - (ed ? 116 : 162);
+    if (!wide()) return; const bs = ['pclear', 'pedit', 'del'].map((u) => o.find((x) => x.uid === u)), DX = -190, DY = -96, BX = X + W + DX + 54, y0 = Y + DY + H / 2 - 162;
     o.forEach((x) => { if (x === wood || bs.includes(x)) return; if (x.zx == null) return move(x, -330); move(x, DX, DY); x.zx += DX; x.zy += DY; }); // もどるは板の左どなりに
-    bs.forEach((b, i) => Object.assign(b, { x: BX, w: 320, y: Math.round(y0 + (i ? 148 + (i - 1) * 100 : 0)) }));
+    bs.forEach((b, i) => b && Object.assign(b, { x: BX, w: 320, y: Math.round(y0 + (i ? 148 + (i - 1) * 100 : 0)) }));
     Object.assign(wood, { x: -200, y: 44, w: 1180, h: Y + H + 54 - wood.y }); setScreens('クエストの紙', wood.y + wood.h);
   };
   if (ed) {
-    o.push(setOn(mk('ui2-btn9-blue', 230, by + 50, { w: 320, h: 116, text: '保存', st: 'btn', ts: 44, uid: 'pclear' }), 'peSave'));
-    o.push(setOn(mk('ui2-btn3-blue', 275, by + 184, { w: 230, h: 76, text: 'やめる', st: 'btn', uid: 'pedit' }), 'peCancel'));
-    if (shot) { ['pclear', 'pedit'].forEach((u) => (o.find((x) => x.uid === u).y -= 50)); return float(by + 210); }
-    wood.h = by + 260 + 96 - wood.y; setScreens('クエストの紙', wood.y + wood.h + 40); spread();
+    // 保存は「編集」、やめるは「消す」と同じ場所に置く。「クリア！」の場所は空けておく（2回押しても、クリアにならないように）
+    o.push(setOn(mk('ui2-btn3-blue', 150, by + 134, { w: 230, h: 76, text: '保存', st: 'btn', uid: 'pedit' }), 'peSave'));
+    o.push(setOn(mk('ui2-btn3-blue', 400, by + 134, { w: 230, h: 76, text: 'やめる', st: 'btn', uid: 'del' }), 'peCancel'));
+    if (shot) return float(by + 210);
+    wood.h = by + 210 + 86 - wood.y; setScreens('クエストの紙', wood.y + wood.h + 24); spread();
     return o;
   }
   o.push(setOn(mk('ui2-btn9-blue', 230, by, { w: 320, h: 116, text: 'クリア！', st: 'btn', ts: 44, uid: 'pclear' }), 'clear'));
