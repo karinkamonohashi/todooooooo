@@ -55,7 +55,7 @@ ol.rules{max-width:44em;padding-inline-start:1.5em}ol.rules li{margin:0 0 14px}o
 <main><p id="msg" role="status">読みこみ中</p><div id="body"></div></main>
 <script>{
 const $=(i)=>document.getElementById(i),el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a in e?e[a]=v:e.setAttribute(a,v);e.append(...k.filter((x)=>x!=null&&x!==false));return e};
-const FACES=[['normal','いつも'],['plain','まがお'],['calm','おだやか'],['smile','にっこり'],['happy','うれしい'],['nico','にこっ'],['shy','てれ'],['worry','しんぱい'],['wow','びっくり'],['shock','ぎょっ'],['cry','なきそう'],['panic','あわあわ'],['laugh','大笑い'],['sparkle','キラキラ'],['drool','よだれ'],['sulk','むっ']];
+const FACES=[['normal','いつも'],['plain','まがお'],['calm','おだやか'],['smile','にっこり'],['happy','うれしい'],['nico','にこっ'],['shy','てれ'],['worry','しんぱい'],['wow','びっくり'],['shock','ぎょっ'],['cry','なきそう'],['panic','あわあわ'],['laugh','大笑い'],['sparkle','キラキラ'],['drool','よだれ'],['sulk','むっ'],['content','ほくほく'],['angry','ぷんぷん'],['blush','どきっ'],['uneasy','ひやっ'],['teary','うるうる']];
 let fc='';let D={people:[],scenes:[],talks:[],rules:[]},NOW=[],ED={},db=null,view='talk',who='',open=null,draft=null;
 const P=(id)=>D.people.find((p)=>p.id===id)||{name:id,face:'normal'};
 const face=(w,f)=>'face/'+(w==='pal'?(FACES.some((x)=>x[0]===f)?f:'normal'):P(w).face)+'.png';
@@ -103,7 +103,7 @@ function draw(){
   $('tabs').replaceChildren(...[['talk','新しいセリフ'],['face','顔'],['cast','人物'],['rule','書き方のきまり'],['now','いまのアプリのセリフ']].map(([v,n])=>el('button',{textContent:n,ariaPressed:String(view===v),onclick:()=>{view=v;open=null;draw()}})));
   const B=$('body'),q=$('find').value.trim(),hit=(ls)=>!q||ls.some((t)=>t.replace(/\n/g,'').includes(q));
   if(view==='face'){const use=(f)=>all().map(cur).filter((t)=>!t.off&&t.lines.some((l)=>l.who==='pal'&&(l.face||'normal')===f)),ot=D.people.filter((p)=>p.id!=='pal'),fig=(src,n,sub)=>el('figure',{},el('img',{src,alt:n}),el('figcaption',{},el('b',{textContent:n}),sub));
-    const N5=['panic','laugh','sparkle','drool','sulk'],pick=(l)=>el('div',{className:'faces'},...l.map(([v,n])=>{const u=use(v).length;return fig(face('pal',v),n,u?el('button',{className:'txt',textContent:`${u}本で使用`,onclick:()=>{view='talk';fc=v;who='';draw()}}):el('span',{textContent:'まだ使っていない'}))}));
+    const N5=['content','angry','blush','uneasy','teary'],pick=(l)=>el('div',{className:'faces'},...l.map(([v,n])=>{const u=use(v).length;return fig(face('pal',v),n,u?el('button',{className:'txt',textContent:`${u}本で使用`,onclick:()=>{view='talk';fc=v;who='';draw()}}):el('span',{textContent:'まだ使っていない'}))}));
     B.replaceChildren(el('section',{},el('h2',{textContent:'もらった顔'}),el('p',{className:'when',textContent:'前からある顔と、同じドットの大きさと色にそろえた。'}),pick(FACES.filter((x)=>N5.includes(x[0])))),el('section',{},el('h2',{textContent:'前からある相棒の顔'}),pick(FACES.filter((x)=>!N5.includes(x[0])))),el('section',{},el('h2',{textContent:'ほかの人'}),el('div',{className:'faces'},...ot.map((p)=>fig('face/'+p.face+'.png',p.name,null)))));return}
   if(view==='cast'){B.replaceChildren(...D.people.filter((p)=>!who||p.id===who).map((p)=>el('div',{className:'person'},el('img',{src:'face/'+p.face+'.png',alt:''}),el('div',{},el('h2',{textContent:p.name}),el('p',{textContent:p.intro}),el('dl',{},...(p.sheet||[]).map(([k,v])=>el('div',{},el('dt',{textContent:k}),el('dd',{textContent:v}))))))));return}
   if(view==='rule'){B.replaceChildren(el('ol',{className:'rules'},...D.rules.map(([b,t])=>el('li',{},el('b',{textContent:b}),t))));return}

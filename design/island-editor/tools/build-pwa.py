@@ -7,7 +7,7 @@
 
 使い方：python3 tools/build-pwa.py  → ../../dist-pwa/ ができる
 """
-import json, re, sys, shutil, hashlib, pathlib
+import json, re, subprocess, sys, shutil, hashlib, pathlib
 try:
     from PIL import Image  # アイコンを作りなおすときだけ使う（Cloudflare の組み立てでは、しまってある pwa/ のアイコンを使う）
 except ImportError:
@@ -19,6 +19,7 @@ NAME, SHORT, BG = '冒険日誌 Todooo', '冒険日誌', '#241a14'  # BG は起�
 PROD = True  # 本番（/）。お試し用のボタンとデモの時計は出さない。テスト版は /test/ に別に作る（下の 6）
 
 # 0) 同じ名前の関数が2つあると、JavaScript は何も言わずに後ろのほうだけを使う（クリアが動かなくなったことがある）。見つけたら、作らずに止める
+subprocess.run(['node', str(SRC / 'tools/build-talks.cjs')], check=True)  # セリフの原稿から talks.js を作る
 for f in ['app.js', 'editor.js']:
     names = re.findall(r'^(?:async\s+)?(?:function\*?|const|let|var|class)\s+([\w$]+)', (SRC / f).read_text(), re.M)
     twice = sorted({n for n in names if names.count(n) > 1})
@@ -30,7 +31,7 @@ if OUT.exists():
 OUT.mkdir()
 
 # 1) ファイルをそのまま写す
-for f in ['pages.js', 'app-pages.js', 'app.js', 'editor.js', 'fb.js']:
+for f in ['pages.js', 'app-pages.js', 'talks.js', 'app.js', 'editor.js', 'fb.js']:
     shutil.copy(SRC / f, OUT / f)
 for d in ['ts', 'fonts', 'music', 'sfx']:
     shutil.copytree(SRC / d, OUT / d)
