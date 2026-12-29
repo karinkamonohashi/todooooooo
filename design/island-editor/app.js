@@ -1179,12 +1179,13 @@ function buildShop() {
 
 /* ================= 重ねて出すもの（ふきだし・小窓） ================= */
 let OV = [], BUB = [], bubT = 0, NOTE = [], noteT = 0;
-// アプリからのお知らせ（ログイン・保存など）：上のほうに小さく出て、自分で消える。相棒には言わせない（島の出来事ではないので）
+// アプリからのお知らせ（ログイン・保存など）：画面のまんなかに出て、自分で消える。言葉は、ふつうのアプリと同じ「です・ます」。相棒には言わせない（島の出来事ではないので）
 // ms = 0：つぎのお知らせか unnote() まで出したまま（「〜しています」の時）
 function notice(text, ms = 2400) {
-  clearTimeout(noteT); const L = text.split('\n'), w = Math.min(700, Math.max(...L.map((l) => l.length)) * 31 + 110), was = NOTE.length;
-  NOTE = [mk('ui-paper', 390 - w / 2, 176, { w, h: 72 + L.length * 40, text, st: 'body', ts: 28, tsDone: 1, fix: 1, uid: 'note' })];
-  if (!was) anim('note', { alpha: [0, 1] }, 200);
+  clearTimeout(noteT); const L = text.split('\n'), w = Math.max(400, Math.min(700, Math.max(...L.map((l) => l.length)) * 35 + 120)), h = 110 + L.length * 48, was = NOTE.length;
+  NOTE = [mk('ui-paper', 390 - w / 2, (VHT() - h) / 2 - 40, { w, h, text, st: 'body', ts: 32, tsDone: 1, fix: 1, uid: 'note' })];
+  for (let i = ANIMS.length; i--;) if (ANIMS[i].uid === 'note') ANIMS.splice(i, 1); // 消えかけていたら、とめる
+  if (!was) anim('note', { sc: [0.92, 1], alpha: [0, 1] }, 180);
   if (ms) noteT = setTimeout(unnote, ms); refresh();
 }
 function unnote() { clearTimeout(noteT); if (!NOTE.length) return; anim('note', { alpha: [1, 0] }, 240); noteT = setTimeout(() => { NOTE = []; refresh(); }, 250); }
@@ -1815,7 +1816,7 @@ async function syncPull() {
   if (r.ts === SM.base) return isDirty() ? syncPush() : undefined; // ほかで変わっていない
   if (clean || !isDirty() || fnv(r.state) === fnv(JSON.stringify(st))) return adopt(r); // この端末は変えていない（開いただけ）：倉庫のほうにそろえる
   // 両方で変わっていた（めったにない）：どっちを残すか聞く
-  modal({ title: '記録が2つある', text: '残すほうを選ぶ。\n選ばなかった記録は消える。', buttons: [{ text: 'この端末の記録', wide: true }, { text: 'ほかの端末の記録', wide: true }], h: 700 });
+  modal({ title: 'データの選択', text: '使用するデータを選択してください。\n選択しなかったデータは削除されます。', buttons: [{ text: 'このデバイス', wide: true }, { text: 'ほかのデバイス', wide: true }], h: 700 });
   modal.cur.done = (i) => { closeModal(); if (i === 0) syncPush(true); else adopt(r); };
 }
 function adopt(r) {
@@ -1826,23 +1827,23 @@ function adopt(r) {
 const hasRecords = () => st.log.some((l) => !l.sample) || st.quests.map((q) => q.title).join() !== fresh().quests.map((q) => q.title).join(); // はじめのままなら「記録なし」
 // パスキーを作る（はじめて）／使う（もう作ってある）
 async function passkey(make) {
-  notice('ログインしています…', 0);
+  closeModal(); notice('ログイン中…', 0);
   const fail = (t) => { unnote(); modal({ title: 'ログイン', text: t, buttons: [{ text: '閉じる' }], h: 560 }); };
   try {
     if (make) {
-      const s = await api('/api/auth/reg-start'); if (!s.ok) return fail('つながらなかった。');
+      const s = await api('/api/auth/reg-start'); if (!s.ok) return fail('接続できませんでした。\nもう一度お試しください。');
       const d = new Date(), name = `冒険日誌${window.TODO_TEST ? '（テスト）' : ''} ${d.getFullYear()}/${d.getMonth() + 1}/${d.getDate()}`;
       const c = await navigator.credentials.create({ publicKey: { challenge: unb64u(s.challenge), rp: { name: '冒険日誌', id: s.rpId }, user: { id: unb64u(s.uid), name, displayName: name },
         pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }], authenticatorSelection: { residentKey: 'required', userVerification: 'preferred' }, attestation: 'none', timeout: 120000 } });
       const f = await api('/api/auth/reg-finish', { clientDataJSON: b64u(c.response.clientDataJSON), attestationObject: b64u(c.response.attestationObject), test: !!window.TODO_TEST });
-      if (!f.ok) return fail('鍵を作れなかった。');
+      if (!f.ok) return fail('パスキーを作成できませんでした。\nもう一度お試しください。');
       SM = { tok: f.token, base: 0 }; smSave();
       await syncPush(true); return notice('ログインしました');
     }
-    const s = await api('/api/auth/login-start'); if (!s.ok) return fail('つながらなかった。');
+    const s = await api('/api/auth/login-start'); if (!s.ok) return fail('接続できませんでした。\nもう一度お試しください。');
     const c = await navigator.credentials.get({ publicKey: { challenge: unb64u(s.challenge), rpId: s.rpId, userVerification: 'preferred', timeout: 120000 } });
     const f = await api('/api/auth/login-finish', { id: c.id, clientDataJSON: b64u(c.response.clientDataJSON), authenticatorData: b64u(c.response.authenticatorData), signature: b64u(c.response.signature), test: !!window.TODO_TEST });
-    if (!f.ok) return fail(f.status === 401 ? 'この鍵は登録されていない。\n「はじめて」から作れる。' : 'ログインできなかった。');
+    if (!f.ok) return fail(f.status === 401 ? 'このパスキーは登録されていません。\n「新規登録」をお試しください。' : 'ログインできませんでした。\nもう一度お試しください。');
     await loggedIn(f.token);
   } catch (e) { unnote(); /* 顔認証をやめた時など：なにも言わない */ }
 }
@@ -1850,11 +1851,11 @@ async function passkey(make) {
 async function loggedIn(tok) {
   SM = { tok, base: 0 }; smSave();
   const r = await api('/api/sync/get');
-  if (!r.ok) return notice('つながりませんでした\nあとで自動でそろえます', 3600); // 保存してあるかが分からないので、この端末の記録で上書きしない
+  if (!r.ok) return notice('データを同期できませんでした\nあとで自動的に再試行します', 3600); // 保存してあるかが分からないので、この端末の記録で上書きしない
   if (!r.state) { await syncPush(true); return notice('ログインしました'); }
   if (!hasRecords()) { adopt(r); return notice('ログインしました'); }
   unnote();
-  modal({ title: '記録が2つある', text: '残すほうを選ぶ。\n選ばなかった記録は消える。', buttons: [{ text: '保存してある記録', wide: true }, { text: 'この端末の記録', wide: true }], h: 700 });
+  modal({ title: 'データの選択', text: '使用するデータを選択してください。\n選択しなかったデータは削除されます。', buttons: [{ text: '保存済みのデータ', wide: true }, { text: 'このデバイス', wide: true }], h: 700 });
   modal.cur.done = (i) => { closeModal(); if (i === 0) adopt(r); else syncPush(true); };
 }
 // ── Firebase（いまはテスト版だけ）── ログインは Google、記録は Firestore。部品（fb.js）は大きいので、要る時だけ読みこむ
@@ -1868,41 +1869,41 @@ async function fbApi(path, body) {
 }
 async function fbLogin() {
   closeModal(); if (fbBusy) return;
-  const F = window.TODO_FB; if (!F) { fb().catch(() => {}); return notice('準備しています\nもう一度押してください', 3600); } // 窓は、押した直後でないと開けない
-  fbBusy = true; notice('Googleを開いています…', 0);
+  const F = window.TODO_FB; if (!F) { fb().catch(() => {}); return notice('読み込み中です\nもう一度お試しください', 3600); } // 窓は、押した直後でないと開けない
+  fbBusy = true; notice('Googleでログイン中…', 0);
   try {
     if (standalone()) { try { localStorage.setItem(FB_BACK, String(Date.now())); } catch (e) {} return await F.login(true); }
-    const uid = await F.login(false); notice('ログインしています…', 0); await loggedIn('fb:' + uid);
+    const uid = await F.login(false); notice('データを同期中…', 0); await loggedIn('fb:' + uid);
   } catch (e) { fbFail(e); } finally { fbBusy = false; }
 }
 function fbFail(e) {
-  const c = String((e && e.code) || ''); unnote(); console.warn('login', c);
-  if (/popup-closed|cancelled-popup|user-cancelled/.test(c)) return; // 自分でやめた時は、なにも言わない
-  notice(/popup-blocked/.test(c) ? 'ブラウザがGoogleの窓を止めました\nポップアップを許可してください' : 'ログインできませんでした', 4200);
+  const c = String((e && e.code) || ''); console.warn('login', c);
+  if (/popup-closed|cancelled-popup|user-cancelled/.test(c)) return unnote(); // 自分でやめた時は、なにも言わない
+  notice(/popup-blocked/.test(c) ? 'ポップアップがブロックされました\nブラウザの設定で許可してください' : 'ログインできませんでした\nもう一度お試しください', 4200);
 }
 // 画面ごと Google に行った時：もどってきたら、結果を受け取る
 async function fbBack() {
   let t = 0; try { t = +localStorage.getItem(FB_BACK) || 0; localStorage.removeItem(FB_BACK); } catch (e) {} if (!t || Date.now() - t > 15 * 60e3) return;
-  notice('ログインしています…', 0);
+  notice('ログイン中…', 0);
   try { const F = await fb(), uid = await F.back(); if (uid) await loggedIn('fb:' + uid); else unnote(); } catch (e) { fbFail(e); }
 }
 function openAccount() {
   if (!SM.tok && FBJS) {
     fb().catch(() => {}); // 押される前に、部品を読んでおく
-    modal({ title: 'ログイン', text: '記録を、ほかの端末でも使える。', buttons: [{ text: 'Googleでログイン', wide: true }, { text: 'やめる', wide: true, yellow: true }], h: 900 });
+    modal({ title: 'ログイン', text: 'ログインすると、ほかのデバイスでも\n同じデータを利用できます。', buttons: [{ text: 'Googleでログイン', wide: true }, { text: 'キャンセル', wide: true, yellow: true }], h: 900 });
     modal.cur.done = (i) => { if (i === 0) fbLogin(); else closeModal(); };
     return;
   }
   if (!SM.tok) {
-    modal({ title: 'ログイン', text: '記録を、ほかの端末でも使える。', buttons: [{ text: 'はじめて', wide: true }, { text: '前にログインした', wide: true }, { text: 'やめる', wide: true, yellow: true }], h: 900 });
+    modal({ title: 'ログイン', text: 'ログインすると、ほかのデバイスでも\n同じデータを利用できます。', buttons: [{ text: '新規登録', wide: true }, { text: 'ログイン', wide: true }, { text: 'キャンセル', wide: true, yellow: true }], h: 900 });
     modal.cur.done = (i) => { if (i === 2) return closeModal(); passkey(i === 0); };
     return;
   }
   const at = SM.at ? new Date(SM.at) : null, when = at ? `${at.getMonth() + 1}/${at.getDate()} ${p2(at.getHours())}:${p2(at.getMinutes())}` : 'まだ';
-  modal({ title: 'ログイン中', text: `最後の保存　${when}${isDirty() ? '\n保存していない変更あり' : ''}`, buttons: [{ text: '今すぐ保存', wide: true }, { text: 'ログアウト', wide: true, red: true }, { text: '閉じる', wide: true, yellow: true }], h: 900 });
+  modal({ title: 'ログイン中', text: `最終同期：${when}${isDirty() ? '\n未同期の変更があります' : ''}`, buttons: [{ text: '今すぐ同期', wide: true }, { text: 'ログアウト', wide: true, red: true }, { text: '閉じる', wide: true, yellow: true }], h: 900 });
   modal.cur.done = async (i) => {
-    if (i === 0) { const ok = await syncPush(); closeModal(); return ok ? openAccount() : notice('つながりませんでした\nあとで自動で保存します', 3600); }
-    if (i === 1) { closeModal(); modal({ title: 'ログアウト', text: '記録は消えない。', buttons: [{ text: 'ログアウト', red: true }, { text: 'やめる' }], h: 600 });
+    if (i === 0) { const ok = await syncPush(); closeModal(); return ok ? openAccount() : notice('データを同期できませんでした\nあとで自動的に再試行します', 3600); }
+    if (i === 1) { closeModal(); modal({ title: 'ログアウト', text: 'ログアウトしますか？\nこのデバイスのデータは残ります。', buttons: [{ text: 'ログアウト', red: true }, { text: 'キャンセル' }], h: 600 });
       modal.cur.done = async (j) => { closeModal(); if (j !== 0) return; if (isDirty()) await syncPush(); await api('/api/auth/logout'); SM = {}; smSave(); notice('ログアウトしました'); }; return; }
     closeModal();
   };
