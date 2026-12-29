@@ -1401,7 +1401,7 @@ function fontGate() {
   const least = new Promise((r) => setTimeout(r, Math.max(0, 1600 - performance.now()))); // 起動画面は1.6秒ほど見せる（一瞬で消えると、チカッとして落ち着かない）
   Promise.all([Promise.race([first, new Promise((r) => setTimeout(r, 2500))]), least]).then(() => requestAnimationFrame(show));
 }
-// ページを移らず、前の画面の上に浮かべて見せるページ（後ろは、前の画面をぼかした1枚の絵）
+// 広い画面だけ：ページを移らず、前の画面の上に浮かべて見せるページ（スマホは、いつもの木の板のページ。後ろは、前の画面をぼかした1枚の絵）
 const FLOAT = ['クエストの紙', '冒険日誌'];
 let shot = null, shotOf = null; // shot：ぼかした絵　shotOf：もどる先 { name, scroll }
 function blurShot() {
@@ -1412,7 +1412,7 @@ function blurShot() {
 }
 function go(name, opts = {}) {
   const from = E.S && E.S.name, open = FLOAT.includes(name) && from !== name;
-  if (open) { shot = null; if (['ホーム', '掲示板'].includes(from)) try { shot = blurShot(); shotOf = { name: from, scroll: E.scroll }; } catch (e) { shot = null; } } else if (!FLOAT.includes(name)) shot = null;
+  if (open) { shot = null; if (wide() && ['ホーム', '掲示板'].includes(from)) try { shot = blurShot(); shotOf = { name: from, scroll: E.scroll }; } catch (e) { shot = null; } } else if (!FLOAT.includes(name)) shot = null;
   goPage(name, opts);
   if (open && shot && name === '冒険日誌') { const y = E.scroll + VHT() / 2; E.S.objs.forEach((o) => { if (o.uid !== 'outTap') { o.zx = 390; o.zy = y; anim(o.uid, { zs: [0.94, 1] }, 180); } }); }
 }
