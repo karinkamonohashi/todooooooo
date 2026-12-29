@@ -1178,7 +1178,16 @@ function buildShop() {
 }
 
 /* ================= 重ねて出すもの（ふきだし・小窓） ================= */
-let OV = [], BUB = [], bubT = 0;
+let OV = [], BUB = [], bubT = 0, NOTE = [], noteT = 0;
+// アプリからのお知らせ（ログイン・保存など）：上のほうに小さく出て、自分で消える。相棒には言わせない（島の出来事ではないので）
+// ms = 0：つぎのお知らせか unnote() まで出したまま（「〜しています」の時）
+function notice(text, ms = 2400) {
+  clearTimeout(noteT); const L = text.split('\n'), w = Math.min(700, Math.max(...L.map((l) => l.length)) * 31 + 110), was = NOTE.length;
+  NOTE = [mk('ui-paper', 390 - w / 2, 176, { w, h: 72 + L.length * 40, text, st: 'body', ts: 28, tsDone: 1, fix: 1, uid: 'note' })];
+  if (!was) anim('note', { alpha: [0, 1] }, 200);
+  if (ms) noteT = setTimeout(unnote, ms); refresh();
+}
+function unnote() { clearTimeout(noteT); if (!NOTE.length) return; anim('note', { alpha: [1, 0] }, 240); noteT = setTimeout(() => { NOTE = []; refresh(); }, 250); }
 function say(text, face = 'smile', ms = 2600) {
   if (E.S.name === 'ホーム') { homeLines = [L(text, face)]; homeI = 0; refresh(); return; }
   bubble(text, face, ms, VHT() - 230);
@@ -1326,7 +1335,7 @@ function arrowFix(objs) {
   });
 }
 function refresh() {
-  const n = E.S.name, objs = (BUILD[n] ? BUILD[n]() : from(n)).concat(BUB, OV);
+  const n = E.S.name, objs = (BUILD[n] ? BUILD[n]() : from(n)).concat(BUB, OV, NOTE);
   if (WOOD_PAGES[n]) { const P = E.PAGES.find((p) => p.name === n), H = ((P.screens && P.screens.phone) || 1) * PH; objs.unshift(...woodBG(H, WOOD_PAGES[n])); } // ただのこげ茶の背景をやめて、木の板のマス
   objs.forEach(typeScale);
   objs.forEach((o) => { if (o.text && /[★☆━◆]/.test(o.text)) { o.font = 'umeboshi'; if (o.st === 'h1') delete o.st; } }); // 星・区切りの形はどこでも同じ
@@ -1767,8 +1776,6 @@ function openTint() {
 // ログインすると、島の記録を Cloudflare の倉庫にもしまう（worker/sync.js）。スマホを変えても、アプリを入れなおしても、もどせる
 // SM：この端末のメモ { tok：ログインのしるし, base：倉庫の記録の時刻（最後にそろえた時）, h：その時の記録のしるし（ハッシュ）, at：最後にしまった時刻 }
 // 「まだしまっていない変更がある」＝ いまの記録のしるしが h とちがう
-// ログインまわりの知らせ：島では吹き出しを開いて、かならず見えるようにする（say は、島では吹き出しを開かない）
-function tell(text, face, ms) { if (E.S.name !== 'ホーム') return say(text, face, ms); openTalk([L(text, face)]); refresh(); }
 const SYNC_KEY = 'todo.sync';
 const CAN_SYNC = /^https?:$/.test(location.protocol) &&
    !!window.PublicKeyCredential && (/\.workers\.dev$/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
@@ -1819,8 +1826,8 @@ function adopt(r) {
 const hasRecords = () => st.log.some((l) => !l.sample) || st.quests.map((q) => q.title).join() !== fresh().quests.map((q) => q.title).join(); // はじめのままなら「記録なし」
 // パスキーを作る（はじめて）／使う（もう作ってある）
 async function passkey(make) {
-  modal({ title: 'ログイン', text: make ? '鍵を作っている…' : '鍵を確かめている…', h: 400 });
-  const fail = (t) => { closeModal(); modal({ title: 'ログイン', text: t, buttons: [{ text: '閉じる' }], h: 560 }); };
+  notice('ログインしています…', 0);
+  const fail = (t) => { unnote(); modal({ title: 'ログイン', text: t, buttons: [{ text: '閉じる' }], h: 560 }); };
   try {
     if (make) {
       const s = await api('/api/auth/reg-start'); if (!s.ok) return fail('つながらなかった。');
@@ -1830,27 +1837,28 @@ async function passkey(make) {
       const f = await api('/api/auth/reg-finish', { clientDataJSON: b64u(c.response.clientDataJSON), attestationObject: b64u(c.response.attestationObject), test: !!window.TODO_TEST });
       if (!f.ok) return fail('鍵を作れなかった。');
       SM = { tok: f.token, base: 0 }; smSave();
-      await syncPush(true); closeModal(); return tell('ログインしたよ。', 'smile', 2000);
+      await syncPush(true); return notice('ログインしました');
     }
     const s = await api('/api/auth/login-start'); if (!s.ok) return fail('つながらなかった。');
     const c = await navigator.credentials.get({ publicKey: { challenge: unb64u(s.challenge), rpId: s.rpId, userVerification: 'preferred', timeout: 120000 } });
     const f = await api('/api/auth/login-finish', { id: c.id, clientDataJSON: b64u(c.response.clientDataJSON), authenticatorData: b64u(c.response.authenticatorData), signature: b64u(c.response.signature), test: !!window.TODO_TEST });
     if (!f.ok) return fail(f.status === 401 ? 'この鍵は登録されていない。\n「はじめて」から作れる。' : 'ログインできなかった。');
     await loggedIn(f.token);
-  } catch (e) { closeModal(); /* 顔認証をやめた時など：なにも言わない */ }
+  } catch (e) { unnote(); /* 顔認証をやめた時など：なにも言わない */ }
 }
 // ログインできた：保存してある記録があれば、そろえる
 async function loggedIn(tok) {
   SM = { tok, base: 0 }; smSave();
-  const r = await api('/api/sync/get'); closeModal();
-  if (!r.ok) return tell('つながらなかった。\nあとで自動でそろえるよ。', 'worry', 2400); // 保存してあるかが分からないので、この端末の記録で上書きしない
-  if (!r.state) { await syncPush(true); return tell('ログインしたよ。', 'smile', 2000); }
-  if (!hasRecords()) { adopt(r); return tell('おかえり。', 'smile', 2000); }
+  const r = await api('/api/sync/get');
+  if (!r.ok) return notice('つながりませんでした\nあとで自動でそろえます', 3600); // 保存してあるかが分からないので、この端末の記録で上書きしない
+  if (!r.state) { await syncPush(true); return notice('ログインしました'); }
+  if (!hasRecords()) { adopt(r); return notice('ログインしました'); }
+  unnote();
   modal({ title: '記録が2つある', text: '残すほうを選ぶ。\n選ばなかった記録は消える。', buttons: [{ text: '保存してある記録', wide: true }, { text: 'この端末の記録', wide: true }], h: 700 });
   modal.cur.done = (i) => { closeModal(); if (i === 0) adopt(r); else syncPush(true); };
 }
 // ── Firebase（いまはテスト版だけ）── ログインは Google、記録は Firestore。部品（fb.js）は大きいので、要る時だけ読みこむ
-const FBJS = window.TODO_FBJS || '', FB_BACK = 'todo.fbback'; let fbP = null;
+const FBJS = window.TODO_FBJS || '', FB_BACK = 'todo.fbback'; let fbP = null, fbBusy = false;
 const fb = () => fbP || (fbP = new Promise((ok, no) => { const s = document.createElement('script'); s.src = FBJS; s.onload = () => (window.TODO_FB ? ok(window.TODO_FB) : no(new Error('fb'))); s.onerror = () => no(new Error('fb')); document.head.appendChild(s); }).catch((e) => { fbP = null; throw e; }));
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
 async function fbApi(path, body) {
@@ -1859,22 +1867,24 @@ async function fbApi(path, body) {
   if (path === '/api/auth/logout') { await F.logout().catch(() => {}); return { ok: true }; } return { ok: false, status: 404 };
 }
 async function fbLogin() {
-  const F = window.TODO_FB; if (!F) { closeModal(); fb().catch(() => {}); return tell('まだつながってない。\nもう1回押してみて。', 'worry', 2400); } // 窓は、押した直後でないと開けない
-  modal({ title: 'ログイン', text: 'Googleを開いている…', h: 400 });
+  closeModal(); if (fbBusy) return;
+  const F = window.TODO_FB; if (!F) { fb().catch(() => {}); return notice('準備しています\nもう一度押してください', 3600); } // 窓は、押した直後でないと開けない
+  fbBusy = true; notice('Googleを開いています…', 0);
   try {
     if (standalone()) { try { localStorage.setItem(FB_BACK, String(Date.now())); } catch (e) {} return await F.login(true); }
-    await loggedIn('fb:' + (await F.login(false)));
-  } catch (e) { fbFail(e); }
+    const uid = await F.login(false); notice('ログインしています…', 0); await loggedIn('fb:' + uid);
+  } catch (e) { fbFail(e); } finally { fbBusy = false; }
 }
 function fbFail(e) {
-  const c = String((e && e.code) || ''); closeModal(); console.warn('login', c);
+  const c = String((e && e.code) || ''); unnote(); console.warn('login', c);
   if (/popup-closed|cancelled-popup|user-cancelled/.test(c)) return; // 自分でやめた時は、なにも言わない
-  tell(/popup-blocked/.test(c) ? 'ブラウザが、Googleの窓を\n止めたみたい。' : 'Googleでログイン\nできなかった。', 'worry', 3200);
+  notice(/popup-blocked/.test(c) ? 'ブラウザがGoogleの窓を止めました\nポップアップを許可してください' : 'ログインできませんでした', 4200);
 }
 // 画面ごと Google に行った時：もどってきたら、結果を受け取る
 async function fbBack() {
   let t = 0; try { t = +localStorage.getItem(FB_BACK) || 0; localStorage.removeItem(FB_BACK); } catch (e) {} if (!t || Date.now() - t > 15 * 60e3) return;
-  try { const F = await fb(), uid = await F.back(); if (uid) await loggedIn('fb:' + uid); } catch (e) { fbFail(e); }
+  notice('ログインしています…', 0);
+  try { const F = await fb(), uid = await F.back(); if (uid) await loggedIn('fb:' + uid); else unnote(); } catch (e) { fbFail(e); }
 }
 function openAccount() {
   if (!SM.tok && FBJS) {
@@ -1891,9 +1901,9 @@ function openAccount() {
   const at = SM.at ? new Date(SM.at) : null, when = at ? `${at.getMonth() + 1}/${at.getDate()} ${p2(at.getHours())}:${p2(at.getMinutes())}` : 'まだ';
   modal({ title: 'ログイン中', text: `最後の保存　${when}${isDirty() ? '\n保存していない変更あり' : ''}`, buttons: [{ text: '今すぐ保存', wide: true }, { text: 'ログアウト', wide: true, red: true }, { text: '閉じる', wide: true, yellow: true }], h: 900 });
   modal.cur.done = async (i) => {
-    if (i === 0) { const ok = await syncPush(); closeModal(); return ok ? openAccount() : tell('つながらなかった。\nあとで自動で保存するよ。', 'worry', 2400); }
+    if (i === 0) { const ok = await syncPush(); closeModal(); return ok ? openAccount() : notice('つながりませんでした\nあとで自動で保存します', 3600); }
     if (i === 1) { closeModal(); modal({ title: 'ログアウト', text: '記録は消えない。', buttons: [{ text: 'ログアウト', red: true }, { text: 'やめる' }], h: 600 });
-      modal.cur.done = async (j) => { closeModal(); if (j !== 0) return; if (isDirty()) await syncPush(); await api('/api/auth/logout'); SM = {}; smSave(); refresh(); }; return; }
+      modal.cur.done = async (j) => { closeModal(); if (j !== 0) return; if (isDirty()) await syncPush(); await api('/api/auth/logout'); SM = {}; smSave(); notice('ログアウトしました'); }; return; }
     closeModal();
   };
 }
