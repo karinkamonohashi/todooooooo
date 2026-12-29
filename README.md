@@ -4,274 +4,183 @@
 
 # 冒険日誌 Todooo
 
-**毎日は、何かに追われる日々ではなく、ひとつの冒険。**
+**やり残しても責めない、島で暮らす ToDo アプリ**
 
-小さな島で相棒と暮らしながら使う、責めない ToDo アプリ。
+やることを「クエスト」として掲示板に貼り、終わったら日誌に残します。<br>
+何日か休んでも、集めた物は減りません。
 
-[![Cloudflare Workers](https://img.shields.io/badge/Cloudflare-Workers-F38020?logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/workers/) [![Workers AI](https://img.shields.io/badge/Workers%20AI-Gemma%203%20%2F%20Llama%203.3-F38020?logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/workers-ai/) [![Durable Objects](https://img.shields.io/badge/Durable%20Objects-SQLite-F38020?logo=cloudflare&logoColor=white)](https://developers.cloudflare.com/durable-objects/)<br>
-[![JavaScript](https://img.shields.io/badge/JavaScript-Canvas%202D-F7DF1E?logo=javascript&logoColor=black)](https://developer.mozilla.org/docs/Web/API/Canvas_API) [![PWA](https://img.shields.io/badge/PWA-ホーム画面に追加-5A0FC8?logo=pwa&logoColor=white)](https://developer.mozilla.org/docs/Web/Progressive_web_apps) [![Passkey](https://img.shields.io/badge/Passkey-WebAuthn-3C3C3C?logo=webauthn&logoColor=white)](https://passkeys.dev/) [![Python](https://img.shields.io/badge/Python-ビルド-3776AB?logo=python&logoColor=white)](https://www.python.org/)
+**[アプリを開く](https://todooo.sakaida0226.workers.dev/)**（ログインなしで使えます）<br>
+[お試し版](https://todooo.sakaida0226.workers.dev/test/)（設定から、見本の記録を入れられます）
 
-[アプリを開く](https://todooo.sakaida0226.workers.dev/) ・ [設計書](design/DESIGN.md) ・ [キャラクター](design/CHARACTER.md)
+[作った理由](#作った理由) ・ [役割分担](#役割分担) ・ [できること](#できること) ・ [工夫したこと](#工夫したこと) ・ [しくみ](#しくみ) ・ [動かし方](#動かし方)
 
 </div>
 
-| 項目 | 内容 |
-|---|---|
-| **URL** | https://todooo.sakaida0226.workers.dev/ ／ Cloudflare Workers |
-| **動作確認** | URL を開くだけ（ログイン不要）。iPhone は Safari の共有ボタンから「ホーム画面に追加」すると、アプリとして全画面で開く |
-| **お試し** | 今はデモ版。設定の下の「デモ：時間をうごかす」「お試しの記録を入れる」「デモ：AIの手紙」「デモ：時間帯の色」で、日にちや手紙を試せる |
-| **公開の方法** | `main` に入ると Cloudflare Workers Builds が自動で組み立てて公開する |
-
 <table>
   <tr>
-    <td align="center" width="25%">
-      <img src="docs/readme/home.png" width="190" alt="ホーム。島に相棒とお客さんがいて、下にクエスト・日誌・ショップのボタン">
-      <br><sub>ホーム（島）</sub>
+    <td align="center" width="33%">
+      <img src="docs/readme/home.png" width="240" alt="ホーム画面。島の家のそばに相棒がいて、「ひつじを数えてたら、一匹動いちゃった。」と話している">
+      <br><sub><b>島</b><br>相棒が暮らしている</sub>
     </td>
-    <td align="center" width="25%">
-      <img src="docs/readme/board.png" width="190" alt="掲示板。クエストの紙が2枚貼ってある">
-      <br><sub>掲示板</sub>
+    <td align="center" width="33%">
+      <img src="docs/readme/board.png" width="240" alt="掲示板。皿洗い、レポート、ストレッチ、友だちに連絡の4枚の紙が貼ってある">
+      <br><sub><b>掲示板</b><br>やることを紙に書いて貼る</sub>
     </td>
-    <td align="center" width="25%">
-      <img src="docs/readme/journal.png" width="190" alt="冒険日誌。月のカレンダーに、その日クリアしたジャンルの印">
-      <br><sub>冒険日誌</sub>
-    </td>
-    <td align="center" width="25%">
-      <img src="docs/readme/shop.png" width="190" alt="ショップ。自分で決めたごほうびと値段の一覧">
-      <br><sub>ショップ</sub>
+    <td align="center" width="33%">
+      <img src="docs/readme/journal.png" width="240" alt="冒険日誌。12月のカレンダーに、その日終えたことの絵が並んでいる">
+      <br><sub><b>冒険日誌</b><br>終わったことが絵で残る</sub>
     </td>
   </tr>
 </table>
 
-<sub>スクリーンショットはデモ版（お試しの記録入り）。絵: Tiny Swords（Pixel Frog）。</sub>
+<sub>画面は見本の記録です。絵の素材は Tiny Swords（Pixel Frog）。</sub>
 
-## 目次
+## 作った理由
 
-- [概要](#概要)
-- [大事にしていること](#大事にしていること)
-- [機能](#機能)
-- [アーキテクチャ](#アーキテクチャ)
-- [AI の利用](#ai-の利用)
-- [ログインと記録の保管](#ログインと記録の保管)
-- [デプロイ環境](#デプロイ環境)
-- [開発状況](#開発状況)
-- [ローカル開発](#ローカル開発)
-- [ディレクトリ構成](#ディレクトリ構成)
-- [ドキュメント](#ドキュメント)
-- [素材とライセンス](#素材とライセンス)
+毎日は、何かに追われる日々ではなく、ひとつの冒険。
 
-## 概要
+予定や習慣を管理するアプリの多くは、がんばりを「やった時間」や「続いた日数」ではかります。やらなかった日は空白になり、何もしていなかったように見えます。私は、それがいやでした。
 
-ふつうの ToDo アプリは、やり残しが赤く光り、連続記録が途切れ、「できなかった自分」を見せてくる。冒険日誌 Todooo は、その反対を目指したアプリ。
+RPG には、宿で休むだけの日や、料理をするだけの日があります。それも冒険の一部です。人生も同じで、いつもレベルアップしていなくていいし、がんばりの大きさは人によって違います。
 
-- やることは「クエスト」として掲示板に貼る。終わったら、島の資源（金・木・肉）が少し増える
-- 島には相棒が暮らしていて、まきを運んだりパンを焼いたり、自分の暮らしをしている。こちらを急かさない
-- クリアしたことは冒険日誌のカレンダーに残り、週と月に1通、相棒からふりかえりの手紙が届く
-- 休んだ日も「冒険の1日」として残る。休むのに資源はかからない
+**意味のない日はない。** やらないことをせかすのではなく、自分のことを認められるアプリにしたくて作りました。
 
-対象は、毎日のやることを抱えているけれど、ふつうの ToDo アプリだと追われる気持ちになる人。
+そのために、機能より先に「やらないこと」を決めています。
 
-## 大事にしていること
-
-機能を足すときは、まずここに合っているかを確かめる（くわしくは [design/DESIGN.md](design/DESIGN.md)）。
-
-| 決まり | どういうこと |
+| 決まり | どうしているか |
 |---|---|
-| 責めない・せかさない | 期限を過ぎても、とがめることばは出さない。相棒は説教しない |
-| 減らない | サボって失うもの、枯れるもの、下がる数字は作らない |
-| 連続記録を作らない | 1日あいても何も失わない |
-| 休むのも冒険 | 休むのにお金（資源）はかからない |
-| 数字で見せない | 相棒のことばに★・回数・点数は出さない。不足（「あと120」など）も見せない |
-| 動きは控えめ | 1画面で動く物は少なく、ゆっくり |
-| ガチャを作らない | お金を払ってくじを引く仕組みは作らない |
+| 時間や連続日数ではからない | かかった時間も、続いた日数も出さない。大変さは、自分で★をつける |
+| 空白の日を作らない | 何もクリアしなかった日も、日誌に相棒たちのひとことが残る |
+| 休むのも冒険 | 「今日は休む」を押した日も、日誌に残る（「休みの日。お鍋いっぱい、スープを作った。」など） |
+| せかさない | 期限を過ぎても、しかる言葉を出さない |
+| 減らない | 休んでも、集めた資源や、相棒とのなかよし度は下がらない |
 
-## 機能
+全部の決まりは[設計書](design/DESIGN.md)にあります。
 
-| 機能 | 説明 |
-|---|---|
-| クエスト | 題名・ジャンル（仕事・勉強・暮らし・健康・交流・趣味・休み・その他）・いつ（今日中／予定／しめきり／毎日／毎週）を決めて掲示板に貼る。大変さは書く時には聞かず、クリアした時に「余裕／ふつう／がんばった／限界だった」から選ぶ |
-| 掲示板 | 「受注中」（今日やる・日にちやしめきりが7日以内）／「予定」（今週の表つき）／「かばん」（とっておいた物）の3つのタブ。しめきりのあるクエストは、日が変わっても終わっていなければ「かばん」へ。その日だけの物はそっと消える |
-| おやすみの日 | 「今日は休む」で、その日はクエストもおやすみ |
-| 島と相棒 | 相棒は時間でしていることが変わる。さわると話す。なかよし度はクリアで少しずつ上がり、下がらない。日付は朝4時に変わる（夜ふかしした日も「今日」のまま） |
-| お客さん | 曜日と時間で、釣りの人・修道士さん・弓の人・行商の人・土曜の子・ゴブリンくんが島に来る。話す時はその人の顔が出る |
-| 冒険日誌 | 月のカレンダーに、その日クリアしたジャンルの印が残る。月ごとのジャンルの割合も見られる |
-| ふりかえりの手紙 | 週と月に1通、AI が相棒の口調で書く。手紙には1回だけ返事を書ける |
-| ショップ | 「ごほうび」：資源と、自分で決めたごほうび（ケーキ、ゲーム1時間…）を交換する。「島の飾り」：島に置く物を買う |
-| メモ帳 | 期限もノルマもない、ただのメモ |
-| 空と時間 | 時間帯（朝・夕方・夜）で島の色が変わる。雲がときどき、ゆっくり流れる |
-| 音 | 時間帯で変わる BGM と、押した時の音。設定でそれぞれ切れる |
-| ログイン | パスキー（Face ID など）でログインすると、記録がサーバーにも保管され、機種変更しても戻せる（任意） |
-| オフライン | ホーム画面に追加すると、電波がなくても開ける |
+## 役割分担
 
-## アーキテクチャ
+個人制作です。何を作るか、どう見せるか、何をやめるかは私が決め、コードはおもに Claude Code が書いています。
+
+AI が出したものを、そのまま使わなかった例：
+
+- **相棒のセリフ**: うそっぽく感じたので、作り直しを頼んだ。一覧で読める画面を作ってもらい、読んで意味が分からないセリフを伝えて、直してもらった
+- **おやすみ券**: 「今日は休む」ボタンがあれば足りるので、外した
+
+## できること
+
+- **クエスト**: 今日中・日にち・しめきり・くり返し・いつか、から選んで貼る
+- **島の相棒**: 時間によって、していることが変わる。話しかけると、自分の暮らしの話をする
+- **冒険日誌**: 終わったことが、カレンダーに絵で残る。休んだ日も残る
+- **ふりかえりの手紙**: 週と月に1通、AI が相棒の言葉で手紙を書く
+- **ごほうび**: 集めた資源を、自分で決めたごほうび（ケーキ、ゲーム1時間など）と交換する
+- **オフライン**: 一度開けば、電波がなくても使える。スマホのホーム画面にも置ける
+
+パソコンでは、画面の広さに合わせて並べ方が変わります。日誌は見開きの本になります。
+
+<img src="docs/readme/pc-journal.png" width="720" alt="パソコンで開いた冒険日誌。左のページにカレンダー、右のページにその日の記録とジャンルごとの棒グラフ">
+
+くわしい動きは [docs/features.md](docs/features.md) にまとめています。
+
+## 工夫したこと
+
+### 1. クリアしたのに、クエストが消えない
+
+- **問題**: クエストをクリアしても、紙が消えず、記録も残らなくなった
+- **原因**: 同じ名前の関数 `settle` が2つあった。JavaScript はエラーを出さず、後ろの1つだけを使う。同期を直した時に足した関数が、クリアの関数を上書きしていた
+- **直し方**: 名前を分けた。さらに、同じ名前の関数が2つあると[ビルド](design/island-editor/tools/build-pwa.py)が止まるようにした
+- **確かめ方**: 掲示板とホームからクリアし、記録が残るかを、スマホとパソコンの大きさで[テスト](tests/clear.test.cjs)する
+
+### 2. 2台で使うと、古い記録が新しい記録を消してしまう
+
+- **問題**: スマホで進めたあと、古いままのパソコンが保存すると、スマホの分が消える
+- **直し方**: 保存する時に「最後にそろえた時刻」も送る。[サーバー](worker/sync.js)の時刻と違えば、保存を止めて 409（食いちがい）を返す。両方で進んでいた時は、どちらを残すかを本人に聞く
+- **確かめ方**: 圏外や、返事が途中で届かない場合も入れて、アプリ側の動きを35項目[テスト](tests/sync.test.cjs)する（サーバーはにせ物を使う）
+
+### 3. 293本のセリフを、手では確かめられない
+
+- **問題**: セリフは、曜日・時間・季節・前に話した日で出し分ける。全部を見るには1年かかる
+- **直し方**: [原稿](design/lines/talks.json)に条件を日本語で書き、[変換の道具](design/island-editor/tools/build-talks.cjs)でデータにする。読めない条件や、長すぎる行があれば止まる
+- **確かめ方**: [テスト](tests/talks.test.cjs)で時計を1年分進めながら話しかけ、寝ている時や休みの日に合わない話をしないか、同じ話を14日以内にくり返さないか、一度も出ない話がないかを調べる（日誌と手紙用のセリフは除く）
+
+### 4. AI の手紙が、ほめたり説教したりする
+
+<img src="docs/readme/letter.png" width="300" align="right" alt="週の手紙。「本を読む」の紙、終わったんだね。はしごを借りた。裏に戻してある。">
+
+- **問題**: 「えらい」「無理しないで」などを使わないように頼んでも、AI は必ず守るとは限らない
+- **直し方**: [サーバー](worker/index.js)で文を調べ、使わない言葉が入っていたら捨てて、別の AI に頼む。それもだめなら、用意してある手紙を出す（画像は、用意してある手紙）
+- **残っている課題**: 言葉の一覧で調べるので、言い方を変えた説教は通ることがある
+
+<br clear="right">
+
+## しくみ
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/architecture-dark.png">
-  <img src="docs/readme/architecture.png" alt="システム構成図。スマホのブラウザで動く app.js と editor.js、Cloudflare Workers（画面の配信と /api）、Workers AI（Gemma 3 と Llama 3.3）、Durable Objects（ログインと記録）、GitHub の main から Workers Builds での自動公開">
+  <img src="docs/readme/architecture.png" alt="システム構成図。ブラウザで動く app.js と editor.js、Cloudflare Workers、Workers AI、Durable Objects、GitHub の main からの自動公開">
 </picture>
 
-<sub>システム構成図。<a href="docs/readme/architecture.png">ライト版</a> / <a href="docs/readme/architecture-dark.png">ダーク版</a>。アイコンは Lucide（ISC）と Simple Icons（CC0）。ロゴは各社の商標。図の作り方は <a href="docs/readme/src/gen.js">docs/readme/src/gen.js</a></sub>
+<sub>本番の構成です。テスト版（/test/）のログインと記録には Firebase を使っています。</sub>
 
-| 領域 | 技術 |
+| 使ったもの | 何のために使ったか |
 |---|---|
-| 画面 | 素の JavaScript と Canvas 2D。フレームワークは使っていない。画面のレイアウトは自作の「島づくりエディタ」で作り、`app-pages.js` に書き出す |
-| 描画 | `editor.js`。地面（草・台地・崖・水）のつなぎ目の自動処理、人や動物の歩き回り、9分割でのびる UI 部品、時間帯の色、雲 |
-| 絵 | Tiny Swords（Pixel Frog）。新しい絵は描き足さず、素材の組み合わせだけで作る |
-| サーバー | Cloudflare Workers。絵や画面のファイルは Static Assets から返し、`/api/*` だけ Worker で動かす |
-| AI | Cloudflare Workers AI（`@cf/google/gemma-3-12b-it`、だめなら `@cf/meta/llama-3.3-70b-instruct-fp8-fast`） |
-| 保管 | Durable Objects（SQLite）。ログインの情報と、人ごとの記録 |
-| ログイン | パスキー（WebAuthn）。外部のライブラリを使わず、Worker の中で署名を確かめる（ES256・RS256） |
-| アプリ化 | PWA。`build-pwa.py` が、アイコン・起動画面・オフライン用の設定を足して `dist-pwa/` を作る |
+| JavaScript、Canvas 2D | 島と画面を描く。フレームワークは使っていない |
+| Cloudflare Workers | 画面を配る。`/api/` でログイン・記録・手紙を受け持つ |
+| Durable Objects（SQLite） | 人ごとの記録を、1か所で順番に保存する |
+| Workers AI（Gemma 3、Llama 3.3） | ふりかえりの手紙を書く。Llama は予備 |
+| パスキー（WebAuthn） | パスワードなしのログイン。鍵のうち、サーバーに置くのは公開鍵だけ |
+| Python、Node.js | アプリの組み立てとテスト |
 
-## AI の利用
+画面の並びは、このアプリのために作った「[島づくりエディタ](design/island-editor/README.md)」で作り、データとして書き出しています。
 
-- **使う場面**：週と月のふりかえりの手紙と、手紙への返事へのひとことだけ。相棒のふだんのセリフは、人が書いたものを使う。
-- **決まりに合わない文は使わない**：AI の文に、ほめすぎ（えらい・すごい・さすが・がんばったね）、説教（しなきゃ・無理しないで・大丈夫だよ）、★ が入っていたら捨てて、次のモデルで書きなおす。どれもだめなら、用意してある手紙を使う。
-- **学習に使われない AI を選んだ**：Cloudflare Workers AI は、送った内容をモデルの学習に使わない。API キーもいらない。
-- **クエスト名を送るかは選べる**：設定の「手紙にクエスト名を使う」を切ると、クエスト名は送らない。
-- 頼み方の考え方は [design/AI-PROMPT.md](design/AI-PROMPT.md)、セリフの決まりは [design/CHARACTER.md](design/CHARACTER.md)。
+## 動かし方
 
-## ログインと記録の保管
+Python 3 と Node.js が必要です。
 
-| 場面 | どうなるか |
-|---|---|
-| ログインしない | 記録はスマホの中だけ（`localStorage`）。アプリを消すと記録も消える |
-| ログインする | 設定の「ログイン」から、パスキーで入る（テスト版は Google）。パスワードはいらない |
-| ログイン中 | 記録を変えるたびに、少し待ってからサーバーにもしまう。開いた時・閉じる時にもそろえる |
-| 機種変更 | 新しい端末で、同じ鍵（テスト版は同じ Google）でログインすると、記録が戻る |
-| 2台でべつべつに進んだ | どちらを残すか聞く（勝手に上書きしない） |
-| テスト版（`/test/`） | Google でログインして、記録は Firebase の別の場所にしまう。本番とまざらない |
+```bash
+python3 design/island-editor/tools/build-pwa.py   # 組み立てる（dist-pwa/ ができる）
+npx wrangler dev                                  # http://localhost:8787/ で開く
+```
 
-Worker の道：
+テストは手で動かします。`talks` と `clear` は、組み立てたあとに動かします（Playwright が必要）。
 
-| 道 | すること |
-|---|---|
-| `POST /api/letter` | 週・月のふりかえりの手紙を書く |
-| `POST /api/reply` | 手紙への返事に、相棒がひとこと返す |
-| `POST /api/auth/reg-start`・`reg-finish` | パスキーを作る |
-| `POST /api/auth/login-start`・`login-finish` | パスキーでログインする |
-| `POST /api/auth/logout` | ログアウト |
-| `POST /api/sync/get`・`put` | 記録を取り出す・しまう（ログインが必要。古い記録での上書きは 409 で止める） |
+```bash
+node tests/sync.test.cjs    # 2台で使った時に、記録が消えないか
+node tests/talks.test.cjs   # 1年分話しかけて、おかしなセリフが出ないか
+node tests/clear.test.cjs   # クリアしたら、記録が残るか
+```
 
-## デプロイ環境
+公開のしかたや、くわしい手順は [docs/develop.md](docs/develop.md) にあります。
 
-| 環境 | 説明 |
-|---|---|
-| Cloudflare Workers | 本番。https://todooo.sakaida0226.workers.dev/ 。`main` に入ると Workers Builds が `build-pwa.py` を動かして公開する。管理画面での準備はいらない（Durable Objects は `wrangler.jsonc` の `migrations` で作られる） |
-| ローカル（画面だけ） | `python3 -m http.server` で `app.html` を開く。AI の手紙とログインは動かない |
-| ローカル（本番と同じ形） | `build-pwa.py` のあとに `npx wrangler dev` |
-
-- **デモ版と本番版**：`design/island-editor/tools/build-pwa.py` の `PROD` を `True` にすると、お試しのボタンとデモの時計が消える（今は `False`）。
-- 公開された版は、ページの中の `TODO_VER` で確かめられる。アプリは開いた時に新しい版を取りにいく。
-
-ログインと記録の保管は、Firebase に引っこし中（いまはテスト版だけ）。くわしくは [firebase/README.md](firebase/README.md)。
-
-## 開発状況
-
-- **できていること**：クエスト（今日中・予定・しめきり・毎日・毎週）、掲示板の3つのタブ、かばん、おやすみの日、島と相棒の暮らし、お客さん、なかよし度、冒険日誌、週と月のふりかえりの手紙（AI）と返事、ショップ（ごほうび・島の飾り）、メモ帳、時間帯の色、雲、BGM と効果音、パスキーでのログインと記録の保管、PWA（オフライン）、デモ用のボタン
-- **これから**：
-  - 手紙の「返事の返事」（返事を書くと、次の日に相棒が1回だけ答える）
-  - ショップで相棒の服の色・島の草の色を変える
-  - 島の育つ速さ（はじめは早く、だんだんゆっくり）
-  - ネイティブアプリ化（Capacitor）とホーム画面のウィジェット
-  - 本番版への切りかえ（`PROD = True`）
-
-## ローカル開発
-
-必要な環境：Python 3、Node.js（`wrangler` を使う時だけ）。
-
-| コマンド | 説明 |
-|---|---|
-| `cd design/island-editor && python3 -m http.server 8000` | 画面だけを動かす（http://localhost:8000/app.html）。島づくりエディタは http://localhost:8000/index.html |
-| `python3 design/island-editor/tools/build-pwa.py` | アプリ版を組み立てる（`dist-pwa/` ができる。git には入れない） |
-| `npx wrangler dev` | 組み立てたアプリとサーバーをまとめて動かす（http://localhost:8787/） |
-
-- `wrangler dev` で AI を使うには Cloudflare へのログインが必要。
-- パスキーはアドレスが `localhost` の時に使える（`127.0.0.1` では使えない）。
-- 開発用：`?hour=21` で時間帯を変えて見られる。
-
-### 確かめ方
-
-変えたら、スマホの大きさ（390×844）で全部の画面を開き、文字のはみ出しとエラーがないかを見る。見た目の決まり：
-
-- 文字は 11px 以上
-- ボタンの文字は、ボタンの幅の7割まで
-- 新しい絵は描き足さず、Tiny Swords の素材だけで作る
-
-## ディレクトリ構成
-
-<details>
-<summary>ファイルツリーを表示</summary>
+## フォルダ
 
 ```text
 todooooooo
 ├── design/
-│   ├── island-editor/                - アプリ本体
-│   │   ├── app.html                  - 画面の入口（起動画面つき）
-│   │   ├── app.js                    - アプリの中身（画面づくり・クエスト・相棒・お客さん・手紙・ログインと同期）
-│   │   ├── talks.js                  - セリフ（自動で作る。原稿は design/lines/talks.json）
-│   │   ├── editor.js                 - 描画のしくみ（島・物・UI 部品・雲・時間帯の色）。エディタと共用
-│   │   ├── app-pages.js              - 各画面のレイアウト（エディタで作ったもの）
-│   │   ├── pages.js                  - エディタのお手本ページ
-│   │   ├── index.html                - 島づくりエディタ（パソコン向けの配置ツール）
-│   │   ├── ts/                       - Tiny Swords の絵と、その設定（catalog.json）
-│   │   ├── fonts/                    - 文字（梅干雑メモなど）
-│   │   ├── music/ sfx/               - BGM と効果音
-│   │   ├── pwa/                      - ホーム画面用のアイコンと起動画面の絵
-│   │   ├── tools/                    - 組み立てと絵の準備の道具
-│   │   │   ├── build-pwa.py          - アプリ版（dist-pwa/）を組み立てる
-│   │   │   ├── edprep2.py / uiprep.py / uipack.py - 素材を ts/ に整理する
-│   │   │   └── ……
-│   │   ├── README.md                 - 島づくりエディタの使い方とデータの形
-│   │   └── INVENTORY.md              - Tiny Swords の素材の一覧
-│   │
-│   ├── DESIGN.md                     - 設計書
-│   ├── lines/                        - セリフの原稿と、一覧で見て直すページ
-│   ├── CHARACTER.md                  - 人物と、セリフの決まり
-│   ├── WORLD.md                      - 島の世界と物語（たたき台）
-│   ├── AI-PROMPT.md                  - AI にセリフを書かせる時の頼み方
-│   ├── FACE-PROMPTS.md               - 相棒の顔の絵の頼み方
-│   └── mock-*/                       - 見た目の見本（試作）
-│
-├── worker/                           - サーバー（Cloudflare Workers）
-│   ├── index.js                      - 入口。AI の手紙（/api/letter・/api/reply）と道の振り分け
-│   └── sync.js                       - パスキーでのログインと記録の保管（/api/auth/*・/api/sync/*）
-│
-├── tests/sync.test.cjs               - 記録の保管（同期）のテスト。node tests/sync.test.cjs
-├── tests/talks.test.cjs              - セリフのテスト（1年ぶん早送りして話しかける）
-├── tests/clear.test.cjs              - クエストのクリアのテスト（組み立てのあとに node tests/clear.test.cjs）
-├── docs/readme/                      - README 用のスクリーンショットと構成図（src/ は図を作るスクリプト）
-├── assets-src/                       - 素材のダウンロードしたままのファイル（再配布 NG を含む）
-│
-├── wrangler.jsonc                    - Cloudflare の設定（Static Assets・Workers AI・Durable Objects）
-├── .gitignore                        - dist-pwa/ などを除外
-└── README.md
+│   ├── island-editor/   - アプリ本体（app.js、editor.js）と島づくりエディタ
+│   ├── lines/           - セリフの原稿
+│   └── DESIGN.md        - 設計書
+├── worker/              - サーバー（手紙、ログイン、記録）
+├── firebase/            - テスト版のログインと記録
+├── tests/               - テスト
+└── docs/                - くわしい説明と、README の画像
 ```
 
-</details>
+## これから
 
-## ドキュメント
+- 本番でも Google でログインできるように、ログインと記録を Firebase に移す
+- AI の使いすぎを防ぐために、手紙の回数に上限をつける
+- セリフのほかに、島も少しずつ育つようにする
+
+## 資料
 
 | ファイル | 内容 |
 |---|---|
-| [design/DESIGN.md](design/DESIGN.md) | 設計書。コンセプト、やらないこと、画面、まだ決まっていないこと |
+| [design/DESIGN.md](design/DESIGN.md) | 設計書。考え方、やらないこと、画面 |
 | [design/CHARACTER.md](design/CHARACTER.md) | 相棒とお客さんの性格、セリフの決まり |
-| [design/WORLD.md](design/WORLD.md) | 島の世界と物語（たたき台） |
-| [design/AI-PROMPT.md](design/AI-PROMPT.md) | AI にセリフを書かせる時の頼み方 |
-| [design/FACE-PROMPTS.md](design/FACE-PROMPTS.md) | 相棒の顔の絵の頼み方 |
-| [design/island-editor/README.md](design/island-editor/README.md) | 島づくりエディタの使い方とデータの形 |
-| [design/island-editor/INVENTORY.md](design/island-editor/INVENTORY.md) | Tiny Swords の素材の一覧 |
-| [assets-src/README.md](assets-src/README.md) | 素材集の作者とライセンス |
+| [docs/features.md](docs/features.md) | 機能のくわしい動き |
+| [docs/server.md](docs/server.md) | ログイン、記録の保管、AI、API |
+| [docs/develop.md](docs/develop.md) | 組み立て、公開、フォルダの中身 |
 
 ## 素材とライセンス
 
-**このリポジトリは非公開のまま使う。** 再配布できない素材が入っている。
-
-| 素材 | 使っている所 | 条件 |
-|---|---|---|
-| Tiny Swords（Pixel Frog） | 島・人・UI の絵（`design/island-editor/ts/`） | 商用・改造 OK、再配布・再販 NG（配布ページの条件） |
-| 梅干雑メモ | 手書きの文字（`fonts/umeboshi_zatumemo.ttf`） | 無断での再配布禁止 |
-| Springin' Sound Stock | BGM（`music/`） | 配布元の条件にしたがう |
-| `assets-src/` | 素材の元ファイル | [assets-src/README.md](assets-src/README.md) |
-
-コードのライセンスはまだ決めていない。公開する時は、素材それぞれの条件をもう一度確かめる。
+配ってはいけない素材（Tiny Swords、梅干雑メモなど）が入っているため、このリポジトリは非公開です。素材ごとの作者と条件は [docs/develop.md](docs/develop.md#素材とライセンス) にあります。
