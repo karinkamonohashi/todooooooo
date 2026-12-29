@@ -522,10 +522,10 @@ function drawUIInner(o, c, alpha) {
       for (let y = dy; y < dy + dh; y += ch) for (let x = dx; x < dx + dw; x += cw) { const w2 = Math.min(cw, dx + dw - x), h2 = Math.min(ch, dy + dh - y); ctx.drawImage(im, sx + ox, sy + oy, w2, h2, x, y, w2, h2); }
     }));
     if (c.bar) { const v = Math.max(0, Math.min(100, o.val ?? 60)) / 100, x0 = b.x + c.bar.x0, x1 = b.x + W - c.bar.x1, fy = b.y + (c.bar.y / 64) * H, fh = (c.bar.h / 64) * H; if (v > 0) ctx.drawImage(IMG[c.bar.src], c.bar.ox || 0, (c.bar.oy || 0) + c.bar.y, 64, c.bar.h, x0, fy, (x1 - x0) * v, fh); }
-  } else if (!c.virtual) { const a = c.anims.idle; ctx.drawImage(IMG[a.src], a.ox || 0, a.oy || 0, c.fw, c.fh, b.x, b.y, b.w, b.h); }
+  } else if (!c.virtual && o.mul) ctx.drawImage(tinted(c.anims.idle.src, c.anims.idle.ox || 0, c.anims.idle.oy || 0, c.fw, c.fh, o.mul), b.x, b.y, b.w, b.h);
+  else if (!c.virtual) { const a = c.anims.idle; ctx.drawImage(IMG[a.src], a.ox || 0, a.oy || 0, c.fw, c.fh, b.x, b.y, b.w, b.h); }
   if (o.dim) { ctx.fillStyle = o.dim; ctx.fillRect(b.x, b.y, b.w, b.h); }
   if (o.book) drawBook(b, o.book);
-  if (o.frame) drawFrame(b, o.frame);
   if (o.hl) { ctx.fillStyle = o.hl; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, 18) : ctx.rect(b.x, b.y, b.w, b.h); ctx.fill(); }
   if (c.virtual && mode === 'place' && o === sel) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.setLineDash([4, 4]); ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); }
   ctx.restore();
@@ -537,23 +537,25 @@ function drawUIInner(o, c, alpha) {
     const thick = APPMODE && APPMODE.boldUme && fam === 'umeboshi' && !/[★☆━◆◇]|- -/.test(o.text); // ★や区切りの線は太くしない // うめぼしは線が細いので、同じ色の細い線を重ねて少し太く
     if (thick) { ctx.lineJoin = 'round'; ctx.lineWidth = size * 0.03; ctx.strokeStyle = ctx.fillStyle; }
     for (const ln of lines) { const mw = Math.max(10, b.w - pad * (o.ta === 'left' ? 1 : 2)); if (thick) ctx.strokeText(ln, tx, ty, mw);
-      if (APPMODE && APPMODE.starHard && /^★{6,8}☆{0,2}$/.test(ln)) { // 難しいほうの★（6つ目から）は、色を変える：同じ行を、境目で左右に分けて2回塗る
-        const w = Math.min(ctx.measureText(ln).width, mw), x0 = ctx.textAlign === 'center' ? tx - w / 2 : tx, cut = x0 + (w * 5) / 8, n = ln.lastIndexOf('★') + 1, end = x0 + (w * n) / 8, base = ctx.fillStyle, H = b.h + 200;
-        [[x0 - 50, cut, base], [cut, end, APPMODE.starHard], [end, x0 + w + 50, base]].forEach(([l, r, col]) => { ctx.save(); ctx.beginPath(); ctx.rect(l, ty - H / 2, r - l, H); ctx.clip(); ctx.fillStyle = col; ctx.fillText(ln, tx, ty, mw); ctx.restore(); });
+      const G = APPMODE && APPMODE.starGold;
+      if (G && (o.gold || /^★{6,8}☆{0,2}$/.test(ln))) { // 難しいクエスト（★6から）は、列まるごと、ふちのついた金の★。残りの☆はうすい茶色
+        const w = Math.min(ctx.measureText(ln).width, mw), x0 = ctx.textAlign === 'center' ? tx - w / 2 : tx, n = ln.lastIndexOf('★') + 1, end = x0 + (w * n) / ln.length, lw = Math.max(3, Math.round(size * 0.11)), H = b.h + 200;
+        const side = (l, r, f) => { if (r <= l) return; ctx.save(); ctx.beginPath(); ctx.rect(l, ty - H / 2, r - l, H); ctx.clip(); f(); ctx.restore(); };
+        side(x0 - 50, n === ln.length ? end + 50 : end, () => { ctx.lineJoin = 'round'; ctx.lineWidth = lw; ctx.strokeStyle = G.edge; ctx.strokeText(ln, tx, ty, mw); ctx.fillStyle = G.fill; ctx.fillText(ln, tx, ty, mw); });
+        side(end, x0 + w + 50, () => { if (n === ln.length) return; ctx.fillStyle = G.rest; ctx.fillText(ln, tx, ty, mw); });
       } else ctx.fillText(ln, tx, ty, mw);
       if (o.strike) { const w = Math.min(mw, ctx.measureText(ln).width), h = Math.max(2, Math.round(size / 9)); ctx.fillRect(o.ta === 'left' ? tx - 4 : tx - w / 2 - 4, Math.round(ty - h / 2), w + 8, h); } // 終わったものの横線
       ty += lh; }
     ctx.restore();
   }
 }
-// ドット絵の枠（4つで1ドット。かどは1つ落とす）。f：{ c: 色, t: 太さのドット数, dash: 切れ目を入れる }
-function drawFrame(b, f) {
-  const u = 4, X = Math.round(b.x), Y = Math.round(b.y), n = Math.round(b.w / u), m = Math.round(b.h / u), t = f.t || 1; ctx.fillStyle = f.c;
-  const gap = (i, len) => { const k = Math.min(i, len - 1 - i), g = Math.floor(len / 4); return f.dash && k >= g && k < g + 2; }; // 1辺を3つに切る（かどは残す）
-  for (let j = 0; j < m; j++) for (let i = 0; i < n; i++) {
-    const dx = Math.min(i, n - 1 - i), dy = Math.min(j, m - 1 - j), d = Math.min(dx, dy); if (dx + dy === 0) continue;
-    if (d < t ? !gap(dy <= dx ? i : j, dy <= dx ? n : m) : dx === t && dy === t) ctx.fillRect(X + i * u, Y + j * u, u, u);
-  }
+// 素材の色だけを変えた絵（形とざらつきはそのまま）。一度作ったらとっておく
+const TINTED = new Map();
+function tinted(src, x, y, w, h, col) {
+  const key = [src, x, y, col].join(); if (TINTED.has(key)) return TINTED.get(key);
+  const cv2 = document.createElement('canvas'); cv2.width = w; cv2.height = h; const g = cv2.getContext('2d'); g.drawImage(IMG[src], x, y, w, h, 0, 0, w, h);
+  g.globalCompositeOperation = 'multiply'; g.fillStyle = col; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-in'; g.drawImage(IMG[src], x, y, w, h, 0, 0, w, h);
+  TINTED.set(key, cv2); return cv2;
 }
 // 見開きの本（パソコンの日誌）：素材に無いので、同じ粗さ（4つで1ドット）のドット絵で描く
 function drawBook(b) {
