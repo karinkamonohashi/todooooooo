@@ -651,7 +651,7 @@ function buildHome() {
   if (d) o.splice(o.indexOf(dlg) + 1, 0, setOn(TXT(dlg.x + 104, dlg.y + 12, dlg.w - 150, dlg.h - 24, fold(d.t, DLG_CH), { ts: DLG_TS, tc: dlg.tc || '#f3e7c4', font: dlg.font || 'umeboshi', uid: 'dlgT', hand: 1 }), 'talk')); setOn(dlg, 'talk');
   const av = byU(o, 'ebdx93h'); if (av) { av.id = FACE[d.f] || FACE.normal; setOn(av, 'talk'); }
   st.wkOff = 0; if (st.tab === 'later') st.tab = 'today'; // かばんから出たら、掲示板はいつもの「受注中」
-  byU(o, 'zsukbrw').text = `${st.days.length}日目`; delete byU(o, 'zsukbrw').fx; // ふわふわさせない
+  byU(o, 'zsukbrw').ts = 38; byU(o, 'zsukbrw').x += 8; byU(o, 'zsukbrw').text = `${+st.today.slice(5, 7)}月${+st.today.slice(8)}日（${WD[parse(st.today).getDay()]}）`; delete byU(o, 'zsukbrw').fx; // きょうの日付（ふわふわさせない）
   // 下のボタン：クエスト・日誌・ショップ（文字も入れる）
   [['q53b7gt', '2b19cc6', '掲示板', 'クエスト'], ['drr6lw6', 'rf4189u', '冒険日誌', '日誌'], ['jkuuejg', 'lb1oynx', 'ショップ', 'ショップ']].forEach(([b, ic, page, label], i) => {
     setOn(byU(o, b), 'go', page); const icon = byU(o, ic); icon.y = 1440; setOn(icon, 'go', page);
