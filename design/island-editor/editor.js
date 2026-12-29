@@ -14,7 +14,7 @@ const AN = { idle: '待機', run: '走る', eat: '草を食べる', bounce: 'は
 const TOOLS = { axe: '斧', gold: '金', hammer: 'ハンマー', knife: 'ナイフ', meat: '肉', pickaxe: 'つるはし', wood: 'まき' };
 const DIRS = { right: '右', up: '上', down: '下', upright: '右上', downright: '右下' };
 const anName = (k) => AN[k] || k.replace(/^(idle|run|work|attack|guard|shoot)_(\w+?)(2?)$/, (m, a, b, two) => `${{ idle: '待機', run: '走る', work: '作業', attack: '攻撃', guard: '守る', shoot: '射る' }[a]}・${TOOLS[b] || DIRS[b] || b}${two ? '2' : ''}`);
-const cv = $('cv'), ctx = cv.getContext('2d');
+const cv = $('cv'); let ctx = cv.getContext('2d'); // let：まとめて薄くする時だけ、別の紙に描く（beginRun）
 
 /* ---------- 状態 ---------- */
 let CAT = [], IMG = {};
@@ -544,7 +544,7 @@ function drawUIInner(o, c, alpha) {
         const full = (col) => () => { ctx.lineJoin = 'round'; ctx.lineWidth = Math.max(3, Math.round(size * 0.11)); ctx.strokeStyle = G.edge; ctx.strokeText(ln, tx, ty, mw); ctx.fillStyle = col; ctx.fillText(ln, tx, ty, mw); };
         side(0, Math.min(n, k5), full(G.fill)); side(k5, n, full(G.hard)); side(n, N, () => { ctx.fillStyle = G.rest; ctx.fillText(ln, tx, ty, mw); });
       } else ctx.fillText(ln, tx, ty, mw);
-      if (o.strike) { const w = Math.min(mw, ctx.measureText(ln).width), h = Math.max(2, Math.round(size / 9)); ctx.fillRect(o.ta === 'left' ? tx - 4 : tx - w / 2 - 4, Math.round(ty - h / 2), w + 8, h); } // 終わったものの横線
+      if (o.strike) { const w = Math.min(mw, ctx.measureText(ln).width), h = Math.max(2, Math.round(size / 9)), W = Math.round(((w + 8) * (o.strike === true ? 1 : o.strike)) / 2) * 2; if (W > 0) ctx.fillRect(o.ta === 'left' ? tx - 4 : tx - w / 2 - 4, Math.round(ty - h / 2), W, h); } // 終わったものの横線（0～1：引いているとちゅう）
       ty += lh; }
     ctx.restore();
   }
@@ -585,6 +585,18 @@ function drawSprite(src, a, f, x, y, c, flip, alpha, k = 1) {
   else ctx.drawImage(im, sx, sy, c.fw, c.fh, x, y, c.fw * k, c.fh * k);
   ctx.restore();
 }
+// アプリの動き：同じ o.g の物を「1枚の絵」にして、ずらす・薄くする（1つずつ薄くすると、重なった絵と字が透けてバラバラに見える）
+let offCv = null, RUN = null;
+function beginRun(g, st) {
+  const m = ctx.getTransform(), dx = Math.round((st.dx || 0) / 2) * 2, dy = Math.round((st.dy || 0) / 2) * 2, a = st.alpha ?? 1; RUN = { g, main: ctx, a, dx: dx * m.a, dy: dy * m.d };
+  if (a >= 1) { ctx.save(); ctx.translate(dx, dy); return; }
+  offCv = offCv || document.createElement('canvas'); if (offCv.width !== cv.width || offCv.height !== cv.height) { offCv.width = cv.width; offCv.height = cv.height; }
+  const x = offCv.getContext('2d'); x.setTransform(1, 0, 0, 1, 0, 0); x.clearRect(0, 0, offCv.width, offCv.height); x.save(); x.setTransform(m); x.imageSmoothingEnabled = false; ctx = x;
+}
+function endRun() {
+  if (!RUN) return; const R = RUN; RUN = null; ctx.restore(); if (R.a >= 1) return;
+  ctx = R.main; if (R.a <= 0) return; ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = R.a; ctx.drawImage(offCv, Math.round(R.dx), Math.round(R.dy)); ctx.restore();
+}
 function loop(now) {
   const dt = Math.min(0.1, (now - last) / 1000); last = now; foamT += dt;
   ctx.imageSmoothingEnabled = false;
@@ -616,8 +628,9 @@ function loop(now) {
   items.sort((a, b) => a.st - b.st || a.L - b.L || a.key - b.key);
   const tm = S.time === 'auto' ? timeNow() : S.time || 'day', lights = [];
   let tinted = tm === 'day', clouded = !(mode === 'play' && APPMODE && APPMODE.clouds && APPMODE.clouds(S.name));
+  const GS = mode === 'play' && APPMODE && APPMODE.groups ? APPMODE.groups() : null;
   for (const it of items) {
-    const c = it.c;
+    const c = it.c, g = (GS && it.o && c.kind === 'ui' && GS[it.o.g] && it.o.g) || null; if (RUN && RUN.g !== g) endRun(); if (g && !RUN) beginRun(g, GS[g]);
     if (!clouded && (c.kind === 'ui' || (isScreen() && it.st > 0))) { drawClouds(dt, C, K0); clouded = true; } // 雲：島の物の上、UI の下（時間帯の色もかかる）
     if (!tinted && (c.kind === 'ui' || (isScreen() && it.st > 0))) { applyTime(tm, lights); tinted = true; }
     if (!tinted && it.o && !it.o.ghost && /^(fire|gob-torch|goldmine-active)/.test(it.o.id)) lights.push(it);
@@ -644,9 +657,11 @@ function loop(now) {
     if (o.role && (mode === 'play' || o === sel) && !isScreen()) label(ROLE_TXT[o.role], r.px, y + c.top * K - 6);
     ctx.restore();
   }
+  endRun();
   if (!clouded) drawClouds(dt, C, K0);
   if (!tinted) applyTime(tm, lights);
   ctx.restore(); // スクロールここまで
+  { const v = mode === 'play' && APPMODE && APPMODE.veil && APPMODE.veil(); if (v) { const k = Math.max(cv.width / v.img.width, cv.height / v.img.height); ctx.save(); ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.globalAlpha = v.a; ctx.drawImage(v.img, (cv.width - v.img.width * k) / 2, (cv.height - v.img.height * k) / 2, v.img.width * k, v.img.height * k); ctx.restore(); } } // 前の画面の絵を上に重ねて、薄くしていく
   if (isScreen() && mode !== 'play' && screensOf() > 1) { const H = devOf(S).h; ctx.save(); ctx.strokeStyle = 'rgba(255,255,255,.75)'; ctx.setLineDash([16, 10]); ctx.lineWidth = 3; ctx.font = '800 24px "M PLUS Rounded 1c"'; ctx.fillStyle = 'rgba(255,255,255,.9)';
     for (let n = 1; n * H < cv.height; n++) { ctx.beginPath(); ctx.moveTo(0, n * H); ctx.lineTo(cv.width, n * H); ctx.stroke(); ctx.fillText(`↑ ${n}画面目ここまで（ここから下はスクロール）`, 16, n * H - 12); } ctx.restore(); }
   if (mode === 'place' && selection().length > 1) { const B = groupBase(selection()), g = B.box; ctx.save(); ctx.strokeStyle = 'rgba(255,207,61,.9)'; ctx.lineWidth = 2; ctx.setLineDash([3, 6]); ctx.strokeRect(g.x0 - 6, g.y0 - 6, g.x1 - g.x0 + 12, g.y1 - g.y0 + 12); ctx.setLineDash([]); ctx.fillStyle = '#ffcf3d'; ctx.strokeStyle = '#3b3346'; ctx.fillRect(g.x1 - 6, g.y1 - 6, 24, 24); ctx.strokeRect(g.x1 - 6, g.y1 - 6, 24, 24); ctx.restore(); }

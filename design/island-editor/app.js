@@ -628,7 +628,7 @@ function homeQuests() {
   show.forEach((r, i) => { const ry = Y0 + i * RH, done = !!r.lg, a = done ? 0.45 : 1, tap = (z) => (done ? z : setOn(z, 'card', r.id)), box = (z) => (done && !undoOf(r.lg.id) ? z : setOn(z, 'check', r.id));
     if (i) o.push(TXT(L0, ry - 1, R0 - L0, 2, ' ', { dim: 'rgba(122,100,80,.22)', uid: 'hqL' + i }));
     o.push(box(TXT(x + 14, ry, CK, RH, ' ', { uid: 'hqB' + i })), tap(TXT(x + 14 + CK, ry, w - 28 - CK, RH, ' ', { uid: 'hqR' + i })));
-    o.push(box(done ? mk('ui-tbtn-square-blue', L0 - 2, ry + 12, { text: '✓', ts: 40, tc: '#fff', pad: 0, uid: 'hqC' + i }) : mk('ui-check-off', L0 - 2, ry + 12, { uid: 'hqE' + i }))); // 空の箱は、済みの箱と同じ形を紙の色にしたもの（ts/check.png）
+    o.push(...(done ? [mk('ui-check-off', L0 - 2, ry + 12, { uid: 'hqE' + i })] : []), box(done ? mk('ui-tbtn-square-blue', L0 - 2, ry + 12, { text: '✓', ts: 40, tc: '#fff', pad: 0, uid: 'hqC' + i }) : mk('ui-check-off', L0 - 2, ry + 12, { uid: 'hqE' + i }))); // 空の箱は、済みの箱と同じ形を紙の色にしたもの（ts/check.png）
     o.push(tap(TXT(TX, ry + 17, TW, 54, wrap(r.title || r.q.title, TW / 28, 1), { st: 'body', ts: 28, ta: 'left', pad: 0, alpha: a, strike: done, uid: 'hqN' + i })));
     o.push(tap(TXT(R0 - DW, ry + 17, DW, 54, ribbonOf(r.q), { st: 'small', ts: 24, pad: 0, alpha: a, tc: isDark(r.q) ? '#b83a2e' : '#7a6450', uid: 'hqD' + i }))); });
   if (more) o.push(setOn(TXT(L0, Y0 + show.length * RH + 2, R0 - L0, 54, `ほか${more}枚`, { st: 'small', ts: 26, ta: 'left', pad: 0, uid: 'hqM' }), 'go', '掲示板'));
@@ -639,10 +639,10 @@ function checkQuest(id) {
   if (rollover()) return refresh(); const T = performance.now(); if (T - hqT0 < 400) return; hqT0 = T;
   const r = hqRows().find((x) => x.id === id); if (!r) return; const i = hqOrd.ids.filter((k) => hqRows().some((x) => x.id === k)).indexOf(id);
   clearTimeout(bubT); BUB = [];
-  if (r.lg) { undoClear(r.lg.id); return refresh(); }
-  const c = { qid: id, title: r.q.title, genre: r.q.genre }; settle(c, r.q.star); save(); refresh();
-  anim('hqC' + i, { sc: [0.6, 1] }, 180); ['hqN', 'hqD'].forEach((u) => anim(u + i, { alpha: [1, 0.45] }, 180));
-  if (c.loot) bubble(lootLine(c), 'smile', 2400, 1130 + VHT() - PH);
+  if (r.lg) { undoClear(r.lg.id); refresh(); if (!calm()) ['hqN', 'hqD'].forEach((u) => anim(u + i, { alpha: [0.45, 1] }, 120)); return; } // 取り消しは、すぐに
+  const c = { qid: id, title: r.q.title, genre: r.q.genre }; settle(c, r.q.star); save(); if (!calm()) hush = performance.now() + 530; refresh();
+  strikeRow(id);
+  setTimeout(() => { if (E.S.name !== 'ホーム' || OV.length || homeOpen) return; if (c.loot) bubble(lootLine(c), 'smile', 2400, 1130 + VHT() - PH); else refresh(); }, calm() ? 0 : 540);
 }
 function buildHome() {
   let o = from('ホーム'); const d = homeOpen ? homeLines[Math.min(homeI, homeLines.length - 1)] : null;
@@ -674,7 +674,7 @@ function buildHome() {
     o = o.filter((x) => x !== pawn); setOn(house, 'house');
   } else if (pawn) {
     const x = lifeCur();
-    const news = (st.cleared || []).length || st.inbox.length; // 話したいことがある（クエストのこと・お知らせ）→ 赤い「!」。タップすると話す
+    const news = performance.now() > hush && ((st.cleared || []).length || st.inbox.length); // 話したいことがある（クエストのこと・お知らせ）→ 赤い「!」。タップすると話す
     if (x && x.where === 'home') { // 家の中：島にはいない。家をタップすると声だけ
       o = o.filter((y) => y !== pawn); setOn(house, 'house');
       if (news) { const hb = E.box(house); o.push(...talkBub(hb.x + hb.w * 0.8, hb.y + hb.h * 0.3, 'house')); }
@@ -1322,17 +1322,18 @@ const memoLines = (t, n) => fold(t, n, 10, true).split('\n');
 /* ================= 動き（小さく・おだやかに） ================= */
 const ANIMS = [];
 const ease = (t) => 1 - Math.pow(1 - t, 3);
-function anim(uid, props, dur, delay = 0) { const a = { uid, props, dur, t0: performance.now() + delay }; ANIMS.push(a); return a; }
+const inOut = (t) => (t < 0.5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2), fall = (t) => t * t;
+function anim(uid, props, dur, delay = 0, how = ease) { const a = { uid, props, dur, how, t0: performance.now() + delay }; ANIMS.push(a); return a; }
 const pulse = (uid) => anim(uid, { sc: [1.06, 1] }, 220); // 変わったところを、そっと知らせる
 function stepAnims(now) {
   const map = new Map(E.S.objs.map((o) => [o.uid, o]));
   for (let i = ANIMS.length - 1; i >= 0; i--) {
-    const a = ANIMS[i], o = map.get(a.uid), t = Math.max(0, Math.min(1, (now - a.t0) / a.dur)), k = ease(t);
+    const a = ANIMS[i], o = map.get(a.uid), t = Math.max(0, Math.min(1, (now - a.t0) / a.dur)), k = a.how(t);
     if (o) for (const [p, [f, to]] of Object.entries(a.props)) o[p] = f + (to - f) * k;
     if (t >= 1) ANIMS.splice(i, 1);
   }
 }
-function applyAnims(now) { stepAnims(now); requestAnimationFrame(applyAnims); }
+function applyAnims(now) { stepAnims(now); stepFx(now); requestAnimationFrame(applyAnims); }
 
 /* ================= 画面を作りなおす ================= */
 const BUILD = { 'ホーム': buildHome, '掲示板': buildBoard, 'クエストの紙': buildPaper, 'クエストクリア': buildClear, 'クエストを書く': buildWrite, '冒険日誌': buildJournal, 'ショップ': buildShop, 'メモ帳': buildNotes };
@@ -1373,7 +1374,7 @@ function arrowFix(objs) {
   });
 }
 function refresh() {
-  const n = E.S.name, objs = (BUILD[n] ? BUILD[n]() : from(n)).concat(BUB, OV, NOTE);
+  const n = E.S.name, objs = (BUILD[n] ? buildAs(FX && FX.show, BUILD[n]) : from(n)).concat(BUB, OV, NOTE);
   if (FLOAT.includes(n) && shot) objs.unshift(mk('ui-text', -4000, -400, { w: 8780, h: 9000, uid: 'outTap', on: pe && n === 'クエストの紙' ? 'noop' : 'closeFloat' })); // 外側を押したら、もとの画面へ（編集中は、書きかけが消えないように閉じない）
   else if (WOOD_PAGES[n]) { const P = E.PAGES.find((p) => p.name === n), H = ((P.screens && P.screens.phone) || 1) * PH; objs.unshift(...woodBG(H, WOOD_PAGES[n])); } // ただのこげ茶の背景をやめて、木の板のマス
   objs.forEach(typeScale);
@@ -1381,10 +1382,60 @@ function refresh() {
   // 動きの途中の値を引きつぐ
   const old = new Map(E.S.objs.map((o) => [o.uid, o]));
   ANIMS.forEach((a) => { const o = objs.find((x) => x.uid === a.uid), p = old.get(a.uid); if (o && p) Object.keys(a.props).forEach((k) => (o[k] = p[k])); });
-  arrowFix(objs);
+  arrowFix(objs); if (FX && FX.mark) FX.mark(objs);
   lastVh = VHT(); lastW = E.cv.width;
   E.S.objs = objs; E.fixPage(E.S); E.scroll = E.scroll; stepAnims(performance.now()); // 出てくる物は、最初の1こまから動きのはじめの形で（一瞬ぜんぶ見えてから消えるチカチカを防ぐ）
   save();
+}
+function buildAs(old, build) { if (!old) return build(); const now = st; st = old; try { return build(); } finally { st = now; } }
+
+/* ================= クリアの動き =================
+   中身（記録・保存）は押した瞬間に済ませて、ここは見た目だけ。
+   紙を閉じる → 一拍おく → 1つだけ変わる（ホーム：横線を引く／掲示板：紙が外れて消え、残りがすき間をつめる）。長くても1秒 */
+let hush = 0; // この時刻までは、相棒の「!」を出さない（クリアの線を引いている間に目を取られないように）
+let FX = null; // { t0, steps: [[ms, すること]], G: { まとまりの名前: { dx, dy, alpha } }, tick, mark, show（並べるのに使う、クリアする前の記録）, veil }
+const calm = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+const span = (t, a, len, f, to, how = ease) => f + (to - f) * how(Math.max(0, Math.min(1, (t - a) / len)));
+function stepFx(now) { const fx = FX; if (!fx) return; const t = now - fx.t0; while (FX === fx && fx.steps.length && t >= fx.steps[0][0]) fx.steps.shift()[1](); if (FX === fx && fx.tick) fx.tick(t); }
+function endFx() { const fx = FX; if (!fx) return; while (FX === fx && fx.steps.length) fx.steps.shift()[1](); FX = null; hush = 0; refresh(); } // とちゅうで別の所を押した：すぐ終わりの形に
+const tagOf = (o) => (/-/.test(o.uid) && o.on === 'card' ? o.arg : null);
+// 掲示板の紙を、1枚ずつのまとまりにする（パソコンの「毎週」は、受注中と予定の両方に同じ紙が出るので、何枚目かも見る）
+function cardsOf(objs) { const m = new Map(), seen = {}; let k = ''; objs.forEach((o) => { const id = tagOf(o); if (!id) return; if (o.uid === '16ouz6a-' + id) { seen[id] = (seen[id] || 0) + 1; k = id + '#' + seen[id]; m.set(k, { id, x: o.x, y: o.y, list: [] }); } if (m.has(k)) m.get(k).list.push(o); }); return m; }
+function clearFx(id, last) {
+  const slow = !calm(), back = (shotOf && shotOf.name) || (fromHome ? 'ホーム' : '掲示板'), D = shot ? (slow ? 160 : 120) : -16, V = shot ? D : slow ? 220 : 120 /* スマホは、紙だけを先に消すと何もない板がはさまってチカッとするので、もどり先へ直接とけるように */, fx = { t0: performance.now(), steps: [], G: { sheet: { alpha: 1 } }, show: null, veil: null };
+  const shot0 = shot, O = shot ? 0 : -120, bg = (o) => /^wbg/.test(o.uid) || o.uid === 'outTap';
+  fx.mark = (objs) => objs.forEach((o) => { if (!bg(o)) o.g = 'sheet'; }); fx.tick = shot ? (t) => (fx.G.sheet.alpha = span(t, 0, D - 16, 1, 0, inOut)) : null;
+  const open = () => { // 紙が消えた画面を写しとり、もどった画面の上で薄くしていく
+    const c = document.createElement('canvas'); c.width = E.cv.width; c.height = E.cv.height; c.getContext('2d').drawImage(E.cv, 0, 0); fx.G = {}; fx.mark = null; if (!slow) fx.show = null;
+    fx.veil = { img: c, a: 1 }; fx.tick = (t) => { fx.veil && (fx.veil.a = span(t, D + 16, V, 1, 0, shot0 ? ease : inOut)); }; closeFloat(); };
+  const done = () => { FX = null; refresh(); say(last, 'smile', 2400); };
+  fx.steps.push([D + 16, open], [D + 16 + V, () => (fx.veil = null)]);
+  if (!slow) fx.steps.push([D + V + 20, done]);
+  else if (back === 'ホーム') fx.steps.push([330 + O, () => { if (!E.S.objs.some((o) => /^hqR/.test(o.uid) && o.arg === id)) done(); }], [440 + O, () => { FX = null; refresh(); strikeRow(id); setTimeout(() => { if (E.S.name === 'ホーム' && !OV.length && !homeOpen) say(last, 'smile', 2400); }, 600); }]);
+  else {
+    let gone = [], hs = null;
+    const setGone = (objs) => { gone = objs.filter((o) => tagOf(o) === id); gone.forEach((o) => (o.g = 'gone')); };
+    fx.steps.push([440 + O, () => { setGone(E.S.objs); fx.mark = setGone; fx.G = { gone: { dy: 0, alpha: 1 } };
+      fx.tick = (t) => { gone.forEach((o) => { if (/^(cxcncih|ay0gwy1)-/.test(o.uid)) o.alpha = span(t, 440 + O, 80, 1, 0); }); fx.G.gone.dy = span(t, 500 + O, 220, 0, 24, fall); fx.G.gone.alpha = span(t, 580 + O, 150, 1, 0, fall); }; }],
+    [740 + O, () => { // 紙がなくなった形に並べなおして、残りの紙を前の場所から動かす
+      const was = cardsOf(E.S.objs), had = new Set(E.S.objs.map((o) => o.uid + o.id + (o.text || ''))), page = E.PAGES.find((p) => p.name === '掲示板'), scr = page.screens; hs = new Map(E.S.objs.filter((o) => /^lajova2/.test(o.uid)).map((o) => [o.uid, o.h])); was.forEach((c, k) => c.id === id && was.delete(k));
+      fx.show = null; const G = (fx.G = {}), y0 = E.scroll; let moves = [], end = 0; // end：紙が減ったあとに、いちばん下までスクロールした位置
+      fx.mark = (objs) => { objs.forEach((o) => { if (hs.has(o.uid)) o.h = Math.max(o.h, hs.get(o.uid)); }); end = Math.max(0, ((page.screens && page.screens.phone) || 1) * PH - VHT()); page.screens = scr; // 板の高さは、動き終わってから変える
+        moves = []; const under = [], now = cardsOf(objs), at = (c) => c.x + ',' + c.y, from = new Set(), to = new Set(), hop = [];
+        now.forEach((c, k) => { const w = was.get(k); if (!w || at(w) === at(c)) return; const g = 'c' + k; c.list.forEach((o) => (o.g = g)); if (w.x !== c.x && w.y !== c.y) return hop.push([c, w, g]); from.add(at(w)); to.add(at(c)); moves.push({ g, line: 1, dx: w.x - c.x, dy: w.y - c.y }); G[g] = { dx: w.x - c.x, dy: w.y - c.y }; });
+        // 段をまたぐ紙は、ななめに飛ばさない。すべる紙の下に、前の場所と新しい場所の両方へ置く（前のは隠れ、新しいのは現れる）。上をすべる紙がない所だけ、薄くして入れかえる
+        hop.forEach(([c, w, g]) => { const hid = to.has(at(w)), shown = from.has(at(c)); G['old' + g] = { alpha: 1 }; G[g] = { alpha: shown ? 1 : 0 }; moves.push({ g, hid, shown }); under.push(...w.list.map((o) => ({ ...o, uid: 'gh-' + o.uid, g: 'old' + g, on: 'noop' })), ...c.list); });
+        objs.forEach((o) => { if (!o.g && !tagOf(o) && !had.has(o.uid + o.id + (o.text || ''))) { o.g = 'new'; G.new = G.new || { alpha: 0 }; } });
+        if (under.length) { const set = new Set(under), i = objs.findIndex((o) => tagOf(o)), rest = objs.filter((o) => !set.has(o)); rest.splice(i, 0, ...under); objs.splice(0, objs.length, ...rest); } };
+      fx.tick = (t) => { if (y0 > end) E.scroll = Math.round(span(t, 740 + O, 240, y0, end, inOut)); moves.forEach((m) => { if (m.line) { G[m.g].dx = span(t, 740 + O, 240, m.dx, 0, inOut); G[m.g].dy = span(t, 740 + O, 240, m.dy, 0, inOut); } else { if (!m.hid) G['old' + m.g].alpha = span(t, 740 + O, 120, 1, 0); if (!m.shown) G[m.g].alpha = span(t, 860 + O, 120, 0, 1); } }); if (G.new) G.new.alpha = span(t, 740 + O, 200, 0, 1); };
+      refresh(); }], [990 + O, done]);
+  }
+  return fx;
+}
+// ホームのリスト：✓ → 横線を左から右へ → 行がうすくなる
+function strikeRow(id) {
+  const row = E.S.objs.find((o) => /^hqR/.test(o.uid) && o.arg === id) || null, i = row ? row.uid.slice(3) : hqOrd && hqOrd.ids.filter((k) => hqRows().some((x) => x.id === k)).indexOf(id); if (calm() || i == null || i < 0) return;
+  anim('hqC' + i, { alpha: [0, 1] }, 100); anim('hqN' + i, { strike: [0, 1] }, 260, 60, inOut); ['hqN', 'hqD'].forEach((u) => anim(u + i, { alpha: [1, 0.45] }, 180, 340)); stepAnims(performance.now());
 }
 // 字の読みこみ待ち：開いた直後に「ちがう字 → いつもの字」と切りかわって見えないよう、
 // 使う字をぜんぶ先に読みこんでから画面を出す（最長2.5秒。こえたらそのまま出す）
@@ -1412,11 +1463,11 @@ function blurShot() {
 }
 function go(name, opts = {}) {
   const from = E.S && E.S.name, open = FLOAT.includes(name) && from !== name;
-  if (open) { shot = null; if (wide() && ['ホーム', '掲示板'].includes(from)) try { shot = blurShot(); shotOf = { name: from, scroll: E.scroll }; } catch (e) { shot = null; } } else if (!FLOAT.includes(name)) shot = null;
+  if (open) { shot = null; shotOf = ['ホーム', '掲示板'].includes(from) ? { name: from, scroll: E.scroll } : null; if (wide() && shotOf) try { shot = blurShot(); } catch (e) { shot = null; } } else if (!FLOAT.includes(name)) shot = null;
   goPage(name, opts);
   if (open && shot && name === '冒険日誌') { const y = E.scroll + VHT() / 2; E.S.objs.forEach((o) => { if (o.uid !== 'outTap') { o.zx = 390; o.zy = y; anim(o.uid, { zs: [0.94, 1] }, 180); } }); }
 }
-function closeFloat() { const b = shotOf; if (shot && b) go(b.name, { scroll: b.scroll }); else go(fromHome ? 'ホーム' : '掲示板'); }
+function closeFloat() { const b = shotOf; if (b) go(b.name, { scroll: b.scroll }); else go(fromHome ? 'ホーム' : '掲示板'); }
 function goPage(name, opts = {}) { hideInput(); OV = []; BUB = []; clearTimeout(bubT); hqOrd = null; E.go(name); refresh(); if (opts.scroll) E.scroll = opts.scroll; } 
 
 /* ================= 押したとき ================= */
@@ -1446,18 +1497,12 @@ function talk(_, o) {
 }
 function houseTalk() { if (homeOpen) return talkStep(); openTalk(resting() ? [homeAwayLine()] : nextLines()); refresh(); } // おやすみの日／家の中で何かしている時間
 function gobTalk() { if (homeOpen) return talkStep(); const v = visitNow(); if (v) openTalk(visitLines(v)); refresh(); }
-let clearing = false;
 function clearQuest() {
-  const q = st.quests.find((x) => x.id === cur); if (!q) return;
-  // 紙がふわっと消える → 開いた画面にもどる。おみやげだけ、相棒が小さく教える（クリアの画面もハンコも出さない。相棒の話は、つぎに島にもどったとき）
-  if (clearing) return; clearing = true; // 消えるあいだの連打は1回だけ
-  E.S.objs.forEach((o) => !o.fix && anim(o.uid, { alpha: [1, 0] }, 260));
-  setTimeout(() => {
-    clearing = false;
-    clr = { qid: q.id, title: q.title, genre: q.genre, star: q.star, chosen: false }; feel(q.star); // 書いたときの★のまま
-    const lt = lootLine(clr) || 'おつかれさま。';
-    closeFloat(); say(lt, 'smile', 2400); // 開いた画面（ホームか掲示板）へ
-  }, 280);
+  const q = st.quests.find((x) => x.id === cur); if (!q || FX) return; // 消えるあいだの連打は1回だけ
+  // おみやげだけ、相棒が小さく教える（クリアの画面もハンコも出さない。相棒の話は、つぎに島にもどったとき）
+  const old = { ...st, quests: st.quests.map((x) => ({ ...x })), log: st.log.slice(), cleared: (st.cleared || []).slice(), undo: (st.undo || []).slice() };
+  clr = { qid: q.id, title: q.title, genre: q.genre, star: q.star, chosen: false }; settle(clr, q.star); save(); // 書いたときの★のまま
+  hush = performance.now() + (calm() ? 0 : 900); FX = clearFx(q.id, lootLine(clr) || 'おつかれさま。'); FX.show = old; FX.mark(E.S.objs);
 }
 const lootLine = (c) => (c.loot ? `${RES[c.loot.r].name}を${c.loot.n > 1 ? c.loot.n + 'こ' : ''}ひろったよ。` : '');
 const REST_DONE = ['ボクも寝てた。', 'おかえり。', 'お茶、いれるとこ。'];
@@ -1564,7 +1609,7 @@ const ACT = {
   gold() { const r = pick(RKEYS), n = 2 + Math.floor(Math.random() * 2); st.res[r] += n; st.gold = addDays(st.today, 2 + Math.floor(Math.random() * 3)); save(); openTalk(resting() ? [L(`（光る石から、${RES[r].name}が${n}つ出てきた）`, 'calm')] : [L(`あ、光ってる石！\n${RES[r].name}が${n}つとれたよ。`, 'wow'), L('また何日かしたら、\n見つかるかも。', 'smile')]); refresh(); },
   tab(k) { st.tab = k; st.wkOff = 0; E.scroll = 0; refresh(); },
   wkMove(d) { st.wkOff = d ? (st.wkOff || 0) + d : 0; refresh(); },
-  card(id) { fromHome = E.S.name === 'ホーム'; cur = id; pe = null; go('クエストの紙'); E.S.objs.filter((o) => o.zx != null).forEach((o) => anim(o.uid, { zs: [0.55, 1], alpha: [0.2, 1] }, 280)); },
+  card(id) { if (!st.quests.some((x) => x.id === id)) return; fromHome = E.S.name === 'ホーム'; cur = id; pe = null; go('クエストの紙'); E.S.objs.filter((o) => o.zx != null).forEach((o) => anim(o.uid, { zs: [0.55, 1], alpha: [0.2, 1] }, 280)); },
   write() { newDraft(); go('クエストを書く'); },
   noteNew() { const n = { id: rid(), text: '', upd: st.today + ' ' + Date.now() }; notes().push(n); noteCur = n.id; refresh(); E.scroll = 0; ACT.noteEdit(); },
   noteOpen(id) { noteCur = id; E.scroll = 0; refresh(); },
@@ -2001,6 +2046,7 @@ window.ISE_APP = {
   peace: true,
   // 広い画面で、縦にどれだけ見せるか（小さいほど大きく映る。スマホの1画面は1688）。中身が画面いっぱいになるように、ページごとに決める
   vh: { 'ホーム': 1440, '掲示板': 1440, '冒険日誌': 1250, 'ショップ': 1250, 'クエストを書く': 1180, 'クエストの紙': 1380, 'メモ帳': 1250 },
+  groups: () => FX && FX.G, veil: () => FX && FX.veil,
   backdrop: (name) => (FLOAT.includes(name) ? shot : null),
   stars: { fill: '#e2a52e', hard: '#cb4a40', edge: '#4a3527', rest: '#8f7657' },
   boldUme: true, // うめぼしを少し太く（読みやすさ）
@@ -2027,8 +2073,8 @@ window.ISE_APP = {
       const k = ((lifeCur() || {}).k || '') + '|' + ((visitNow() || {}).k || '');
       if (rollover()) { homeLines = []; lifeKey = k; if (['ホーム', '掲示板', '冒険日誌'].includes(E.S.name) && !OV.length) refresh(); return; } // 開きっぱなしでも、日付が変わったら並べなおす
       if (k !== lifeKey) { lifeKey = k; if (E.S.name === 'ホーム' && !homeOpen && !OV.length) refresh(); } }, 5e3); },
-  down(under, p) { const o = hitOn(OV.length ? under.filter((x) => OV.includes(x) || x.fix) : under, p); if (o && /btn|tbtn/.test(o.id)) E.press(o); },
-  up(tap) { setTimeout(() => E.press(null), 110); if (!tap) return; Click.load();
+  down(under, p) { if (FX) return; const o = hitOn(OV.length ? under.filter((x) => OV.includes(x) || x.fix) : under, p); if (o && /btn|tbtn/.test(o.id)) E.press(o); },
+  up(tap) { setTimeout(() => E.press(null), 110); if (!tap) return; if (FX) { if (performance.now() - FX.t0 < 200) return; endFx(); } Click.load(); // 動きのとちゅうで押したら、すぐ終わらせて、その操作を通す
     if (homeOpen && !OV.length && E.S.name === 'ホーム') { Click.play(); return talkStep(); } // 会話中は、どこを押しても次へ
     hideInput(); // 書きかけの入力は、どこを押してもまず確定（スマホは画面を押しても入力欄が閉じないことがある）
     const under = OV.length ? tap.under.filter((o) => OV.includes(o) || o.fix) : tap.under, o = hitOn(under, tap.p); if (!o) return; const f = ACT[o.on]; if (f) { if (o.on !== 'noop') Click.play(); f(o.arg, o, tap.p); } },
@@ -2042,6 +2088,7 @@ document.getElementById('cv').addEventListener('pointermove', (e) => { if (!E ||
   E.cv.style.cursor = talking || (o && o.on && !['noop', 'locked'].includes(o.on)) ? 'pointer' : 'default'; });
 const ESC_BACK = ['i7en0g2', 'yg8qtdu', 'a05h1aa', 'vuzvcrc', 'o152pvz']; // 各ページの「もどる」のボタン
 addEventListener('keydown', (e) => { if (!E || e.key !== 'Escape' || e.isComposing || e.defaultPrevented) return;
+  if (FX) endFx();
   if (/^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName || '') && !document.activeElement.hidden) return document.activeElement.blur(); // 書いている途中なら、まず書き終える
   if (homeOpen && !OV.length && E.S.name === 'ホーム') return talkStep();
   const b = OV.length ? OV.find((o) => o.on && o.on !== 'noop' && /^(やめる|閉じる|とじる|あとで|もどる|キャンセル)$/.test((o.text || '').trim())) : E.S.objs.find((o) => ESC_BACK.includes(o.uid) && o.on);

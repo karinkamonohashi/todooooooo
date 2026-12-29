@@ -236,6 +236,7 @@ todooooooo
 │   └── sync.js                       - パスキーでのログインと記録の保管（/api/auth/*・/api/sync/*）
 │
 ├── tests/sync.test.cjs               - 記録の保管（同期）のテスト。node tests/sync.test.cjs
+├── tests/clear.test.cjs              - クエストのクリアのテスト（組み立てのあとに node tests/clear.test.cjs）
 ├── docs/readme/                      - README 用のスクリーンショットと構成図（src/ は図を作るスクリプト）
 ├── assets-src/                       - 素材のダウンロードしたままのファイル（再配布 NG を含む）
 │
