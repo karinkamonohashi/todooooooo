@@ -1106,7 +1106,8 @@ function buildJournal() {
   byU(out, '21ca5a0').text = `${Y}年 ${M}月`;
   ['p5kcvcs', '5me9o0a'].forEach((u) => setOn(byU(out, u), 'month', -1)); ['xgum9x5', '0uqsm9p'].forEach((u) => setOn(byU(out, u), 'month', 1));
   out.push(mk('ui-letter', 684, 338, { s: 0.75, uid: 'wkh' })); // 右の列：毎週のふりかえり（週が終わると手紙が届く）
-  const rows = Math.ceil((first + nd) / 7), banner = byU(out, 'g0t0xxp'); banner.h = Math.max(880, 300 + rows * 104 + 60);
+  const rows = Math.ceil((first + nd) / 7), PC = wide(), banner = byU(out, 'g0t0xxp'); banner.h = Math.max(880, 300 + rows * 104 + 60);
+  if (PC) out.splice(out.indexOf(banner), 1); // 広い画面は、巻物や紙に分けず、1冊の本の上に書く（下の book）
   for (let r = 0; r < rows; r++) { // 週のふりかえり：終わった週には手紙（まだ読んでいないものには赤い点）
     const y = 404 + r * 104, d0 = Math.max(1, r * 7 - first + 1), wk = weekOf(`${Y}-${p2(M)}-${p2(d0)}`);
     out.push(mk('ui-banner-slot', 668, y, { s: 0.42, uid: 'wk' + r }));
@@ -1121,41 +1122,41 @@ function buildJournal() {
     if (g) out.push(setOn(gIco(g, x + 20, y + 35, 0.625, { uid: 'di' + d }), 'day', k));
     else if (quietOn(k)) out.push(setOn(gIco('rest', x + 20, y + 35, 0.625, { uid: 'di' + d }), 'day', k));
   }
-  // 広い画面：左にカレンダー（下にふりかえり）、右の残り全部に、その日の記録と月の記録（広ければ横に2枚、せまければ縦に2枚）
-  const PC = wide(), RX = edgeL() + 874, RW = edgeR() - RX, side = PC && RW >= 1500, DW = PC ? (side ? Math.floor((RW - 40) / 2) : RW) : 732;
+  // 広い画面：見開き（左のページにカレンダーとふりかえり、右のページにその日の記録と月の記録）。スマホ：巻物と紙を縦に
+  const PW = PC ? Math.min(920, Math.floor((edgeR() - edgeL() - 100) / 2)) : 0, DW = PC ? PW - 80 : 732; // PW：1ページの幅
   // その日の記録（項目が増えると紙が長くなる）
   const y0 = 149 + banner.h + 35, logs = logsOn(st.jsel), dd = parse(st.jsel);
-  const lines = logs.length ? logs.length : 1, ph = Math.max(PC && !side ? 270 : 300, 152 + lines * 64);
-  out.push(mk('ui-paper', 30, y0, { w: DW, h: ph, uid: 'rec' }));
+  const lines = logs.length ? logs.length : 1, ph = PC ? Math.max(240, 140 + lines * 64) : Math.max(300, 152 + lines * 64);
+  if (!PC) out.push(mk('ui-paper', 30, y0, { w: DW, h: ph, uid: 'rec' }));
   out.push(TXT(72, y0 + 38, 400, 64, `${dd.getMonth() + 1}月${dd.getDate()}日（${WD[dd.getDay()]}）`, { st: 'h2', ta: 'left', ts: 38, uid: 'recd' }));
   if (logs.length) logs.forEach((l, i) => { const y = y0 + 120 + i * 64; out.push(gIco(l.genre, 70, y, 0.75, { uid: 'rli' + i })); if (l.genre !== 'rest') out.push(TXT(132, y, 226, 48, starsTxt(l.star), { tc: '#b83a2e', ts: 26, ta: 'left', uid: 'rls' + i })); out.push(TXT(l.genre === 'rest' ? 132 : 358, y, DW - (l.genre === 'rest' ? 144 : 370), 48, wrap(l.title, (DW - (l.genre === 'rest' ? 144 : 370)) / 31, 1), { st: 'body', ta: 'left', ts: 30, uid: 'rlt' + i })); });
   else if (st.restDays[st.jsel]) { out.push(mk(FACE.calm, 62, y0 + 106, { s: 0.42, uid: 'rlf' })); out.push(TXT(192, y0 + 122, DW - 204, 96, pickBy(st.jsel, RESTED), { st: 'body', ts: 28, ta: 'left', uid: 'rln', hand: 1 })); }
   else if (st.jsel < st.today && quietOn(st.jsel)) { const D = dayDiary(st.jsel); out.push(mk(D.face, 62, y0 + 106, { s: 0.42, uid: 'rlf' })); out.push(TXT(192, y0 + 122, DW - 204, 96, D.text, { st: 'body', ts: 28, ta: 'left', uid: 'rln', hand: 1 })); }
   else out.push(TXT(72, y0 + 110, DW - 84, 120, st.jsel > st.today ? 'まだ先の日' : st.jsel === st.today ? '今日はまだ記録なし' : '記録なし', { st: 'body', uid: 'rln', hand: 1 }));
   // 月の記録：★の割合（数は出さない）
-  const my = y0 + ph + 76, dy = my - 1544, share = monthShare(st.jm);
+  const my = y0 + ph + (PC ? 20 : 76), dy = my - 1544, share = monthShare(st.jm);
   month.forEach((o) => { const c = deep(o); c.y += dy; out.push(c); });
   byU(out, 'jscdyp2').text = `${M}月の記録`;
   // ジャンルの数だけ行を作る（ひな形の1行目をくり返す）
-  const rowT = ['5zc5454', 'xuzt6vn', '13bq1o1'].map((u) => byU(out, u)), step = side ? Math.max(86, Math.floor((banner.h - 60 - 209) / (WORK.length - 1))) : PC ? Math.min(86, Math.max(60, Math.floor((banner.h - 147 - ph) / (WORK.length - 1)))) : 86;
+  const rowT = ['5zc5454', 'xuzt6vn', '13bq1o1'].map((u) => byU(out, u)), step = PC ? Math.min(86, Math.max(58, Math.floor((848 - ph) / WORK.length))) : 86;
   ['uruxdwo', 'tb3f15v', 'y0mcw50', '4eg7of9', '5xd3461', 'du2awlo'].forEach((u) => out.splice(out.indexOf(byU(out, u)), 1));
   byU(out, 'jscdyp2').y += 14; byU(out, 'jscdyp2').x = 66; // 紙のふちから、上下左右を同じだけあける
   const y1 = rowT[0].y + 22;
-  WORK.forEach((k, i) => { const [ic, tx, bar] = i ? rowT.map((o) => ({ ...deep(o), uid: o.uid + i })) : rowT; ic.x = 64; ic.y = y1 + i * step; tx.y = bar.y = y1 + 2 + i * step; ic.id = GENRES[k].icon; ic.s = 0.9 * (GENRES[k].is || 1); tx.text = GENRES[k].name; tx.w = 150; bar.x = 300; bar.w = DW - 318;
+  WORK.forEach((k, i) => { const [ic, tx, bar] = i ? rowT.map((o) => ({ ...deep(o), uid: o.uid + i })) : rowT; ic.x = 64; ic.y = y1 + i * step; tx.y = bar.y = y1 + 2 + i * step; ic.id = GENRES[k].icon; ic.s = 0.9 * (GENRES[k].is || 1); tx.text = GENRES[k].name; tx.w = 150; bar.x = 300; bar.w = DW - (PC ? 246 : 318);
     bar.val = share.find((x) => x[0] === k)[1];
     if (i) out.push(ic, tx, bar); });
-  const mp = byU(out, '599azya'), mh = y1 - mp.y + (WORK.length - 1) * step + 107; mp.h = mh; mp.w = DW;
+  const mp = byU(out, '599azya'), mh = y1 - mp.y + (WORK.length - 1) * step + (PC ? 70 : 107); if (PC) out.splice(out.indexOf(mp), 1); else { mp.h = mh; mp.w = DW; }
   // ふりかえり
   const prevM = (() => { const d = new Date(Y, M - 2, 1); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; })();
   const unread = st.jm === st.today.slice(0, 7) && st.monthSeen !== prevM && st.log.some((l) => l.date.startsWith(prevM));
   const r0 = deep(byU(tpl, 'ites0do')); r0.y = my + mh + 66; const r0Y = r0.y; r0.text = unread ? `${parse(prevM + '-01').getMonth() + 1}月のふりかえりが届いた` : `${M}月のふりかえり`; setOn(r0, 'letter', unread ? prevM : st.jm); out.push(r0);
   if (unread) { const b = deep(byU(tpl, 'u7r6u3s')); b.y = r0.y + 14; setOn(b, 'letter', prevM); out.push(b); }
   if (PC) {
-    const T = rows > 5 ? -18 : side ? 30 : 4, LX = edgeL() + 21, top = 179 + T, rvY = 149 + banner.h + 36 + T, bottom = side ? 149 + T + banner.h - 30 : rvY + 76, rec = byU(out, 'rec'), day = out.filter((o) => o.y >= y0 && o.y < my - 40), mon = out.filter((o) => o.y >= my && o !== r0 && o.uid !== 'u7r6u3s');
-    out.forEach((o) => { if (o.uid === 'ha1u46s' || day.includes(o) || mon.includes(o)) return; if (o === r0 || o.uid === 'u7r6u3s') return move(o, LX, rvY - r0Y); move(o, LX, ['i7en0g2', '229wk6w'].includes(o.uid) ? 0 : T); });
-    day.forEach((o) => move(o, RX - 30, top - y0)); rec.h = side ? Math.max(ph, bottom - top) : Math.max(ph, bottom - top - 20 - mp.h);
-    const mt = side ? top : top + rec.h + 20; mon.forEach((o) => move(o, RX - 24 + (side ? DW + 40 : 0), mt - my)); if (side) mp.h = Math.max(mp.h, bottom - top);
-    setScreens('冒険日誌', Math.max(rvY + 76, rec.y + rec.h, mp.y + mp.h) + 10); return out;
+    const line = (y, x, w, k) => mk('ui-text', x, y, { w, h: 4, dim: 'rgba(74,53,39,.28)', uid: 'jln' + k }), book = (x, y, w, h) => mk('ui-text', x, y, { w, h, book: 1, uid: 'jbook' });
+    const T = rows > 5 ? -14 : 8, BW = PW * 2 + 56, BX = 390 - BW / 2, BY = 166, LX = BX + 24 + PW / 2 - 416, RX = BX + BW / 2 + 46, top = BY + 34, day = out.filter((o) => o.y >= y0 && o.y < my - 4), mon = out.filter((o) => o.y >= my - 4 && o !== r0 && o.uid !== 'u7r6u3s'), BH = Math.max(1046, 34 + ph + mh + 70);
+    out.forEach((o) => { if (o.uid === 'ha1u46s' || day.includes(o) || mon.includes(o)) return; if (o === r0 || o.uid === 'u7r6u3s') return move(o, BX + 24 + PW / 2 - 390, BY + BH - 134 - r0Y); if (['i7en0g2', '229wk6w'].includes(o.uid)) return move(o, edgeL() + 21, 0); move(o, LX, T); });
+    day.forEach((o) => move(o, RX - 40, top - y0)); mon.forEach((o) => move(o, RX - 40, top + ph + 14 - my));
+    out.unshift(book(BX, BY, BW, BH), line(top + ph, RX + 26, DW - 46, 0)); setScreens('冒険日誌', BY + BH + 50); return out;
   }
   setScreens('冒険日誌', r0.y + 140);
   return out;
