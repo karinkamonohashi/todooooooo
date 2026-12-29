@@ -23,7 +23,7 @@ const N = {
   auth: { x: 860, y: 640, ic: L('key-round'), t: 'auth', s: 'パスキー・ログインの印' },
   rec: { x: 1000, y: 640, ic: L('database'), t: 'u:<id>', s: '人ごとの記録' },
   ts: { x: 1220, y: 640, ic: L('swords'), t: 'Tiny Swords', s: '島・人・UI の絵' },
-  font: { x: 1360, y: 640, ic: L('type'), t: '文字', s: '梅干雑メモ・Google Fonts' },
+  font: { x: 1360, y: 640, ic: L('type'), t: '梅干雑メモ', s: '起動画面の題・記号' },
   snd: { x: 1500, y: 640, ic: L('music'), t: 'BGM・効果音', s: '時間帯で変わる曲' },
 };
 const G = [
