@@ -1530,15 +1530,23 @@ const BY_HOUR = (h) => (h < 4 ? 2 : h < 10 ? 4 : h < 16 ? 0 : h < 20 ? 1 : 3);
 const SHOW = [4, 0, 1, 3, 2, 5]; // えらぶ窓に出す順（1日の流れの順）
 const VOL = 0.3; // 小さめ。ふっと入って、ふっと消える
 const Music = (() => {
-  let audio = null, cur = null, fadeT = 0;
+  let audio = null, cur = null; // いま鳴らしている（読みこみ中もふくむ）1曲だけ
   function pickTrack() { const i = st.track == null ? 'auto' : st.track; if (i !== 'auto') return TRACKS[i] || TRACKS[0]; return TRACKS[BY_HOUR(hourNow())]; }
-  function fade(a, to, ms, done) { clearInterval(fadeT); const from = a.volume, t0 = performance.now(); fadeT = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); a.volume = from + (to - from) * k; if (k >= 1) { clearInterval(fadeT); done && done(); } }, 50); }
-  function stop(then) { const a = audio; audio = null; cur = null; if (!a) return then && then(); fade(a, 0, 600, () => { a.pause(); then && then(); }); }
-  return { set(v) {
-    if (!v) return stop();
-    const T = pickTrack(); if (audio && cur === T) return;
-    stop(() => { try { const a = new Audio(T.src); a.loop = true; a.volume = 0; audio = a; cur = T; a.play().then(() => fade(a, VOL, 1500)).catch(() => {}); } catch (e) {} });
-  } };
+  // 音量を変えるタイマーは曲ごとに持つ。1つを使い回すと、前の曲を止めるタイマーが消えて、止められない曲が残る
+  function fade(a, to, ms, done) { clearInterval(a.fadeT); const from = a.volume, t0 = performance.now(); a.fadeT = setInterval(() => { const k = Math.min(1, (performance.now() - t0) / ms); a.volume = from + (to - from) * k; if (k >= 1) { clearInterval(a.fadeT); done && done(); } }, 50); }
+  function forget(a) { if (audio === a) { audio = null; cur = null; } }
+  function halt(a) { clearInterval(a.fadeT); a.pause(); }
+  function start(a) { a.play().then(() => { if (audio !== a) return halt(a); if (!document.hidden) fade(a, VOL, 1500); }).catch(() => { if (audio === a && !document.hidden) forget(a); }); } // 読みこみ中にオフになっていたら、鳴らさない。ブラウザに止められたら、次にさわった時にやり直す
+  return {
+    set(v) {
+      const T = v ? pickTrack() : null, a = audio; if (a && cur === T) return;
+      if (a) { forget(a); if (T) halt(a); else fade(a, 0, 300, () => halt(a)); }
+      if (!T || document.hidden) return;
+      try { audio = new Audio(T.src); cur = T; audio.loop = true; audio.volume = 0; start(audio); } catch (e) { audio = null; cur = null; }
+    },
+    hide() { if (audio) halt(audio); }, // 閉じている間は止める（うしろではタイマーが止まるので、すぐに）
+    show() { if (!st.music) return this.set(false); if (audio) start(audio); this.set(true); },
+  };
 })();
 
 /* ================= デモ：時間帯の色（ためし） ================= */
@@ -1751,7 +1759,7 @@ window.ISE_APP = {
   pages: deep(TPL.pages).map((P) => (P.name === 'ホーム' && tintPref() ? { ...P, time: tintPref() } : P)), app: TPL.app, // デモ：時間帯の色
   clouds: (name) => name === 'ホーム', // ホームの空に雲を流す（editor.js の drawClouds）
   need: new Set(['cloud1', 'cloud2', 'cloud3', 'cloud4', 'cloud5', 'cloud6', 'cloud7', 'cloud8', ...TPL.pages.flatMap((P) => P.objs.map((o) => o.id)), ...DECOS.map((d) => d.id), ...VISIT.map((v) => v.id), ...Object.values(FACE), 'dead', 'res-m', 'res-w', 'res-g']),
-  ready(api) { E = api; go('ホーム'); requestAnimationFrame(applyAnims); fontGate(); if (st.music) document.addEventListener('pointerdown', () => Music.set(true), { once: true }); setInterval(() => st.music && Music.set(true), 60000); // 時間帯が変わったら曲も変わる
+  ready(api) { E = api; go('ホーム'); requestAnimationFrame(applyAnims); fontGate(); document.addEventListener('pointerup', () => Music.set(st.music)); document.addEventListener('visibilitychange', () => (document.hidden ? Music.hide() : Music.show())); window.addEventListener('pagehide', () => Music.hide()); setInterval(() => Music.set(st.music), 60000); // 時間帯が変わったら曲も変わる
     let lifeKey = ''; setInterval(() => { // 日付・相棒のくらし・お客さんが変わったら、ホームを描きなおす
       const k = ((lifeNow() || {}).k || '') + '|' + ((visitNow() || {}).k || '');
       if (rollover()) { homeLines = []; lifeKey = k; if (['ホーム', '掲示板', '冒険日誌'].includes(E.S.name) && !OV.length) refresh(); return; } // 開きっぱなしでも、日付が変わったら並べなおす
