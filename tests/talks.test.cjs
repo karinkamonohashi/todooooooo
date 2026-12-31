@@ -39,7 +39,7 @@ srv.listen(0, 'localhost', async () => {
       T.st.log = Array(1 + (i % 6)).fill({ date: T.st.today, genre: 'work' }); const w = T.clearTalk({ genre: g, star, rep, late }), t = w && T.TALKS.find((x) => x.s === 'clear' && x.x[0][2] === w[0].t), q = (t && t.q) || {};
       if (!t) { ng.push(`クリアで何も言わない ${h} ${g}`); continue; } day[t.i] = 1; if (t.i === prev) ng.push(`続けて同じ一言 ${t.i}`); prev = t.i;
       if (!!q.sleep !== h < 6.5 || (q.g && q.g !== g) || (g === 'rest' && !q.g && !q.sleep) || (q.star && q.star !== star) || (q.rep && !rep) || (h > 6.5 && g !== 'rest' && !!q.late !== late) || (q.n && T.st.log.length < q.n)) ng.push(`合わない一言 ${h} ${g} ★${star} ${w[0].t}`);
-      if (/がんばれ|頑張れ|できるよ|次は|早くし/.test(w.map((l) => l.t).join(''))) ng.push(`言わない言葉 ${w[0].t}`);
+      if (/がんばれ|頑張れ|できるよ|さすが|ね〜|よ〜|次は|早くし/.test(w.map((l) => l.t).join(''))) ng.push(`言わない言葉 ${w[0].t}`);
     }
     // 大変そうなクエストを貼った時：★7から、1日1回、寝ている時間は出ない
     for (const [h, star, want] of [[14, 6, 0], [14, 7, 1], [15, 8, 0], [3, 8, 0]]) { at = new Date(2028, 0, 4).getTime() + h * 36e5; T.rollover(); if (h !== 15) T.st.postSaid = ''; const w = T.postTalk(star); if (!!w !== !!want) ng.push(`貼った時 ${h}時 ★${star}`); if (w) T.TALKS.filter((x) => x.s === 'post').forEach((x) => (day[x.i] = 1)); }

@@ -1230,7 +1230,7 @@ function clearQuest() {
   clr = { qid: q.id, title: q.title, genre: q.genre, star: q.star, chosen: false }; settle(clr, q.star); save(); // 書いたときの★のまま
   hush = performance.now() + (calm() ? 0 : 900); FX = clearFx(q.id, clr); FX.show = old; FX.mark(E.S.objs);
 }
-const lootLine = (c) => (c.loot ? `${RES[c.loot.r].name}を${c.loot.n > 1 ? c.loot.n + 'こ' : ''}ひろったよ。` : '');
+const lootLine = (c) => (c.loot ? `${RES[c.loot.r].name}を${c.loot.n > 1 ? c.loot.n + 'こ' : ''}ひろったよ` : '');
 function feel(s) {
   if (!clr) return;
   if (clr.chosen) { // 選びなおし：★と言葉だけ変える（拾い物はそのまま）
@@ -1353,7 +1353,7 @@ const ACT = {
     modal({ title: resting ? 'おやすみ中' : '今日は休む？', text, buttons: btns });
     modal.cur.done = (i) => {
       const b = btns[i].text; closeModal();
-      if (b === '休む') { st.restDays[t] = true; if (st.restGift !== t) { st.res.m += 1; st.restGift = t; } closeTalk(); save(); refresh(); sayPages([{ t: 'もちろん〜！', f: 'happy' }, { t: '好きなことしていい\n1日にしてね', f: 'nico' }], '肉、1つ置いとくね。'); }
+      if (b === '休む') { st.restDays[t] = true; if (st.restGift !== t) { st.res.m += 1; st.restGift = t; } closeTalk(); save(); refresh(); sayPages([{ t: 'もちろん〜！', f: 'happy' }, { t: '好きなことしていい\n1日にしてね', f: 'nico' }], '肉、1つ置いとくね'); }
       else if (b === 'おやすみをやめる') unrest();
     };
   },
