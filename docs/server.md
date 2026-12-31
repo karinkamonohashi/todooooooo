@@ -13,14 +13,22 @@
 | 状況 | 動作 |
 | :-- | :-- |
 | 未ログイン | 記録を端末の `localStorage` だけに保存する。ブラウザのデータを消すと失われる |
-| ログイン | パスキー (Face ID など) で認証する |
-| ログイン中 | 変更から少し待ってサーバーに保存する。起動時と終了時にも同期する |
-| 機種変更 | 新しい端末で同じパスキーを使ってログインすると、記録を復元できる |
+| ログイン | Google アカウントで認証する |
+| ログイン中 | 変更から少し待って Firestore に保存する。起動時と終了時にも同期する |
+| 機種変更 | 新しい端末で同じ Google アカウントを使ってログインすると、記録を復元できる |
 | 複数端末での競合 | 残す記録を利用者が選ぶ。選ばれなかった記録は、端末に3件まで控えとして残す |
 
-パスキーの検証は、外部ライブラリを使わず Worker 内に実装しています。対応する署名方式は ES256 と RS256 で、暗号の計算には Web Crypto を使います。
+認証は Firebase Authentication、記録の保存は Firestore です。記録を読み書きできるのは本人だけで、[firestore.rules](../firebase/firestore.rules) で制限しています。本番は `users`、テスト版 (`/test/`) は `test` に保存します。詳細は [firebase/README.md](../firebase/README.md) を参照してください。
 
-テスト版 (`/test/`) は Google でログインし、記録を Firestore に保存します。本番環境とは保存先が別です。詳細は [firebase/README.md](../firebase/README.md) を参照してください。
+### パスキーからの移行
+
+以前はパスキーで認証し、記録を Durable Objects に保存していました。パスキーでログインしていた端末は、次の順で移行します。
+
+1. 起動時に、以前の保存先から記録を取得する
+2. 端末側に変更がなく、以前の保存先のほうが新しければ、その記録に揃える。両方に変更があれば端末の記録を使い、もう一方を控えに残す
+3. Google でのログインを案内する。ログインすると、端末の記録を Firestore に保存する
+
+以前の保存先の記録は削除しません。移行のため、`/api/auth/*` と `/api/sync/*` も残しています。
 
 ## 手紙の生成
 
@@ -38,9 +46,9 @@
 | :-- | :-- | :-- |
 | POST | `/api/letter` | 週・月の手紙を生成 |
 | POST | `/api/reply` | 返事へのひとことを生成 |
-| POST | `/api/auth/reg-start`, `/api/auth/reg-finish` | パスキーの登録 |
-| POST | `/api/auth/login-start`, `/api/auth/login-finish` | パスキーでのログイン |
+| POST | `/api/auth/reg-start`, `/api/auth/reg-finish` | パスキーの登録 (現在の画面では不使用) |
+| POST | `/api/auth/login-start`, `/api/auth/login-finish` | パスキーでのログイン (現在の画面では不使用) |
 | POST | `/api/auth/logout` | ログアウト |
-| POST | `/api/sync/get` | 記録の取得 (ログインが必要) |
-| POST | `/api/sync/put` | 記録の保存 (ログインが必要)。古い記録での上書きには 409 を返す |
-| GET | `/__/auth/*`, `/__/firebase/init.json` | テスト版の Google ログインを Firebase に中継 |
+| POST | `/api/sync/get` | 以前の保存先からの記録の取得 (移行に使用) |
+| POST | `/api/sync/put` | 以前の保存先への記録の保存 (現在の画面では不使用) |
+| GET | `/__/auth/*`, `/__/firebase/init.json` | Google ログインを Firebase に中継 |

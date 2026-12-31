@@ -75,10 +75,10 @@ RPGには、宿で休むだけの日や、料理をするだけの日があり�
 
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="docs/readme/architecture-dark.png">
-  <img src="docs/readme/architecture.png" alt="システム構成図。ブラウザで動く app.js と editor.js、Cloudflare Workers、Workers AI、Durable Objects、GitHub の main からの自動デプロイ">
+  <img src="docs/readme/architecture.png" alt="システム構成図。ブラウザで動く app.js と editor.js、Cloudflare Workers、Workers AI、Firebase、GitHub の main からの自動デプロイ">
 </picture>
 
-図は本番環境の構成です。テスト版 (`/test/`) は、ログインと記録の保管に Firebase を使います。
+テスト版 (`/test/`) も同じ構成です。記録の保存先だけを分けています。
 
 ### 技術スタック
 
@@ -86,8 +86,8 @@ RPGには、宿で休むだけの日や、料理をするだけの日があり�
 | :-- | :-- | :-- |
 | 画面 | JavaScript, Canvas 2D | 島とUIの描画。フレームワークは不使用 |
 | サーバー | Cloudflare Workers | 画面の配信と `/api/*` の処理 |
-| データベース | Durable Objects (SQLite) | 利用者ごとの記録と認証情報の保存 |
-| 認証 | パスキー (WebAuthn) | パスワードを使わないログイン |
+| データベース | Cloud Firestore | 利用者ごとの記録の保存 |
+| 認証 | Firebase Authentication | Google アカウントでのログイン |
 | LLM | Workers AI (Gemma 3 12B, Llama 3.3 70B) | 手紙の生成。Llama は Gemma が失敗したときに使用 |
 | ビルド | Python, Node.js | PWA の組み立てと、セリフの変換・検査 |
 | テスト | Node.js, Playwright | 同期、セリフ、クリア操作の確認 |
@@ -109,9 +109,9 @@ APIの一覧と記録の保管方法は [docs/server.md](docs/server.md) を参�
 ### 複数端末での記録の競合
 
 古い記録を持つ端末が後から保存すると、別の端末で進めた記録が失われます。
-これを防ぐため、保存時に前回の同期時刻を送り、サーバー側の時刻と一致しなければ 409 を返して上書きを止めます。両方の端末に変更がある場合は、残す記録を利用者が選びます。
+これを防ぐため、保存時に前回の同期時刻を保存先の時刻と比べ、一致しなければ上書きを止めます。両方の端末に変更がある場合は、残す記録を利用者が選びます。
 
-比較と保存は [sync.js](worker/sync.js) の1つのトランザクションで行います。選ばれなかった記録は、端末に3件まで控えとして残します。
+比較と保存は [fb-src.js](firebase/fb-src.js) の1つのトランザクションで行います。選ばれなかった記録は、端末に3件まで控えとして残します。
 
 ### セリフの出し分けと検証
 
@@ -159,9 +159,9 @@ todooooooo/
 │
 ├── worker/
 │   ├── index.js                    - Worker の入口、手紙の生成
-│   └── sync.js                     - パスキー認証と記録の保存
+│   └── sync.js                     - 以前の保存先 (パスキー認証)。移行のために残している
 │
-├── firebase/                       - テスト版のログインと記録
+├── firebase/                       - ログインと記録の保存、Firestore のルール
 ├── tests/                          - 自動テスト
 ├── docs/                           - 機能、サーバー、開発手順の詳細
 ├── assets-src/                     - 配布元から取得した素材

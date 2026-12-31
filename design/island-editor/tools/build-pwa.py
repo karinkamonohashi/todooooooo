@@ -126,7 +126,7 @@ head = f"""<!doctype html>
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icon-180.png">
 {LAUNCH}
-<script>window.TODO_PROD = {1 if PROD else 0}; window.TODO_VER = '{ver[:6]}'; window.TODO_ART = {json.dumps(ART)};</script>
+<script>window.TODO_PROD = {1 if PROD else 0}; window.TODO_VER = '{ver[:6]}'; window.TODO_FBJS = 'fb.js?{ver[:6]}'; window.TODO_ART = {json.dumps(ART)};</script>
 <style>html, body {{ background: {BG}; overscroll-behavior: none; }} canvas {{ -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }}</style>
 </head>
 <body>
@@ -144,7 +144,7 @@ if ('serviceWorker' in navigator) addEventListener('load', () => {
 body = body.replace('<meta charset="utf-8">', '', 1)
 (OUT / 'index.html').write_text(head + body + tail, encoding='utf-8')
 
-# 6) テスト版（/test/）：直したり試したりする用。お試しのボタンとデモの時計あり。ログインと記録の保管は Firebase（firebase/）。本番はまだ Cloudflare（worker/sync.js）。
+# 6) テスト版（/test/）：直したり試したりする用。お試しのボタンとデモの時計あり。ログインと記録の保管は、本番もテスト版も Firebase（firebase/）。保存する場所だけ分けてある。
 #    絵やプログラムは本番と同じ物を使い（<base href="../">）、記録は「test:」をつけた別の場所にしまう（本番の記録とまざらない）
 T = OUT / 'test'; T.mkdir()
 (OUT / 'manifest-test.webmanifest').write_text(json.dumps({
@@ -155,7 +155,7 @@ T = OUT / 'test'; T.mkdir()
 thead = (head.replace('<head>\n', '<head>\n<base href="../">\n', 1)
     .replace('href="manifest.webmanifest"', 'href="manifest-test.webmanifest"')
     .replace(f'content="{SHORT}"', 'content="テスト"')
-    .replace(f"window.TODO_PROD = {1 if PROD else 0};", "window.TODO_PROD = 0; window.TODO_TEST = 1; window.TODO_FBJS = 'fb.js?' + window.TODO_VER; (() => { const P = 'test:', S = Storage.prototype, g = S.getItem, s = S.setItem, r = S.removeItem; S.getItem = function (k) { return g.call(this, P + k); }; S.setItem = function (k, v) { return s.call(this, P + k, v); }; S.removeItem = function (k) { return r.call(this, P + k); }; })();"))
+    .replace(f"window.TODO_PROD = {1 if PROD else 0};", "window.TODO_PROD = 0; window.TODO_TEST = 1; (() => { const P = 'test:', S = Storage.prototype, g = S.getItem, s = S.setItem, r = S.removeItem; S.getItem = function (k) { return g.call(this, P + k); }; S.setItem = function (k, v) { return s.call(this, P + k, v); }; S.removeItem = function (k) { return r.call(this, P + k); }; })();"))
 assert 'TODO_TEST' in thead and '<base href' in thead
 mark = "<script>(() => { const d = document.createElement('div'); d.textContent = 'テスト版'; d.style.cssText = 'position:fixed;left:50%;top:max(4px,env(safe-area-inset-top));transform:translateX(-50%);z-index:90;padding:1px 10px;border-radius:99px;background:rgba(36,26,20,.7);color:#f3e7c4;font:700 11px/1.6 sans-serif;pointer-events:none'; document.documentElement.appendChild(d); })();</script>"  # body の中の物はアプリの画面がかくすので、html の直下に出す
 (T / 'index.html').write_text(thead + body + mark + '\n</body>\n</html>\n', encoding='utf-8')

@@ -12,7 +12,7 @@ const CODE = [
   src.slice(at('let lsRaw'), at('const usualStar')).join('\n'), block('function rollover()'),
   "let homeLines=[],E={S:{name:'x'}};function refresh(){save();}function go(){refresh();}function modal(o){modal.cur={...o};__log.push('窓:'+o.title);refresh();}function closeModal(){modal.cur=null;refresh();}function notice(t){__log.push(t.split('\\n')[0]);}function unnote(){}",
   src.slice(a0, b0 + 1).join('\n'), line('load(); try { openClean'),
-  "globalThis.T={get st(){return st},get SM(){return SM},save,refresh,syncPush,syncPull,loggedIn,openAccount,modal,fresh,add(t){st.quests.push({id:rid(),title:t,due:'date',date:'2999-01-01',created:st.today});save();},t:()=>st.quests.map((q)=>q.title).filter((t)=>!/^(皿洗い|今日の授業)/.test(t)).join(',')};",
+  "globalThis.T={get st(){return st},get SM(){return SM},save,refresh,syncPush,syncPull,loggedIn,askGoogle,movePasskey,openAccount,modal,fresh,add(t){st.quests.push({id:rid(),title:t,due:'date',date:'2999-01-01',created:st.today});save();},t:()=>st.quests.map((q)=>q.title).filter((t)=>!/^(皿洗い|今日の授業)/.test(t)).join(',')};",
 ].join('\n');
 const W = { now: 0 }; let timers = [], tid = 0;
 const flush = async () => { for (let i = 0; i < 80; i++) await null; };
@@ -30,7 +30,7 @@ function open(cloud, store, dev) {
   const c = { __log: log, console: { warn() {}, log: console.log }, Date: D, document: doc, navigator: {}, location: { protocol: 'https:', hostname: 'x.workers.dev' }, matchMedia: () => ({ matches: false }), btoa, atob, Blob, AbortController,
     localStorage: { getItem: (k) => (k in store ? store[k] : null), setItem: (k, v) => put(k, String(v)), removeItem: (k) => { delete store[k]; } }, addEventListener: (n, f) => sto.push(f),
     setTimeout: (f, ms) => { const id = ++tid; timers.push({ id, at: W.now + (ms || 0), f, dead: () => o.dead }); return id; }, clearTimeout: (id) => { timers = timers.filter((t) => t.id !== id); } };
-  c.window = c; c.PublicKeyCredential = 1; c.TODO_FBJS = 'fb.js'; c.TODO_FB = F; vm.createContext(c); vm.runInContext(CODE, c);
+  c.window = c; c.PublicKeyCredential = 1; c.TODO_FBJS = 'fb.js'; c.TODO_FB = F; c.fetch = async (u, q) => { await wait(o.lat); if (!o.net) throw Error('net'); const w = o.cf; if (!w || q.headers.authorization !== 'Bearer pk') return { ok: false, status: 401, json: async () => ({}) }; return { ok: true, status: 200, json: async () => ({ ok: true, ts: w.ts, state: w.state }) }; }; vm.createContext(c); vm.runInContext(CODE, c);
   return { T: c.T, o, log, store, hide() { doc.hidden = true; vis.forEach((f) => f()); }, show() { doc.hidden = false; vis.forEach((f) => f()); }, kill() { o.dead = true; }, ask: () => (c.T.modal.cur && c.T.modal.cur.ask ? c.T.modal.cur.buttons.map((b) => b.text).join('/') : ''), pick: (i) => c.T.modal.cur.done(i) };
 }
 const cl = (c, u = 'A') => { const s = c[u]; return s ? JSON.parse(s.state).quests.map((q) => q.title).filter((t) => !/^(皿洗い|今日の授業)/.test(t)).join(',') : 'なし'; };
@@ -62,5 +62,19 @@ const T = async (f) => { W.now = Date.parse('2026-12-29T03:00:00Z'); timers = []
   await T(async () => { const c = {}, p = await on(c, {}); p.o.loseReply = true; p.T.add('X'); await adv(4000); p.o.loseReply = false; p.T.add('Y'); await adv(90000); eq('10. 返事が来なくても、止まったままにならない', cl(c) + '|' + p.ask(), 'X,Y|'); });
   await T(async () => { const c = {}, s = {}; const p = await on(c, s); p.T.add('X'); await adv(4000); p.o.full = true; p.T.add('Y'); await adv(4000); eq('11. 端末がいっぱい：保存先には届く・知らせる', cl(c) + '|' + p.log.some((l) => /このデバイスに保存できません/.test(l)), 'X,Y|true'); p.kill(); const n = open(c, s, { user: 'A' }); await adv(6000); eq('11. 次に開いても、古い記録で上書きしない', cl(c), 'X,Y'); });
   await T(async () => { const c = {}, p = await on(c, {}); p.T.add('X'); await adv(4000); p.o.lat = 1000; p.T.syncPull(); await adv(100); p.T.add('Y'); p.T.syncPush(); await adv(6000); eq('古い返事で、巻きもどらない', p.T.t() + '|' + cl(c), 'X,Y|X,Y'); });
+  // パスキー（前の保存先）から Google への引っこし
+  const fnv = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + t.length; };
+  const old = async (o, change, cfTs = 5) => { // o：端末のようす　change：前の保存先でそろえたあと、この端末でも変えた
+    const s = {}, a = open({}, s, {}); await adv(10); a.T.add('前から'); a.kill(); const j = s['todo.state'], n = JSON.parse(j); n.quests.push({ id: 'n', title: 'ほかの端末で足した', due: 'date', date: '2999-01-01', created: n.today });
+    if (change) { const m = JSON.parse(j); m.quests.push({ id: 'm', title: 'この端末で足した', due: 'date', date: '2999-01-01', created: m.today }); s['todo.state'] = JSON.stringify(m); }
+    s['todo.sync'] = JSON.stringify({ tok: 'pk', uid: 'P', base: 5, h: fnv(j) }); return { s, c: {}, o: { user: 'A', cf: { ts: cfTs, state: cfTs === 5 ? j : JSON.stringify(n) }, ...o } }; };
+  const mv = async (x) => { const p = open(x.c, x.s, x.o); await adv(6000); return p; }, kept = (s) => JSON.parse(s['todo.kept'] || '[]').length;
+  await T(async () => { const x = await old(), p = await mv(x); eq('引っこし：そろっている端末は、記録がそのまま・ログインをすすめる', p.T.t() + '|' + p.log.includes('窓:ログイン') + '|' + ('todo.sync.old' in x.s), '前から|true|false'); p.T.modal.cur = null; p.T.loggedIn('fb:A', 'A'); await adv(5000); eq('引っこし：Google の保存先に入る・聞かない', cl(x.c) + '|' + !!p.ask(), '前から|false'); });
+  await T(async () => { const x = await old({}, false, 9), p = await mv(x); p.T.modal.cur = null; p.T.loggedIn('fb:A', 'A'); await adv(5000); eq('引っこし：ほかの端末で変わっていたら、新しいほうを使う', p.T.t() + '|' + cl(x.c), '前から,ほかの端末で足した|前から,ほかの端末で足した'); });
+  await T(async () => { const x = await old({}, true, 9), p = await mv(x); eq('引っこし：この端末でも変えていたら、この端末の記録を使い、もう一方は控えに', p.T.t() + '|' + kept(x.s), '前から,この端末で足した|1'); });
+  await T(async () => { const x = await old({ net: false }, false, 9); let p = await mv(x); eq('引っこし：つながらない時は、記録もしるしも残す', p.T.t() + '|' + ('todo.sync.old' in x.s), '前から|true'); p.kill(); x.o.net = true; p = await mv(x); eq('引っこし：つぎに開いた時に、やり直す', p.T.t() + '|' + ('todo.sync.old' in x.s), '前から,ほかの端末で足した|false'); });
+  await T(async () => { const x = await old(); let p = await mv(x); p.kill(); p = await mv(x); eq('引っこし：案内は1回だけ', p.log.length + '|' + p.T.t(), '0|前から'); });
+  await T(async () => { const x = await old({ cf: null }), p = await mv(x); eq('引っこし：前のログインが切れていても、記録は残る', p.T.t() + '|' + ('todo.sync.old' in x.s), '前から|false'); });
+  await T(async () => { const s = {}, p = open({}, s, {}); await adv(6000); eq('引っこし：ログインしたことがない人には、何も出さない', p.log.length, 0); });
   console.log(bad ? `\n${bad} 個だめ` : '\n全部 OK'); process.exit(bad ? 1 : 0);
 })().catch((e) => { console.log(e); process.exit(1); });
