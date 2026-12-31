@@ -850,8 +850,9 @@ function buildJournal() {
   if (unread) { const b = deep(byU(tpl, 'u7r6u3s')); b.y = r0.y + 14; setOn(b, 'letter', prevM); out.push(b); }
   if (PC) {
     const line = (y, x, w, k) => mk('ui-text', x, y, { w, h: 4, dim: 'rgba(74,53,39,.28)', uid: 'jln' + k }), book = (x, y, w, h) => mk('ui-text', x, y, { w, h, book: 1, uid: 'jbook', on: 'noop' });
-    const T = rows > 5 ? -14 : 8, BW = PW * 2 + 56, BX = 390 - BW / 2, BY = 166, LX = BX + 24 + PW / 2 - 416, RX = BX + BW / 2 + 46, top = BY + 34, day = out.filter((o) => o.y >= y0 && o.y < my - 4), mon = out.filter((o) => o.y >= my - 4 && o !== r0 && o.uid !== 'u7r6u3s'), BH = Math.max(1046, 34 + ph + mh + 70);
-    out.forEach((o) => { if (o.uid === 'ha1u46s' || day.includes(o) || mon.includes(o)) return; if (o === r0 || o.uid === 'u7r6u3s') return move(o, BX + 24 + PW / 2 - 390, BY + BH - 134 - r0Y); if (['i7en0g2', '229wk6w'].includes(o.uid)) return move(o, edgeL() + 21, 0); move(o, LX, T); });
+    // 本は画面の上下の真ん中に。題名のリボンともどるボタンは、本のふちに重ねる（上に置くと、そのぶん本が下がって見える）
+    const BY = Math.max(96, Math.round((VHT() - 1046) / 2)), T = (rows > 5 ? -14 : 8) + BY - 166, BW = PW * 2 + 56, BX = 390 - BW / 2, LX = BX + 24 + PW / 2 - 416, RX = BX + BW / 2 + 46, top = BY + 34, day = out.filter((o) => o.y >= y0 && o.y < my - 4), mon = out.filter((o) => o.y >= my - 4 && o !== r0 && o.uid !== 'u7r6u3s'), BH = Math.max(1046, 34 + ph + mh + 70);
+    out.forEach((o) => { if (day.includes(o) || mon.includes(o)) return; if (o.uid === 'ha1u46s') return move(o, 0, BY - 74 - o.y); if (o === r0 || o.uid === 'u7r6u3s') return move(o, BX + 24 + PW / 2 - 390, BY + BH - 134 - r0Y); if (['i7en0g2', '229wk6w'].includes(o.uid)) return Object.assign(o, { x: BX - 22 + (o.x - 28) * 1.4, y: BY - 40 + (o.y - 52) * 1.4, s: o.s * 1.4 }); move(o, LX, T); });
     day.forEach((o) => move(o, RX - 40, top - y0)); mon.forEach((o) => move(o, RX - 40, top + ph + 14 - my));
     out.unshift(book(BX, BY, BW, BH), line(top + ph, RX + 26, DW - 46, 0)); setScreens('冒険日誌', BY + BH + 50); return out;
   }
