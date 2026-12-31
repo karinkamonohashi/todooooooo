@@ -55,7 +55,7 @@ ol.rules{max-width:44em;padding-inline-start:1.5em}ol.rules li{margin:0 0 14px}o
 <main><p id="msg" role="status">読みこみ中</p><div id="body"></div></main>
 <script>{
 const $=(i)=>document.getElementById(i),el=(t,p={},...k)=>{const e=document.createElement(t);for(const[a,v]of Object.entries(p))a in e?e[a]=v:e.setAttribute(a,v);e.append(...k.filter((x)=>x!=null&&x!==false));return e};
-const FACES=[['normal','いつも'],['plain','まがお'],['calm','おだやか'],['smile','にっこり'],['happy','うれしい'],['nico','にこっ'],['shy','てれ'],['worry','しんぱい'],['wow','びっくり'],['shock','ぎょっ'],['cry','なきそう'],['panic','あわあわ'],['laugh','大笑い'],['sparkle','キラキラ'],['drool','よだれ'],['sulk','むっ'],['content','ほくほく'],['angry','ぷんぷん'],['blush','どきっ'],['uneasy','ひやっ'],['teary','うるうる']];
+const FACES=[['normal','いつも'],['plain','まがお'],['happy','うれしい'],['nico','にこっ'],['shock','ぎょっ'],['cry','なきそう'],['panic','あわあわ'],['laugh','大笑い'],['sparkle','キラキラ'],['drool','よだれ'],['sulk','むっ'],['content','ほくほく'],['angry','ぷんぷん'],['blush','どきっ'],['uneasy','ひやっ'],['teary','うるうる']];
 let fc='';let D={people:[],scenes:[],talks:[],rules:[]},NOW=[],ED={},db=null,view='talk',who='',open=null,draft=null;
 const P=(id)=>D.people.find((p)=>p.id===id)||{name:id,face:'normal'};
 const face=(w,f)=>'face/'+(w==='pal'?(FACES.some((x)=>x[0]===f)?f:'normal'):P(w).face)+'.png';
@@ -99,7 +99,7 @@ function card(t0){const t=cur(t0),a=el('article',{className:t.off?'off':''});
   a.append(el('div',{className:'act'},el('button',{textContent:'直す',onclick:()=>{open=t.id;draft={lines:structuredClone(t.lines),cond:t.cond,memo:t.memo};draw()}}),el('button',{textContent:t.off?'やっぱり使う':'使わない',onclick:()=>save(t.id,{off:t.off?undefined:true})})));
   return a}
 function draw(){
-  $('cast').replaceChildren(...[{id:'',name:'みんな',face:''},...D.people].map((p)=>el('button',{ariaPressed:String(who===p.id),onclick:()=>{who=p.id;open=null;draw()}},el('img',{src:'face/'+(p.id===''?'smile':p.face)+'.png',alt:''}),p.name)));
+  $('cast').replaceChildren(...[{id:'',name:'みんな',face:''},...D.people].map((p)=>el('button',{ariaPressed:String(who===p.id),onclick:()=>{who=p.id;open=null;draw()}},el('img',{src:'face/'+(p.id===''?'nico':p.face)+'.png',alt:''}),p.name)));
   $('tabs').replaceChildren(...[['talk','新しいセリフ'],['face','顔'],['cast','人物'],['rule','書き方のきまり'],['now','いまのアプリのセリフ']].map(([v,n])=>el('button',{textContent:n,ariaPressed:String(view===v),onclick:()=>{view=v;open=null;draw()}})));
   const B=$('body'),q=$('find').value.trim(),hit=(ls)=>!q||ls.some((t)=>t.replace(/\n/g,'').includes(q));
   if(view==='face'){const use=(f)=>all().map(cur).filter((t)=>!t.off&&t.lines.some((l)=>l.who==='pal'&&(l.face||'normal')===f)),ot=D.people.filter((p)=>p.id!=='pal'),fig=(src,n,sub)=>el('figure',{},el('img',{src,alt:n}),el('figcaption',{},el('b',{textContent:n}),sub));

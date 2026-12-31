@@ -7,7 +7,7 @@ import pathlib
 from PIL import Image
 TS = pathlib.Path(__file__).resolve().parent.parent / 'ts'
 INK = (0x16, 0x1c, 0x2e)
-SRC = [('ui-atlas2', 1602, 297, '41919d 425062 487e8f 5cb3a3'), ('faces', 566, 39, '688091 3e4052 5c6679 7fa4af')]
+SRC = [('ui-atlas2', 1602, 297, '41919d 425062 487e8f 5cb3a3'), ('faces', 2870, 39, '688091 3e4052 5c6679 7fa4af')]
 S, R = 160, 3  # R：体のふちの線の太さ
 
 def cut(name, ox, oy, flag):
