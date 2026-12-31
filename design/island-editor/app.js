@@ -1053,6 +1053,7 @@ const BACK_BTN = { 'i7en0g2': '229wk6w', 'o152pvz': 'i3snj37', 'yg8qtdu': '7yjrl
 function backFix(objs) {
   if (!wide()) return; const k = VHT() / 1440;
   Object.entries(BACK_BTN).forEach(([b, a]) => { const B = objs.find((o) => o.uid === b), A = objs.find((o) => o.uid === a); if (!B || !A) return;
+    if (b === 'o152pvz' && shot && E.S.name === 'クエストの紙') { B.hide = A.hide = true; return; } // 紙は前の画面に浮いていて、外側を押せば閉じる。ボタンは出さない（Esc では今までどおり閉じる）
     Object.assign(B, { id: 'ui2-btn3-blue', x: Math.round(43 * k - E.ox), y: Math.round(26 * k), w: Math.round(236 * k), h: Math.round(78 * k), text: 'もどる', st: 'btn', ts: Math.round(30 * k), tsDone: 1 }); delete B.s;
     Object.assign(A, { id: 'ui-icon08', x: B.x + 10, y: B.y, s: 0.7 }); });
 }
