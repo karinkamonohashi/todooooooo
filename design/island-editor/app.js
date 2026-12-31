@@ -222,7 +222,7 @@ function visitNow() { const h = hourF(), wd = now().getDay(); return VISIT.find(
 
 /* ================= 会話をえらぶ（ことばは talks.js。原稿は design/lines/talks.json） =================
    0 何度でも　1 14日に1回　2 1回だけ（続きの話は、日をおいて1つずつ）。言った日は st.said に残す
-   10分のあいだに4回目からは、短い返事だけ。クリアの話は、したがらない（4回に1回、紙を見かけた時だけ） */
+   10分のあいだに4回目からは、短い返事だけ。クエストが終わった時は、clearTalk が一言えらぶ */
 const SAID_DAYS = 14;
 let talkLog = [], lastTalk = '';
 function talkN(who) { const n = Date.now(); talkLog = talkLog.filter((x) => n - x.t < 10 * 60e3); talkLog.push({ t: n, who }); return talkLog.filter((x) => x.who === who).length; }
@@ -251,6 +251,14 @@ function pickTalk(scenes, short) {
   if (some.length && (!any.length || Math.random() < 0.75)) return sayTalk(pick(now1.length && Math.random() < 0.5 ? now1 : some)); // 半分は、その時だけの話から
   const rest = any.filter((t) => t.i !== lastTalk), l = rest.length ? rest : any.length ? any : TALKS.filter((t) => t.s === 'poke' && !t.l); return sayTalk(pick(l));
 }
+// クエストが終わった時の、相棒の一言。ほめすぎない・つぎを急かさない。最近の8つはくり返さない
+function clearTalk(c) {
+  const x = lifeNow(), asleep = !!(x && x.k === 'sleep'), n = st.log.filter((l) => l.date === st.today && l.genre !== 'rest').length, old = st.clearSaid || [], rest = c.genre === 'rest';
+  const fit = TALKS.filter((t) => { const q = t.q || {}; return t.s === 'clear' && !!q.sleep === asleep && canSay(t) && (rest ? asleep || q.g === 'rest' : (!q.g || q.g === c.genre) && (!q.min || c.star >= q.min) && (!q.max || c.star <= q.max) && (!q.n || n >= q.n) && (!q.rep || c.rep) && (!q.late || c.late)); });
+  let ok = fit.filter((t) => !old.includes(t.i)); if (!ok.length) ok = fit.filter((t) => t.i !== old[old.length - 1]); if (!ok.length) ok = fit; if (!ok.length) return null;
+  const late = ok.filter((t) => t.q && t.q.late), own = ok.filter((t) => t.q || t.h), t = pick(late.length ? late : own.length && Math.random() < 0.7 ? own : ok);
+  st.clearSaid = old.concat(t.i).slice(-8); save(); return { t: t.x[0][2], f: t.x[0][1] };
+}
 // 島の相棒・相棒の家をタップした時
 function nextLines() {
   const x = lifeNow(), n = talkN('pal'), short = n > 3;
@@ -261,7 +269,7 @@ function nextLines() {
   const scenes = !out ? ['home'] : x && x.act === 'work' ? ['work'] : x && x.k === 'coffee' ? ['morning'] : x && x.k === 'stars' ? ['night', 'season', 'thread'] : ['idle', 'season', 'thread'];
   if (st.greeted !== st.today) { // その日はじめて：あいさつと、その時間の話を1つ
     const hi = TALKS.filter((t) => t.s === 'hello' && canSay(t)); if (hi.length) { st.greeted = st.today; save(); const t = pick(hi), a = sayTalk(t); return t.l ? a : a.concat(pickTalk(scenes)); } }
-  if (out && done && Math.random() < 0.25) return pickTalk(['paper']);
+  if (out && done && TALKS.some((t) => t.s === 'paper' && canSay(t)) && Math.random() < 0.25) return pickTalk(['paper']);
   return pickTalk(short ? scenes.concat('poke') : scenes, short);
 }
 function visitLines(v) { return pickTalk(v.k === 'gob' ? ['gob', 'gobduo'] : [v.who], talkN(v.k) > 3); }
@@ -332,7 +340,7 @@ function checkQuest(id) {
   if (r.lg) { undoClear(r.lg.id); refresh(); if (!calm()) ['hqN', 'hqD'].forEach((u) => anim(u + i, { alpha: [0.45, 1] }, 120)); return; } // 取り消しは、すぐに
   const c = { qid: id, title: r.q.title, genre: r.q.genre }; settle(c, r.q.star); save(); if (!calm()) hush = performance.now() + 530; refresh();
   strikeRow(id);
-  setTimeout(() => { if (E.S.name !== 'ホーム' || OV.length || homeOpen) return; if (c.loot) bubble(lootLine(c), 'smile', 2400, 1130 + VHT() - PH); else refresh(); }, calm() ? 0 : 540);
+  setTimeout(() => { if (E.S.name !== 'ホーム' || OV.length || homeOpen) return; sayClear(c); }, calm() ? 0 : 540);
 }
 function buildHome() {
   let o = from('ホーム'); const d = homeOpen ? homeLines[Math.min(homeI, homeLines.length - 1)] : null;
@@ -922,12 +930,14 @@ function notice(text, ms = 2400) {
   if (ms) noteT = setTimeout(unnote, ms); refresh();
 }
 function unnote() { clearTimeout(noteT); if (!NOTE.length) return; anim('note', { alpha: [1, 0] }, 240); noteT = setTimeout(() => { NOTE = []; refresh(); }, 250); }
+function sayClear(c) { const w = c.word || { t: '', f: 'smile' }; say([w.t, lootLine(c)].filter(Boolean).join('\n'), w.f, 3600); }
 function say(text, face = 'smile', ms = 2600) {
   if (!text || homeOpen) return;
   bubble(text, face, ms, E.S.name === 'ホーム' ? 1130 + VHT() - PH : VHT() - 230);
 }
 function bubble(text, face, ms, y) {
-  BUB = [mk(FACE[face] || FACE.smile, 24, y - 10, { s: 0.62, fix: 1, uid: 'bubA' }), mk('ui-paper', 190, y, { w: 560, h: 170, text, st: 'body', ts: 30, fix: 1, uid: 'bubP', hand: 1 })];
+  const h = text.split('\n').length > 2 ? 206 : 170; y -= h - 170; // 3行の時は、上にのばす
+  BUB = [mk(FACE[face] || FACE.smile, 24, y - 10 + (h - 170) / 2, { s: 0.62, fix: 1, uid: 'bubA' }), mk('ui-paper', 190, y, { w: 560, h, text, st: 'body', ts: 30, fix: 1, uid: 'bubP', hand: 1 })];
   BUB.forEach((o) => anim(o.uid, { dy: [40, 0], alpha: [0, 1] }, 260));
   clearTimeout(bubT); bubT = setTimeout(() => { BUB.forEach((o) => anim(o.uid, { alpha: [1, 0] }, 300)); setTimeout(() => { BUB = []; refresh(); }, 320); }, ms);
   refresh();
@@ -1106,17 +1116,17 @@ function endFx() { const fx = FX; if (!fx) return; while (FX === fx && fx.steps.
 const tagOf = (o) => (/-/.test(o.uid) && o.on === 'card' ? o.arg : null);
 // 掲示板の紙を、1枚ずつのまとまりにする（パソコンの「毎週」は、受注中と予定の両方に同じ紙が出るので、何枚目かも見る）
 function cardsOf(objs) { const m = new Map(), seen = {}; let k = ''; objs.forEach((o) => { const id = tagOf(o); if (!id) return; if (o.uid === '16ouz6a-' + id) { seen[id] = (seen[id] || 0) + 1; k = id + '#' + seen[id]; m.set(k, { id, x: o.x, y: o.y, list: [] }); } if (m.has(k)) m.get(k).list.push(o); }); return m; }
-function clearFx(id, last) {
+function clearFx(id, c) {
   const slow = !calm(), back = (shotOf && shotOf.name) || (fromHome ? 'ホーム' : '掲示板'), D = shot ? (slow ? 160 : 120) : -16, V = shot ? D : slow ? 220 : 120 /* スマホは、紙だけを先に消すと何もない板がはさまってチカッとするので、もどり先へ直接とけるように */, fx = { t0: performance.now(), steps: [], G: { sheet: { alpha: 1 } }, show: null, veil: null };
   const shot0 = shot, O = shot ? 0 : -120, bg = (o) => /^wbg/.test(o.uid) || o.uid === 'outTap';
   fx.mark = (objs) => objs.forEach((o) => { if (!bg(o)) o.g = 'sheet'; }); fx.tick = shot ? (t) => (fx.G.sheet.alpha = span(t, 0, D - 16, 1, 0, inOut)) : null;
   const open = () => { // 紙が消えた画面を写しとり、もどった画面の上で薄くしていく
     const c = document.createElement('canvas'); c.width = E.cv.width; c.height = E.cv.height; c.getContext('2d').drawImage(E.cv, 0, 0); fx.G = {}; fx.mark = null; if (!slow) fx.show = null;
     fx.veil = { img: c, a: 1 }; fx.tick = (t) => { fx.veil && (fx.veil.a = span(t, D + 16, V, 1, 0, shot0 ? ease : inOut)); }; closeFloat(); };
-  const done = () => { FX = null; refresh(); say(last, 'smile', 2400); };
+  const done = () => { FX = null; refresh(); sayClear(c); };
   fx.steps.push([D + 16, open], [D + 16 + V, () => (fx.veil = null)]);
   if (!slow) fx.steps.push([D + V + 20, done]);
-  else if (back === 'ホーム') fx.steps.push([330 + O, () => { if (!E.S.objs.some((o) => /^hqR/.test(o.uid) && o.arg === id)) done(); }], [440 + O, () => { FX = null; refresh(); strikeRow(id); setTimeout(() => { if (E.S.name === 'ホーム' && !OV.length && !homeOpen) say(last, 'smile', 2400); }, 600); }]);
+  else if (back === 'ホーム') fx.steps.push([330 + O, () => { if (!E.S.objs.some((o) => /^hqR/.test(o.uid) && o.arg === id)) done(); }], [440 + O, () => { FX = null; refresh(); strikeRow(id); setTimeout(() => { if (E.S.name === 'ホーム' && !OV.length && !homeOpen) sayClear(c); }, 600); }]);
   else {
     let gone = [], hs = null;
     const setGone = (objs) => { gone = objs.filter((o) => tagOf(o) === id); gone.forEach((o) => (o.g = 'gone')); };
@@ -1202,10 +1212,10 @@ function houseTalk() { if (homeOpen) return talkStep(); openTalk(nextLines()); r
 function gobTalk() { if (homeOpen) return talkStep(); const v = visitNow(); if (v) openTalk(visitLines(v)); refresh(); }
 function clearQuest() {
   const q = st.quests.find((x) => x.id === cur); if (!q || FX) return; // 消えるあいだの連打は1回だけ
-  // おみやげだけ、相棒が小さく教える（クリアの画面もハンコも出さない。相棒の話は、つぎに島にもどったとき）
+  // 相棒が小さな吹き出しで一言いい、おみやげがあれば続けて教える（クリアの画面もハンコも出さない）
   const old = { ...st, quests: st.quests.map((x) => ({ ...x })), log: st.log.slice(), cleared: (st.cleared || []).slice(), undo: (st.undo || []).slice() };
   clr = { qid: q.id, title: q.title, genre: q.genre, star: q.star, chosen: false }; settle(clr, q.star); save(); // 書いたときの★のまま
-  hush = performance.now() + (calm() ? 0 : 900); FX = clearFx(q.id, lootLine(clr)); FX.show = old; FX.mark(E.S.objs);
+  hush = performance.now() + (calm() ? 0 : 900); FX = clearFx(q.id, clr); FX.show = old; FX.mark(E.S.objs);
 }
 const lootLine = (c) => (c.loot ? `${RES[c.loot.r].name}を${c.loot.n > 1 ? c.loot.n + 'こ' : ''}ひろったよ。` : '');
 function feel(s) {
@@ -1229,7 +1239,7 @@ function settle(c, s) {
   const lg = { id: rid(), date: t, at: Math.round(hourF() * 10) / 10, on: q && q.due === 'date' ? q.date : t, qid: c.qid, title: c.title, genre: c.genre, star: s, loot: c.loot, due: q ? q.due : '', rep: !!(q && q.repeat), ...(q && q.due === 'by' ? { by: q.by } : {}) }; st.log.push(lg); c.logId = u.id = lg.id; (st.cleared = st.cleared || []).push({ id: lg.id, title: c.title, genre: c.genre, star: s });
   if (!rest) st.starsUsed.push(s); st.lastGenre = c.genre;
   if (q) { if (q.repeat) { q.done = true; q.later = false; } else st.quests = st.quests.filter((x) => x !== q); }
-  c.line = ''; c.face = 'plain';
+  c.line = ''; c.face = 'plain'; c.rep = lg.rep; c.late = !!(q && q.due === 'by' && q.by && q.by < t); c.word = clearTalk(c);
   if (q) (st.undo = st.undo || []).push(u);
 }
 const undoOf = (id) => (st.undo || []).find((u) => u.id === id);
@@ -1798,5 +1808,5 @@ addEventListener('keydown', (e) => { if (!E || e.key !== 'Escape' || e.isComposi
   if (homeOpen && !OV.length && E.S.name === 'ホーム') return talkStep();
   const b = OV.length ? OV.find((o) => o.on && o.on !== 'noop' && /^(やめる|閉じる|とじる|あとで|もどる|キャンセル)$/.test((o.text || '').trim())) : E.S.objs.find((o) => ESC_BACK.includes(o.uid) && o.on);
   if (b && ACT[b.on]) ACT[b.on](b.arg, b); });
-window.__todo = { get st() { return st; }, get draft() { return draft; }, ACT, clkSet, lifeNow, visitNow, nextLines, TALKS, pickTalk, palOut, openDemo, now, refresh, go, rollover, say, openMusic, openAccount, passkey, visitLines, openTalk, VISIT, syncPush, syncPull, get SM() { return SM; }, get E() { return E; } };
+window.__todo = { get st() { return st; }, get draft() { return draft; }, ACT, clkSet, lifeNow, visitNow, nextLines, clearTalk, TALKS, pickTalk, palOut, openDemo, now, refresh, go, rollover, say, openMusic, openAccount, passkey, visitLines, openTalk, VISIT, syncPush, syncPull, get SM() { return SM; }, get E() { return E; } };
 })();

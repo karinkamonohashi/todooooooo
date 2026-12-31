@@ -8,6 +8,9 @@ const num = (s) => +s.replace('半', '') + (/半$/.test(s) ? 0.5 : 0);
 // 条件の言葉を読む。d：曜日、h：時間、s：季節、need：いる人・ようす、g：前の話からの日数、after：先に済んでいる話
 function parse(t) {
   const r = { need: [] }; let c = t.cond || ''; const eat = (re, f) => { c = c.replace(re, (...m) => { f(...m); return ''; }); };
+  // クエストが終わった時（scene が clear）だけの条件。q：g ジャンル、min・max 難易度、n 今日の何個目から、rep くり返し、late しめきりを過ぎた、sleep 相棒が寝ている
+  if (t.scene === 'clear') { const q = {}; eat(/難しい時/, () => (q.min = 6)); eat(/軽い時/, () => (q.max = 2)); eat(/今日(\d)つ目から/, (_, n) => (q.n = +n)); eat(/くり返しの時/, () => (q.rep = 1)); eat(/しめきりを過ぎた時/, () => (q.late = 1)); eat(/寝ている時/, () => (q.sleep = 1));
+    eat(/(仕事|勉強|暮らし|健康|交流|趣味|休み)の時/, (_, g) => (q.g = { 仕事: 'work', 勉強: 'study', 暮らし: 'life', 健康: 'body', 交流: 'people', 趣味: 'hobby', 休み: 'rest' }[g])); if (Object.keys(q).length) r.q = q; }
   eat(/日曜の「娘の旦那」が4回目まで済んだあと/, () => (r.after = 'sun-visit-16')); eat(/土曜の「桶の水」のあと/, () => (r.after = 'sat-visit-04')); eat(/1回だけ|1回目|寝ている時間は出さない|船が来る前|釣りの人が帰ったあと/g, () => {});
   eat(/前の話から(\d+)日以上/, (_, n) => (r.g = +n)); eat(/前の話のあと、次の|前の話の次の/, () => (r.g = 1)); eat(/曜から/, () => (c += '')); // 「日曜から」は曜日だけ見る
   if (/前の話/.test(t.cond) && r.g === 1) c = c || ''; // 曜日は下で
@@ -28,6 +31,7 @@ D.talks.forEach((t) => {
   if (c.after) { o.p = c.after; o.g = 1; }
   ['d', 'h', 's', 'or'].forEach((k) => c[k] && (o[k === 's' ? 'se' : k] = c[k]));
   if (t.scene !== 'diary' && !/^pal-/.test(t.id) && t.lines.some((x) => x.who === 'pal') && !c.need.includes('work')) c.need.push('out'); // ほかの人との会話に相棒が出るのは、外にいる時だけ
+  if (c.q) o.q = c.q;
   if (c.need.length) o.need = [...new Set(c.need)];
   t.lines.forEach((x) => x.t.split('\n').forEach((s, i) => { if (s.length > 14 || i > 1) bad.push(`${t.id}：長い「${s}」`); }));
   o.x = t.lines.map((x) => [x.who, x.face || '', x.t]); out.push(o);
@@ -35,7 +39,7 @@ D.talks.forEach((t) => {
 const ids = out.map((x) => x.i); ids.forEach((x, i) => ids.indexOf(x) !== i && bad.push(`${x}：同じ id`)); out.forEach((x) => x.p && !ids.includes(x.p) && bad.push(`${x.i}：先の話 ${x.p} がない`));
 if (bad.length) { console.error(bad.join('\n')); process.exit(1); }
 fs.writeFileSync(path.join(__dirname, '../talks.js'), `// 自動で作る。直す時は design/lines/talks.json を直して tools/build-talks.cjs を走らせる
-// i：名前 s：場面 l：0 何度でも・1 14日に1回・2 1回だけ k,n：続きの話 p,g：先の話と日数 d：曜日 h：時間 se：季節 need：いる人 x：[だれ, 顔, ことば]
+// i：名前 s：場面 l：0 何度でも・1 14日に1回・2 1回だけ k,n：続きの話 p,g：先の話と日数 d：曜日 h：時間 se：季節 need：いる人 q：終わったクエストの条件 x：[だれ, 顔, ことば]
 const TALKS = [
 ${out.map((x) => '  ' + JSON.stringify(x) + ',').join('\n')}
 ];
