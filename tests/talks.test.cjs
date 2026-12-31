@@ -41,8 +41,8 @@ srv.listen(0, 'localhost', async () => {
       if (!!q.sleep !== h < 6.5 || (q.g && q.g !== g) || (g === 'rest' && !q.g && !q.sleep) || (q.star && q.star !== star) || (q.rep && !rep) || (h > 6.5 && g !== 'rest' && !!q.late !== late) || (q.n && T.st.log.length < q.n)) ng.push(`合わない一言 ${h} ${g} ★${star} ${w[0].t}`);
       if (/がんばれ|頑張れ|できるよ|さすが|ね〜|よ〜|次は|早くし/.test(w.map((l) => l.t).join(''))) ng.push(`言わない言葉 ${w[0].t}`);
     }
-    // 毎日の用事：1日目と2日目は言う、3日目からは言わない
-    { at = new Date(2028, 0, 5).getTime() + 14 * 36e5; T.rollover(); const on = (...ds) => (T.st.log = ds.map((d) => ({ date: d, qid: 'x', genre: 'life' })), !!T.clearTalk({ genre: 'life', star: 3, rep: true, qid: 'x' })); if (!on('2028-01-05') || !on('2028-01-04', '2028-01-05') || on('2028-01-03', '2028-01-04', '2028-01-05')) ng.push('毎日の用事の3日目'); }
+    // いつもの用事：7日で2回目までは言う、3回目からは言わない（1日あいても同じ）
+    { at = new Date(2028, 0, 5).getTime() + 14 * 36e5; T.rollover(); const on = (...ds) => (T.st.log = ds.map((d) => ({ date: d, qid: 'x', genre: 'life' })), !!T.clearTalk({ genre: 'life', star: 3, rep: true, qid: 'x' })); if (!on('2028-01-05') || !on('2028-01-04', '2028-01-05') || on('2028-01-03', '2028-01-04', '2028-01-05') || on('2028-01-01', '2028-01-03', '2028-01-05')) ng.push('毎日の用事の3日目'); }
     // 大変そうなクエストを貼った時：★7から、1日1回、寝ている時間は出ない
     for (const [h, star, want] of [[14, 6, 0], [14, 7, 1], [15, 8, 0], [3, 8, 0]]) { at = new Date(2028, 0, 4).getTime() + h * 36e5; T.rollover(); if (h !== 15) T.st.postSaid = ''; const w = T.postTalk(star); if (!!w !== !!want) ng.push(`貼った時 ${h}時 ★${star}`); if (w) T.TALKS.filter((x) => x.s === 'post').forEach((x) => (day[x.i] = 1)); }
     return { ng: ng.slice(0, 12), n: ng.length, never: T.TALKS.filter((t) => !day[t.i] && !['diary', 'letter'].includes(t.s)).map((t) => t.i), once: Object.entries(count).filter(([i, n]) => T.TALKS.find((t) => t.i === i).l === 2 && n > 1), taps, bang: bang.length, size: JSON.stringify(T.st.said).length };

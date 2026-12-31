@@ -255,12 +255,13 @@ function pickTalk(scenes, short) {
 // クエストが終わった時の、相棒の一言。基本は★の数で選び、3割はジャンルや時間の話。しめきりを過ぎた時・寝ている時・「休み」は、それだけの言葉。最近の8つはくり返さない
 const pages = (t) => t.x.map((x) => ({ t: x[2], f: x[1] }));
 function clearTalk(c) {
-  if (c.rep && c.qid && [1, 2].every((n) => logsOn(addDays(st.today, -n)).some((l) => l.qid === c.qid))) return null; // 毎日の用事が3日つづいたら、わざわざ言わない
+  if (c.rep && c.qid && c.star < 7 && st.log.filter((l) => l.qid === c.qid && l.date < st.today && l.date >= addDays(st.today, -7)).length >= 2) return null; // いつもの用事は、わざわざ言わない（7日で3回目から。1日あいても数え直さない＝途切れた事が分からないように）
   const x = lifeNow(), asleep = !!(x && x.k === 'sleep'), n = st.log.filter((l) => l.date === st.today && l.genre !== 'rest').length, old = st.clearSaid || [], rest = c.genre === 'rest', star = Math.max(1, Math.min(8, c.star || 1));
   const all = TALKS.filter((t) => t.s === 'clear' && canSay(t)), by = (f) => all.filter((t) => f(t.q || {})), fresh8 = (a) => a.filter((t) => !old.includes(t.i));
   let ok = asleep ? by((q) => q.sleep) : rest ? by((q) => q.g === 'rest') : c.late ? by((q) => q.late) : by((q) => q.star === star);
   if (!asleep && !rest && !c.late && Math.random() < 0.3) { const more = fresh8(by((q) => !q.star && !q.sleep && !q.late && (!q.g || q.g === c.genre) && (!q.n || (q.n < 5 && n >= q.n)) && (!q.rep || c.rep))); if (more.length) ok = more; }
   if (!asleep && !rest && !c.late && n >= 5) { const five = fresh8(by((q) => q.n === 5)); if (five.length) ok = five; }
+  if (asleep) { const own = fresh8(ok.filter((t) => t.h)); if (own.length) ok = own; } // 夜ふかしは悪い事ではない、の一言を先に
   const f = fresh8(ok), g = ok.filter((t) => t.i !== old[old.length - 1]), t = pick(f.length ? f : g.length ? g : ok); if (!t) return null;
   st.clearSaid = old.filter((i) => i !== t.i).concat(t.i).slice(-8); save(); return pages(t);
 }
@@ -278,7 +279,7 @@ function nextLines() {
   if (resting()) return pickTalk(short ? ['rest', 'poke'] : ['rest'], short);
   const out = palOut(), done = (st.cleared || []).some((c) => c.genre !== 'rest'); if ((st.cleared || []).length) { st.cleared = []; save(); }
   const scenes = !out ? ['home'] : x && x.act === 'work' ? ['work'] : x && x.k === 'coffee' ? ['morning'] : x && x.k === 'stars' ? ['night', 'season', 'thread'] : ['idle', 'season', 'thread'];
-  if (hourF() >= 20 && !logsOn(st.today).length && TALKS.some((t) => t.s === 'none' && canSay(t))) { st.greeted = st.today; return pickTalk(['none']); }
+  if (hourF() >= 20 && Math.random() < 0.3 && TALKS.some((t) => t.s === 'none' && canSay(t))) { st.greeted = st.today; return pickTalk(['none']); } // クリアしたかどうかは見ない（「何もしなかったね」と聞こえないように）
   if (st.greeted !== st.today) { // その日はじめて：あいさつと、その時間の話を1つ
     const hi = TALKS.filter((t) => t.s === 'hello' && canSay(t)); if (hi.length) { st.greeted = st.today; save(); const t = pick(hi), a = sayTalk(t); return t.l ? a : a.concat(pickTalk(scenes)); } }
   if (out && done && TALKS.some((t) => t.s === 'paper' && canSay(t)) && Math.random() < 0.25) return pickTalk(['paper']);
@@ -1253,7 +1254,7 @@ function settle(c, s) {
   const lg = { id: rid(), date: t, at: Math.round(hourF() * 10) / 10, on: q && q.due === 'date' ? q.date : t, qid: c.qid, title: c.title, genre: c.genre, star: s, loot: c.loot, due: q ? q.due : '', rep: !!(q && q.repeat), ...(q && q.due === 'by' ? { by: q.by } : {}) }; st.log.push(lg); c.logId = u.id = lg.id; (st.cleared = st.cleared || []).push({ id: lg.id, title: c.title, genre: c.genre, star: s });
   if (!rest) st.starsUsed.push(s); st.lastGenre = c.genre;
   if (q) { if (q.repeat) { q.done = true; q.later = false; } else st.quests = st.quests.filter((x) => x !== q); }
-  c.line = ''; c.face = 'plain'; c.rep = lg.rep; c.late = !!(q && q.due === 'by' && q.by && q.by < t); c.word = clearTalk(c);
+  c.line = ''; c.face = 'plain'; c.rep = lg.rep; c.late = !!(q && q.due === 'by' && q.by && q.by < t); c.word = clearTalk(c); if (!c.word) st.cleared.pop(); // 言わない事にした用事は、あとで話しかけた時も話に出さない
   if (q) (st.undo = st.undo || []).push(u);
 }
 const undoOf = (id) => (st.undo || []).find((u) => u.id === id);
