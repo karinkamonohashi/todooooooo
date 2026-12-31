@@ -569,6 +569,10 @@ function buildPaper() {
   const by = Y + H + 24;
   const float = (bottom) => { // 前の画面の上に浮かべる：板は出さず、紙とボタンだけ
     o.splice(o.indexOf(wood), 1); const DY = wide() ? 44 - Y : 0; if (wide()) o.forEach((x) => { if (back.includes(x)) return move(x, edgeL() + 21); move(x, 0, DY); if (x.zy != null) x.zy += DY; });
+    if (wide() && bottom + DY + 10 > VHT()) { // 窓が低くて下のボタンが切れる時は、ボタンを紙の右どなりに縦に並べる
+      const yb = Math.min(Y + DY + H, VHT() - 20), at = { pclear: [yb - 340, 300], pedit: [yb - 190, 300], del: [yb - 92, 300] };
+      Object.entries(at).forEach(([u, [y, w]]) => { const b = o.find((x) => x.uid === u); if (b) Object.assign(b, { x: X + W + 36, y, w }); }); bottom = Y + H + 20;
+    }
     setScreens('クエストの紙', bottom + DY + (wide() ? 10 : 40)); return o;
   };
   const spread = () => { // 広い画面：左に紙、右にボタン（板も横に広げる）
