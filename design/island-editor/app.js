@@ -251,13 +251,20 @@ function pickTalk(scenes, short) {
   if (some.length && (!any.length || Math.random() < 0.75)) return sayTalk(pick(now1.length && Math.random() < 0.5 ? now1 : some)); // 半分は、その時だけの話から
   const rest = any.filter((t) => t.i !== lastTalk), l = rest.length ? rest : any.length ? any : TALKS.filter((t) => t.s === 'poke' && !t.l); return sayTalk(pick(l));
 }
-// クエストが終わった時の、相棒の一言。ほめすぎない・つぎを急かさない。最近の8つはくり返さない
+// クエストが終わった時の、相棒の一言。基本は★の数で選び、3割はジャンルや時間の話。しめきりを過ぎた時・寝ている時・「休み」は、それだけの言葉。最近の8つはくり返さない
+const pages = (t) => t.x.map((x) => ({ t: x[2], f: x[1] }));
 function clearTalk(c) {
-  const x = lifeNow(), asleep = !!(x && x.k === 'sleep'), n = st.log.filter((l) => l.date === st.today && l.genre !== 'rest').length, old = st.clearSaid || [], rest = c.genre === 'rest';
-  const fit = TALKS.filter((t) => { const q = t.q || {}; return t.s === 'clear' && !!q.sleep === asleep && canSay(t) && (rest ? asleep || q.g === 'rest' : (!q.g || q.g === c.genre) && (!q.min || c.star >= q.min) && (!q.max || c.star <= q.max) && (!q.n || n >= q.n) && (!q.rep || c.rep) && (!q.late || c.late)); });
-  let ok = fit.filter((t) => !old.includes(t.i)); if (!ok.length) ok = fit.filter((t) => t.i !== old[old.length - 1]); if (!ok.length) ok = fit; if (!ok.length) return null;
-  const late = ok.filter((t) => t.q && t.q.late), own = ok.filter((t) => t.q || t.h), t = pick(late.length ? late : own.length && Math.random() < 0.7 ? own : ok);
-  st.clearSaid = old.concat(t.i).slice(-8); save(); return { t: t.x[0][2], f: t.x[0][1] };
+  const x = lifeNow(), asleep = !!(x && x.k === 'sleep'), n = st.log.filter((l) => l.date === st.today && l.genre !== 'rest').length, old = st.clearSaid || [], rest = c.genre === 'rest', star = Math.max(1, Math.min(8, c.star || 1));
+  const all = TALKS.filter((t) => t.s === 'clear' && canSay(t)), by = (f) => all.filter((t) => f(t.q || {})), fresh8 = (a) => a.filter((t) => !old.includes(t.i));
+  let ok = asleep ? by((q) => q.sleep) : rest ? by((q) => q.g === 'rest') : c.late ? by((q) => q.late) : by((q) => q.star === star);
+  if (!asleep && !rest && !c.late && Math.random() < 0.3) { const more = fresh8(by((q) => !q.star && !q.sleep && !q.late && (!q.g || q.g === c.genre) && (!q.n || n >= q.n) && (!q.rep || c.rep))); if (more.length) ok = more; }
+  const f = fresh8(ok), g = ok.filter((t) => t.i !== old[old.length - 1]), t = pick(f.length ? f : g.length ? g : ok); if (!t) return null;
+  st.clearSaid = old.filter((i) => i !== t.i).concat(t.i).slice(-8); save(); return pages(t);
+}
+// 大変そうなクエスト（★7から）を貼った時の一言。1日1回まで、寝ている時間は出ない
+function postTalk(star) {
+  const x = lifeNow(); if ((x && x.k === 'sleep') || st.postSaid === st.today) return null;
+  const t = pick(TALKS.filter((k) => k.s === 'post' && canSay(k) && star >= ((k.q || {}).min || 0))); if (!t) return null; st.postSaid = st.today; save(); return pages(t);
 }
 // 島の相棒・相棒の家をタップした時
 function nextLines() {
@@ -930,16 +937,18 @@ function notice(text, ms = 2400) {
   if (ms) noteT = setTimeout(unnote, ms); refresh();
 }
 function unnote() { clearTimeout(noteT); if (!NOTE.length) return; anim('note', { alpha: [1, 0] }, 240); noteT = setTimeout(() => { NOTE = []; refresh(); }, 250); }
-function sayClear(c) { const w = c.word || { t: '', f: 'smile' }; say([w.t, lootLine(c)].filter(Boolean).join('\n'), w.f, 3600); }
-function say(text, face = 'smile', ms = 2600) {
+// 長い言葉は、吹き出しを2つに分けて順に出す。拾い物は最後の吹き出しに
+function sayPages(ps, end = '') { const [p, ...more] = ps; say(more.length ? p.t : [p.t, end].filter(Boolean).join('\n'), p.f, more.length ? 2600 : 3600, more.length ? () => sayPages(more, end) : null); }
+function sayClear(c) { sayPages(c.word || [{ t: '', f: 'smile' }], lootLine(c)); }
+function say(text, face = 'smile', ms = 2600, next = null) {
   if (!text || homeOpen) return;
-  bubble(text, face, ms, E.S.name === 'ホーム' ? 1130 + VHT() - PH : VHT() - 230);
+  bubble(text, face, ms, E.S.name === 'ホーム' ? 1130 + VHT() - PH : VHT() - 230, next);
 }
-function bubble(text, face, ms, y) {
+function bubble(text, face, ms, y, next) {
   const h = text.split('\n').length > 2 ? 206 : 170; y -= h - 170; // 3行の時は、上にのばす
   BUB = [mk(FACE[face] || FACE.smile, 24, y - 10 + (h - 170) / 2, { s: 0.62, fix: 1, uid: 'bubA' }), mk('ui-paper', 190, y, { w: 560, h, text, st: 'body', ts: 30, fix: 1, uid: 'bubP', hand: 1 })];
   BUB.forEach((o) => anim(o.uid, { dy: [40, 0], alpha: [0, 1] }, 260));
-  clearTimeout(bubT); bubT = setTimeout(() => { BUB.forEach((o) => anim(o.uid, { alpha: [1, 0] }, 300)); setTimeout(() => { BUB = []; refresh(); }, 320); }, ms);
+  clearTimeout(bubT); bubT = setTimeout(() => { if (next) return next(); BUB.forEach((o) => anim(o.uid, { alpha: [1, 0] }, 300)); setTimeout(() => { BUB = []; refresh(); }, 320); }, ms);
   refresh();
 }
 function modal({ title, text, face, buttons, input, h }) {
@@ -1269,6 +1278,7 @@ function post() {
   // 紙が貼られる動き
   const idx = boardList(st.tab).indexOf(q), card = E.S.objs.find((o) => o.arg === q.id && o.id === 'ui-paper'), y = card ? card.y : 424 + Math.floor(idx / 2) * 532; E.scroll = Math.max(0, y - 500);
   E.S.objs.filter((o) => o.arg === q.id).forEach((o) => anim(o.uid, { dy: [-120, 0], alpha: [0, 1], sc: [1.12, 1] }, 420));
+  const w = isNew && postTalk(q.star); if (w) bubT = setTimeout(() => { if (E.S.name === '掲示板' && !OV.length) sayPages(w); }, 700); // 貼り終わってから
 }
 function rewardEditor(r) {
   const v = r ? { name: r.name, price: { ...r.price } } : { name: '', price: { g: 3 } };
@@ -1808,5 +1818,5 @@ addEventListener('keydown', (e) => { if (!E || e.key !== 'Escape' || e.isComposi
   if (homeOpen && !OV.length && E.S.name === 'ホーム') return talkStep();
   const b = OV.length ? OV.find((o) => o.on && o.on !== 'noop' && /^(やめる|閉じる|とじる|あとで|もどる|キャンセル)$/.test((o.text || '').trim())) : E.S.objs.find((o) => ESC_BACK.includes(o.uid) && o.on);
   if (b && ACT[b.on]) ACT[b.on](b.arg, b); });
-window.__todo = { get st() { return st; }, get draft() { return draft; }, ACT, clkSet, lifeNow, visitNow, nextLines, clearTalk, TALKS, pickTalk, palOut, openDemo, now, refresh, go, rollover, say, openMusic, openAccount, passkey, visitLines, openTalk, VISIT, syncPush, syncPull, get SM() { return SM; }, get E() { return E; } };
+window.__todo = { get st() { return st; }, get draft() { return draft; }, ACT, clkSet, lifeNow, visitNow, nextLines, clearTalk, postTalk, TALKS, pickTalk, palOut, openDemo, now, refresh, go, rollover, say, openMusic, openAccount, passkey, visitLines, openTalk, VISIT, syncPush, syncPull, get SM() { return SM; }, get E() { return E; } };
 })();
