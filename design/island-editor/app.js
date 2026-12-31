@@ -1720,7 +1720,7 @@ async function moveOnce() {
   }
   oldSM = null; try { localStorage.removeItem(OLD_KEY); } catch (e) {} return true;
 }
-async function askGoogle() { if (!oldSM || authed()) return; const ok = await movePasskey(); if (ok && !modal.cur && !authed()) openAccount('Googleでのログインに変わりました。\nデータはこのデバイスに残っています。'); }
+async function askGoogle() { if (!oldSM || authed()) return; const ok = await movePasskey(); if (ok && !modal.cur && !authed()) openAccount('ログイン方法が\nGoogleに変わりました。\nデータはこのデバイスに残っています。'); }
 async function fbLogin() {
   closeModal(); if (fbBusy) return;
   const F = window.TODO_FB; if (!F) { fb().catch(() => {}); return notice('読み込み中です\nもう一度お試しください', 3600); } // 窓は、押した直後でないと開けない
