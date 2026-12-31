@@ -272,11 +272,11 @@ function postTalk(star) {
 function nextLines() {
   const x = lifeNow(), n = talkN('pal'), short = n > 3;
   if (x && x.k === 'sleep') return pickTalk(['sleep']);
+  if (st.back) { delete st.back; st.greeted = st.today; save(); return pickTalk(['back']); }
   const ib = st.inbox.shift(); if (ib) { save(); return inboxLines(ib); }
   if (resting()) return pickTalk(short ? ['rest', 'poke'] : ['rest'], short);
   const out = palOut(), done = (st.cleared || []).some((c) => c.genre !== 'rest'); if ((st.cleared || []).length) { st.cleared = []; save(); }
   const scenes = !out ? ['home'] : x && x.act === 'work' ? ['work'] : x && x.k === 'coffee' ? ['morning'] : x && x.k === 'stars' ? ['night', 'season', 'thread'] : ['idle', 'season', 'thread'];
-  if (st.back) { delete st.back; st.greeted = st.today; save(); return pickTalk(['back']); }
   if (hourF() >= 20 && !logsOn(st.today).length && TALKS.some((t) => t.s === 'none' && canSay(t))) { st.greeted = st.today; return pickTalk(['none']); }
   if (st.greeted !== st.today) { // その日はじめて：あいさつと、その時間の話を1つ
     const hi = TALKS.filter((t) => t.s === 'hello' && canSay(t)); if (hi.length) { st.greeted = st.today; save(); const t = pick(hi), a = sayTalk(t); return t.l ? a : a.concat(pickTalk(scenes)); } }
