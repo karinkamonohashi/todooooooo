@@ -7,7 +7,7 @@ const line = (s) => src[at(s)], block = (s) => { const i = at(s); let e = i; whi
 const a0 = at('const SYNC_KEY'), b0 = at("addEventListener('storage'", a0);
 const CODE = [
   'const TALKS = [];', // セリフ（talks.js）は、このテストでは使わない
-  "const p2=(n)=>String(n).padStart(2,'0'),DAY_START=4,MOODS={a:1},missOf=()=>'drop',weekUsed=()=>false,logsOn=(k)=>st.log.filter((l)=>l.date===k),pick=(a)=>a[0],DEMO=false,CLK={};",
+  "const p2=(n)=>String(n).padStart(2,'0'),DAY_START=4,MOODS={a:1},missOf=()=>'drop',weekUsed=()=>false,logsOn=(k)=>st.log.filter((l)=>l.date===k),pick=(a)=>a[0],DEMO=false,TRY=false,CLK={};",
   ...['const keyOf', 'const parse', 'const addDays', 'const nowMs', 'const now =', 'const todayKey', 'const weekOf', 'const LS =', 'const rid', 'let st = null'].map(line), block('function fresh()'),
   src.slice(at('let lsRaw'), at('const usualStar')).join('\n'), block('function rollover()'),
   "let homeLines=[],E={S:{name:'x'}};function refresh(){save();}function go(){refresh();}function modal(o){modal.cur={...o};__log.push('窓:'+o.title);refresh();}function closeModal(){modal.cur=null;refresh();}function notice(t){__log.push(t.split('\\n')[0]);}function unnote(){}",
