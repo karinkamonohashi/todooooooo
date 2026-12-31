@@ -164,7 +164,7 @@ function rollover() {
   const t = todayKey(); if (st.today === t) return false;
   const prev = st.today; delete st.undo;
   if (!st.start) st.start = t;
-  if (prev && addDays(prev, 7) <= t) st.back = t; // 1週間ぶり
+  if (prev && addDays(prev, 7) <= t) st.back = addDays(prev, 28) <= t ? 'long' : 'week'; // 久しぶり
   if (prev) {
     const newWeek = weekOf(prev) !== weekOf(t);
     if (newWeek && weekUsed(weekOf(prev))) st.inbox.push({ k: 'weekLetter' });
@@ -255,6 +255,7 @@ function pickTalk(scenes, short) {
 // クエストが終わった時の、相棒の一言。基本は★の数で選び、3割はジャンルや時間の話。しめきりを過ぎた時・寝ている時・「休み」は、それだけの言葉。最近の8つはくり返さない
 const pages = (t) => t.x.map((x) => ({ t: x[2], f: x[1] }));
 function clearTalk(c) {
+  if (c.rep && c.qid && [1, 2].every((n) => logsOn(addDays(st.today, -n)).some((l) => l.qid === c.qid))) return null; // 毎日の用事が3日つづいたら、わざわざ言わない
   const x = lifeNow(), asleep = !!(x && x.k === 'sleep'), n = st.log.filter((l) => l.date === st.today && l.genre !== 'rest').length, old = st.clearSaid || [], rest = c.genre === 'rest', star = Math.max(1, Math.min(8, c.star || 1));
   const all = TALKS.filter((t) => t.s === 'clear' && canSay(t)), by = (f) => all.filter((t) => f(t.q || {})), fresh8 = (a) => a.filter((t) => !old.includes(t.i));
   let ok = asleep ? by((q) => q.sleep) : rest ? by((q) => q.g === 'rest') : c.late ? by((q) => q.late) : by((q) => q.star === star);
@@ -272,7 +273,7 @@ function postTalk(star) {
 function nextLines() {
   const x = lifeNow(), n = talkN('pal'), short = n > 3;
   if (x && x.k === 'sleep') return pickTalk(['sleep']);
-  if (st.back) { delete st.back; st.greeted = st.today; save(); return pickTalk(['back']); }
+  if (st.back) { const long = st.back === 'long'; delete st.back; st.greeted = st.today; save(); return sayTalk(pick(TALKS.filter((t) => t.s === 'back' && !!(t.q && t.q.long) === long))); } // 言うのは1回だけ。長く空いた人には、来なかった事を言わない
   const ib = st.inbox.shift(); if (ib) { save(); return inboxLines(ib); }
   if (resting()) return pickTalk(short ? ['rest', 'poke'] : ['rest'], short);
   const out = palOut(), done = (st.cleared || []).some((c) => c.genre !== 'rest'); if ((st.cleared || []).length) { st.cleared = []; save(); }
@@ -943,7 +944,7 @@ function notice(text, ms = 2400) {
 function unnote() { clearTimeout(noteT); if (!NOTE.length) return; anim('note', { alpha: [1, 0] }, 240); noteT = setTimeout(() => { NOTE = []; refresh(); }, 250); }
 // 長い言葉は、吹き出しを2つに分けて順に出す。拾い物は最後の吹き出しに
 function sayPages(ps, end = '') { const [p, ...more] = ps; say(more.length ? p.t : [p.t, end].filter(Boolean).join('\n'), p.f, more.length ? 2600 : 3600, more.length ? () => sayPages(more, end) : null); }
-function sayClear(c) { sayPages(c.word || [{ t: '', f: 'smile' }], lootLine(c)); }
+function sayClear(c) { if (!c.word && !c.loot) return refresh(); sayPages(c.word || [{ t: '', f: 'normal' }], lootLine(c)); }
 function say(text, face = 'smile', ms = 2600, next = null) {
   if (!text || homeOpen) return;
   bubble(text, face, ms, E.S.name === 'ホーム' ? 1130 + VHT() - PH : VHT() - 230, next);

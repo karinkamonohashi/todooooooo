@@ -11,6 +11,7 @@ function parse(t) {
   // クエストが終わった時・貼った時だけの条件。q：g ジャンル、star ちょうどその★、min その★から、n 今日の何個目から、rep くり返し、late しめきりを過ぎた、sleep 相棒が寝ている
   if (t.scene === 'clear' || t.scene === 'post') { const q = {}; eat(/★(\d)の時/, (_, n) => (q.star = +n)); eat(/★(\d)から/, (_, n) => (q.min = +n)); eat(/今日(\d)つ目から/, (_, n) => (q.n = +n)); eat(/くり返しの時/, () => (q.rep = 1)); eat(/しめきりを過ぎた時/, () => (q.late = 1)); eat(/寝ている時/, () => (q.sleep = 1));
     eat(/(仕事|勉強|暮らし|健康|交流|趣味|休み)の時/, (_, g) => (q.g = { 仕事: 'work', 勉強: 'study', 暮らし: 'life', 健康: 'body', 交流: 'people', 趣味: 'hobby', 休み: 'rest' }[g])); if (Object.keys(q).length) r.q = q; }
+  if (t.scene === 'back') eat(/1か月ぶり/, () => (r.q = { long: 1 }));
   eat(/日曜の「娘の旦那」が4回目まで済んだあと/, () => (r.after = 'sun-visit-16')); eat(/土曜の「桶の水」のあと/, () => (r.after = 'sat-visit-04')); eat(/1回だけ|1回目|寝ている時間は出さない|船が来る前|釣りの人が帰ったあと/g, () => {});
   eat(/前の話から(\d+)日以上/, (_, n) => (r.g = +n)); eat(/前の話のあと、次の|前の話の次の/, () => (r.g = 1)); eat(/曜から/, () => (c += '')); // 「日曜から」は曜日だけ見る
   if (/前の話/.test(t.cond) && r.g === 1) c = c || ''; // 曜日は下で
