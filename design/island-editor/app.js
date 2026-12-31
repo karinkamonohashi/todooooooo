@@ -166,6 +166,7 @@ function rollover() {
   const t = todayKey(); if (st.today === t) return false;
   const prev = st.today; delete st.undo;
   if (!st.start) st.start = t;
+  if (prev && addDays(prev, 7) <= t) st.back = addDays(prev, 28) <= t ? 'long' : 'week'; // 久しぶり
   if (prev) {
     const newWeek = weekOf(prev) !== weekOf(t);
     if (newWeek && weekUsed(weekOf(prev))) st.inbox.push({ k: 'weekLetter' });
@@ -224,7 +225,7 @@ function visitNow() { const h = hourF(), wd = now().getDay(); return VISIT.find(
 
 /* ================= 会話をえらぶ（ことばは talks.js。原稿は design/lines/talks.json） =================
    0 何度でも　1 14日に1回　2 1回だけ（続きの話は、日をおいて1つずつ）。言った日は st.said に残す
-   10分のあいだに4回目からは、短い返事だけ。クリアの話は、したがらない（4回に1回、紙を見かけた時だけ） */
+   10分のあいだに4回目からは、短い返事だけ。クエストが終わった時は、clearTalk が一言えらぶ */
 const SAID_DAYS = 14;
 let talkLog = [], lastTalk = '';
 function talkN(who) { const n = Date.now(); talkLog = talkLog.filter((x) => n - x.t < 10 * 60e3); talkLog.push({ t: n, who }); return talkLog.filter((x) => x.who === who).length; }
@@ -253,17 +254,37 @@ function pickTalk(scenes, short) {
   if (some.length && (!any.length || Math.random() < 0.75)) return sayTalk(pick(now1.length && Math.random() < 0.5 ? now1 : some)); // 半分は、その時だけの話から
   const rest = any.filter((t) => t.i !== lastTalk), l = rest.length ? rest : any.length ? any : TALKS.filter((t) => t.s === 'poke' && !t.l); return sayTalk(pick(l));
 }
+// クエストが終わった時の、相棒の一言。基本は★の数で選び、3割はジャンルや時間の話。しめきりを過ぎた時・寝ている時・「休み」は、それだけの言葉。最近の8つはくり返さない
+const pages = (t) => t.x.map((x) => ({ t: x[2], f: x[1] }));
+function clearTalk(c) {
+  if (c.rep && c.qid && c.star < 7 && st.log.filter((l) => l.qid === c.qid && l.date < st.today && l.date >= addDays(st.today, -7)).length >= 2) return null; // いつもの用事は、わざわざ言わない（7日で3回目から。1日あいても数え直さない＝途切れた事が分からないように）
+  const x = lifeNow(), asleep = !!(x && x.k === 'sleep'), n = st.log.filter((l) => l.date === st.today && l.genre !== 'rest').length, old = st.clearSaid || [], rest = c.genre === 'rest', star = Math.max(1, Math.min(8, c.star || 1));
+  const all = TALKS.filter((t) => t.s === 'clear' && canSay(t)), by = (f) => all.filter((t) => f(t.q || {})), fresh8 = (a) => a.filter((t) => !old.includes(t.i));
+  let ok = asleep ? by((q) => q.sleep) : rest ? by((q) => q.g === 'rest') : c.late ? by((q) => q.late) : by((q) => q.star === star);
+  if (!asleep && !rest && !c.late && Math.random() < 0.3) { const more = fresh8(by((q) => !q.star && !q.sleep && !q.late && (!q.g || q.g === c.genre) && (!q.n || (q.n < 5 && n >= q.n)) && (!q.rep || c.rep))); if (more.length) ok = more; }
+  if (!asleep && !rest && !c.late && n >= 5) { const five = fresh8(by((q) => q.n === 5)); if (five.length) ok = five; }
+  if (asleep) { const own = fresh8(ok.filter((t) => t.h)); if (own.length) ok = own; } // 夜ふかしは悪い事ではない、の一言を先に
+  const f = fresh8(ok), g = ok.filter((t) => t.i !== old[old.length - 1]), t = pick(f.length ? f : g.length ? g : ok); if (!t) return null;
+  st.clearSaid = old.filter((i) => i !== t.i).concat(t.i).slice(-8); save(); return pages(t);
+}
+// 大変そうなクエスト（★7から）を貼った時の一言。1日1回まで、寝ている時間は出ない
+function postTalk(star) {
+  const x = lifeNow(); if ((x && x.k === 'sleep') || st.postSaid === st.today) return null;
+  const t = pick(TALKS.filter((k) => k.s === 'post' && canSay(k) && star >= ((k.q || {}).min || 0))); if (!t) return null; st.postSaid = st.today; save(); return pages(t);
+}
 // 島の相棒・相棒の家をタップした時
 function nextLines() {
   const x = lifeNow(), n = talkN('pal'), short = n > 3;
   if (x && x.k === 'sleep') return pickTalk(['sleep']);
+  if (st.back) { const long = st.back === 'long'; delete st.back; st.greeted = st.today; save(); return sayTalk(pick(TALKS.filter((t) => t.s === 'back' && !!(t.q && t.q.long) === long))); } // 言うのは1回だけ。長く空いた人には、来なかった事を言わない
   const ib = st.inbox.shift(); if (ib) { save(); return inboxLines(ib); }
   if (resting()) return pickTalk(short ? ['rest', 'poke'] : ['rest'], short);
   const out = palOut(), done = (st.cleared || []).some((c) => c.genre !== 'rest'); if ((st.cleared || []).length) { st.cleared = []; save(); }
   const scenes = !out ? ['home'] : x && x.act === 'work' ? ['work'] : x && x.k === 'coffee' ? ['morning'] : x && x.k === 'stars' ? ['night', 'season', 'thread'] : ['idle', 'season', 'thread'];
+  if (hourF() >= 20 && Math.random() < 0.3 && TALKS.some((t) => t.s === 'none' && canSay(t))) { st.greeted = st.today; return pickTalk(['none']); } // クリアしたかどうかは見ない（「何もしなかったね」と聞こえないように）
   if (st.greeted !== st.today) { // その日はじめて：あいさつと、その時間の話を1つ
     const hi = TALKS.filter((t) => t.s === 'hello' && canSay(t)); if (hi.length) { st.greeted = st.today; save(); const t = pick(hi), a = sayTalk(t); return t.l ? a : a.concat(pickTalk(scenes)); } }
-  if (out && done && Math.random() < 0.25) return pickTalk(['paper']);
+  if (out && done && TALKS.some((t) => t.s === 'paper' && canSay(t)) && Math.random() < 0.25) return pickTalk(['paper']);
   return pickTalk(short ? scenes.concat('poke') : scenes, short);
 }
 function visitLines(v) { return pickTalk(v.k === 'gob' ? ['gob', 'gobduo'] : [v.who], talkN(v.k) > 3); }
@@ -334,7 +355,7 @@ function checkQuest(id) {
   if (r.lg) { undoClear(r.lg.id); refresh(); if (!calm()) ['hqN', 'hqD'].forEach((u) => anim(u + i, { alpha: [0.45, 1] }, 120)); return; } // 取り消しは、すぐに
   const c = { qid: id, title: r.q.title, genre: r.q.genre }; settle(c, r.q.star); save(); if (!calm()) hush = performance.now() + 530; refresh();
   strikeRow(id);
-  setTimeout(() => { if (E.S.name !== 'ホーム' || OV.length || homeOpen) return; if (c.loot) bubble(lootLine(c), 'smile', 2400, 1130 + VHT() - PH); else refresh(); }, calm() ? 0 : 540);
+  setTimeout(() => { if (E.S.name !== 'ホーム' || OV.length || homeOpen) return; sayClear(c); }, calm() ? 0 : 540);
 }
 function buildHome() {
   let o = from('ホーム'); const d = homeOpen ? homeLines[Math.min(homeI, homeLines.length - 1)] : null;
@@ -925,14 +946,18 @@ function notice(text, ms = 2400) {
   if (ms) noteT = setTimeout(unnote, ms); refresh();
 }
 function unnote() { clearTimeout(noteT); if (!NOTE.length) return; anim('note', { alpha: [1, 0] }, 240); noteT = setTimeout(() => { NOTE = []; refresh(); }, 250); }
-function say(text, face = 'smile', ms = 2600) {
+// 長い言葉は、吹き出しを2つに分けて順に出す。拾い物は最後の吹き出しに
+function sayPages(ps, end = '') { const [p, ...more] = ps; say(more.length ? p.t : [p.t, end].filter(Boolean).join('\n'), p.f, more.length ? 2600 : 3600, more.length ? () => sayPages(more, end) : null); }
+function sayClear(c) { if (!c.word && !c.loot) return refresh(); sayPages(c.word || [{ t: '', f: 'normal' }], lootLine(c)); }
+function say(text, face = 'smile', ms = 2600, next = null) {
   if (!text || homeOpen) return;
-  bubble(text, face, ms, E.S.name === 'ホーム' ? 1130 + VHT() - PH : VHT() - 230);
+  bubble(text, face, ms, E.S.name === 'ホーム' ? 1130 + VHT() - PH : VHT() - 230, next);
 }
-function bubble(text, face, ms, y) {
-  BUB = [mk(FACE[face] || FACE.smile, 24, y - 10, { s: 0.62, fix: 1, uid: 'bubA' }), mk('ui-paper', 190, y, { w: 560, h: 170, text, st: 'body', ts: 30, fix: 1, uid: 'bubP', hand: 1 })];
+function bubble(text, face, ms, y, next) {
+  const h = text.split('\n').length > 2 ? 206 : 170; y -= h - 170; // 3行の時は、上にのばす
+  BUB = [mk(FACE[face] || FACE.smile, 24, y - 10 + (h - 170) / 2, { s: 0.62, fix: 1, uid: 'bubA' }), mk('ui-paper', 190, y, { w: 560, h, text, st: 'body', ts: 30, fix: 1, uid: 'bubP', hand: 1 })];
   BUB.forEach((o) => anim(o.uid, { dy: [40, 0], alpha: [0, 1] }, 260));
-  clearTimeout(bubT); bubT = setTimeout(() => { BUB.forEach((o) => anim(o.uid, { alpha: [1, 0] }, 300)); setTimeout(() => { BUB = []; refresh(); }, 320); }, ms);
+  clearTimeout(bubT); bubT = setTimeout(() => { if (next) return next(); BUB.forEach((o) => anim(o.uid, { alpha: [1, 0] }, 300)); setTimeout(() => { BUB = []; refresh(); }, 320); }, ms);
   refresh();
 }
 function modal({ title, text, face, buttons, input, h }) {
@@ -1109,17 +1134,17 @@ function endFx() { const fx = FX; if (!fx) return; while (FX === fx && fx.steps.
 const tagOf = (o) => (/-/.test(o.uid) && o.on === 'card' ? o.arg : null);
 // 掲示板の紙を、1枚ずつのまとまりにする（パソコンの「毎週」は、受注中と予定の両方に同じ紙が出るので、何枚目かも見る）
 function cardsOf(objs) { const m = new Map(), seen = {}; let k = ''; objs.forEach((o) => { const id = tagOf(o); if (!id) return; if (o.uid === '16ouz6a-' + id) { seen[id] = (seen[id] || 0) + 1; k = id + '#' + seen[id]; m.set(k, { id, x: o.x, y: o.y, list: [] }); } if (m.has(k)) m.get(k).list.push(o); }); return m; }
-function clearFx(id, last) {
+function clearFx(id, c) {
   const slow = !calm(), back = (shotOf && shotOf.name) || (fromHome ? 'ホーム' : '掲示板'), D = shot ? (slow ? 160 : 120) : -16, V = shot ? D : slow ? 220 : 120 /* スマホは、紙だけを先に消すと何もない板がはさまってチカッとするので、もどり先へ直接とけるように */, fx = { t0: performance.now(), steps: [], G: { sheet: { alpha: 1 } }, show: null, veil: null };
   const shot0 = shot, O = shot ? 0 : -120, bg = (o) => /^wbg/.test(o.uid) || o.uid === 'outTap';
   fx.mark = (objs) => objs.forEach((o) => { if (!bg(o)) o.g = 'sheet'; }); fx.tick = shot ? (t) => (fx.G.sheet.alpha = span(t, 0, D - 16, 1, 0, inOut)) : null;
   const open = () => { // 紙が消えた画面を写しとり、もどった画面の上で薄くしていく
     const c = document.createElement('canvas'); c.width = E.cv.width; c.height = E.cv.height; c.getContext('2d').drawImage(E.cv, 0, 0); fx.G = {}; fx.mark = null; if (!slow) fx.show = null;
     fx.veil = { img: c, a: 1 }; fx.tick = (t) => { fx.veil && (fx.veil.a = span(t, D + 16, V, 1, 0, shot0 ? ease : inOut)); }; closeFloat(); };
-  const done = () => { FX = null; refresh(); say(last, 'smile', 2400); };
+  const done = () => { FX = null; refresh(); sayClear(c); };
   fx.steps.push([D + 16, open], [D + 16 + V, () => (fx.veil = null)]);
   if (!slow) fx.steps.push([D + V + 20, done]);
-  else if (back === 'ホーム') fx.steps.push([330 + O, () => { if (!E.S.objs.some((o) => /^hqR/.test(o.uid) && o.arg === id)) done(); }], [440 + O, () => { FX = null; refresh(); strikeRow(id); setTimeout(() => { if (E.S.name === 'ホーム' && !OV.length && !homeOpen) say(last, 'smile', 2400); }, 600); }]);
+  else if (back === 'ホーム') fx.steps.push([330 + O, () => { if (!E.S.objs.some((o) => /^hqR/.test(o.uid) && o.arg === id)) done(); }], [440 + O, () => { FX = null; refresh(); strikeRow(id); setTimeout(() => { if (E.S.name === 'ホーム' && !OV.length && !homeOpen) sayClear(c); }, 600); }]);
   else {
     let gone = [], hs = null;
     const setGone = (objs) => { gone = objs.filter((o) => tagOf(o) === id); gone.forEach((o) => (o.g = 'gone')); };
@@ -1205,12 +1230,12 @@ function houseTalk() { if (homeOpen) return talkStep(); openTalk(nextLines()); r
 function gobTalk() { if (homeOpen) return talkStep(); const v = visitNow(); if (v) openTalk(visitLines(v)); refresh(); }
 function clearQuest() {
   const q = st.quests.find((x) => x.id === cur); if (!q || FX) return; // 消えるあいだの連打は1回だけ
-  // おみやげだけ、相棒が小さく教える（クリアの画面もハンコも出さない。相棒の話は、つぎに島にもどったとき）
+  // 相棒が小さな吹き出しで一言いい、おみやげがあれば続けて教える（クリアの画面もハンコも出さない）
   const old = { ...st, quests: st.quests.map((x) => ({ ...x })), log: st.log.slice(), cleared: (st.cleared || []).slice(), undo: (st.undo || []).slice() };
   clr = { qid: q.id, title: q.title, genre: q.genre, star: q.star, chosen: false }; settle(clr, q.star); save(); // 書いたときの★のまま
-  hush = performance.now() + (calm() ? 0 : 900); FX = clearFx(q.id, lootLine(clr)); FX.show = old; FX.mark(E.S.objs);
+  hush = performance.now() + (calm() ? 0 : 900); FX = clearFx(q.id, clr); FX.show = old; FX.mark(E.S.objs);
 }
-const lootLine = (c) => (c.loot ? `${RES[c.loot.r].name}を${c.loot.n > 1 ? c.loot.n + 'こ' : ''}ひろったよ。` : '');
+const lootLine = (c) => (c.loot ? `${RES[c.loot.r].name}を${c.loot.n > 1 ? c.loot.n + 'こ' : ''}ひろったよ` : '');
 function feel(s) {
   if (!clr) return;
   if (clr.chosen) { // 選びなおし：★と言葉だけ変える（拾い物はそのまま）
@@ -1232,7 +1257,7 @@ function settle(c, s) {
   const lg = { id: rid(), date: t, at: Math.round(hourF() * 10) / 10, on: q && q.due === 'date' ? q.date : t, qid: c.qid, title: c.title, genre: c.genre, star: s, loot: c.loot, due: q ? q.due : '', rep: !!(q && q.repeat), ...(q && q.due === 'by' ? { by: q.by } : {}) }; st.log.push(lg); c.logId = u.id = lg.id; (st.cleared = st.cleared || []).push({ id: lg.id, title: c.title, genre: c.genre, star: s });
   if (!rest) st.starsUsed.push(s); st.lastGenre = c.genre;
   if (q) { if (q.repeat) { q.done = true; q.later = false; } else st.quests = st.quests.filter((x) => x !== q); }
-  c.line = ''; c.face = 'plain';
+  c.line = ''; c.face = 'plain'; c.rep = lg.rep; c.late = !!(q && q.due === 'by' && q.by && q.by < t); c.word = clearTalk(c); if (!c.word) st.cleared.pop(); // 言わない事にした用事は、あとで話しかけた時も話に出さない
   if (q) (st.undo = st.undo || []).push(u);
 }
 const undoOf = (id) => (st.undo || []).find((u) => u.id === id);
@@ -1262,6 +1287,7 @@ function post() {
   // 紙が貼られる動き
   const idx = boardList(st.tab).indexOf(q), card = E.S.objs.find((o) => o.arg === q.id && o.id === 'ui-paper'), y = card ? card.y : 424 + Math.floor(idx / 2) * 532; E.scroll = Math.max(0, y - 500);
   E.S.objs.filter((o) => o.arg === q.id).forEach((o) => anim(o.uid, { dy: [-120, 0], alpha: [0, 1], sc: [1.12, 1] }, 420));
+  const w = isNew && postTalk(q.star); if (w) bubT = setTimeout(() => { if (E.S.name === '掲示板' && !OV.length) sayPages(w); }, 700); // 貼り終わってから
 }
 function rewardEditor(r) {
   const v = r ? { name: r.name, price: { ...r.price } } : { name: '', price: { g: 3 } };
@@ -1333,7 +1359,7 @@ const ACT = {
     modal({ title: resting ? 'おやすみ中' : '今日は休む？', text, buttons: btns });
     modal.cur.done = (i) => {
       const b = btns[i].text; closeModal();
-      if (b === '休む') { st.restDays[t] = true; if (st.restGift !== t) { st.res.m += 1; st.restGift = t; } closeTalk(); save(); refresh(); say('じゃあ、僕も家にいる。\n肉、1つ置いとくね。', 'calm', 3000); }
+      if (b === '休む') { st.restDays[t] = true; if (st.restGift !== t) { st.res.m += 1; st.restGift = t; } closeTalk(); save(); refresh(); sayPages([{ t: 'もちろん〜！', f: 'happy' }, { t: '好きなことしていい\n1日にしてね', f: 'nico' }], '肉、1つ置いとくね'); }
       else if (b === 'おやすみをやめる') unrest();
     };
   },
@@ -1817,5 +1843,5 @@ addEventListener('keydown', (e) => { if (!E || e.key !== 'Escape' || e.isComposi
   if (homeOpen && !OV.length && E.S.name === 'ホーム') return talkStep();
   const b = OV.length ? OV.find((o) => o.on && o.on !== 'noop' && /^(やめる|閉じる|とじる|あとで|もどる|キャンセル)$/.test((o.text || '').trim())) : E.S.objs.find((o) => ESC_BACK.includes(o.uid) && o.on);
   if (b && ACT[b.on]) ACT[b.on](b.arg, b); });
-window.__todo = { get st() { return st; }, get draft() { return draft; }, ACT, clkSet, lifeNow, visitNow, nextLines, TALKS, pickTalk, palOut, openDemo, now, refresh, go, rollover, say, openMusic, openAccount, passkey, visitLines, openTalk, VISIT, syncPush, syncPull, get SM() { return SM; }, get E() { return E; } };
+window.__todo = { get st() { return st; }, get draft() { return draft; }, ACT, clkSet, lifeNow, visitNow, nextLines, clearTalk, postTalk, TALKS, pickTalk, palOut, openDemo, now, refresh, go, rollover, say, openMusic, openAccount, passkey, visitLines, openTalk, VISIT, syncPush, syncPull, get SM() { return SM; }, get E() { return E; } };
 })();
