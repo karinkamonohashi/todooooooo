@@ -41,9 +41,11 @@ const keyOf = (d) => `${d.getFullYear()}-${p2(d.getMonth() + 1)}-${p2(d.getDate(
 const parse = (k) => { const [y, m, d] = k.split('-').map(Number); return new Date(y, m - 1, d); };
 const addDays = (k, n) => { const d = parse(k); d.setDate(d.getDate() + n); return keyOf(d); };
 /* 時計：アプリの「いま」はぜんぶここから。本番はほんとうの時刻。デモ（お試し版）は、設定から時間を進めたり早送りしたりできる */
+// お試しモード（本番だけ）：設定の「時間を変える」で始まる。記録のコピーで動かし、終わると捨てる。本物の記録と、保存先にはさわらない
+const TRY = !!window.TODO_PROD && (() => { try { return localStorage.getItem('todo.try') === '1'; } catch (e) { return false; } })();
 const DEMO = !window.TODO_PROD; // お試し版。スマホのアプリ版（TODO_PROD）では false（デモの時計と、お試し用のボタンが消える）
-const CLK = (() => { try { return (DEMO && JSON.parse(localStorage.getItem('todo.clock'))) || {}; } catch (e) { return {}; } })(); // off：ずらし（ms）／sp：速さ／a：速さを変えたときの本当の時刻
-const nowMs = () => { const n = Date.now(), d = ((st && st.dayOff) || 0) * 864e5; return DEMO ? n + d + (CLK.off || 0) + (n - (CLK.a || n)) * ((CLK.sp || 1) - 1) : n; }; // 本番は、デモでずらした日にち（dayOff）を使わない
+const CLK = (() => { try { return ((DEMO || TRY) && JSON.parse(localStorage.getItem('todo.clock'))) || {}; } catch (e) { return {}; } })(); // off：ずらし（ms）／sp：速さ／a：速さを変えたときの本当の時刻
+const nowMs = () => { const n = Date.now(), d = ((st && st.dayOff) || 0) * 864e5; return DEMO || TRY ? n + d + (CLK.off || 0) + (n - (CLK.a || n)) * ((CLK.sp || 1) - 1) : n; }; // 本番は、デモでずらした日にち（dayOff）を使わない
 const now = () => new Date(nowMs());
 function clkSet(dMs, sp) { const g = nowMs() - ((st && st.dayOff) || 0) * 864e5, n = Date.now(); CLK.off = g + (dMs || 0) - n; CLK.a = n; if (sp) CLK.sp = sp; try { localStorage.setItem('todo.clock', JSON.stringify(CLK)); } catch (e) {} }
 function clkReal() { CLK.off = 0; CLK.sp = 1; CLK.a = 0; try { localStorage.removeItem('todo.clock'); } catch (e) {} }
@@ -58,7 +60,7 @@ const hourNow = () => now().getHours();
 const hourF = () => { const d = now(); return d.getHours() + d.getMinutes() / 60; }; // 19.5 ＝ 19:30
 
 /* ================= 状態（この端末に保存） ================= */
-const LS = 'todo.state';
+const LS = TRY ? 'todo.try.state' : 'todo.state', KEPT = TRY ? 'todo.try.kept' : 'todo.kept';
 const rid = () => Math.random().toString(36).slice(2, 9);
 let st = null;
 function fresh() {
@@ -105,9 +107,9 @@ function tabCheck(j) {
 }
 // 使わないほうの記録を捨てる前に、控えを取る（この端末に、新しい順に3つまで）
 function keepCopy(x, why) {
-  let a; try { a = JSON.parse(lsGet('todo.kept')) || []; } catch (e) { a = []; }
+  let a; try { a = JSON.parse(lsGet(KEPT)) || []; } catch (e) { a = []; }
   a.unshift({ at: Date.now(), why, uid: SM.uid || '', state: typeof x === 'string' ? x : JSON.stringify(x) });
-  for (let n = 3; n; n--) try { localStorage.setItem('todo.kept', JSON.stringify(a.slice(0, n))); return true; } catch (e) {} return false;
+  for (let n = 3; n; n--) try { localStorage.setItem(KEPT, JSON.stringify(a.slice(0, n))); return true; } catch (e) {} return false;
 }
 
 const usualStar = () => { const a = st.starsUsed.slice(-12); if (!a.length) return 4; const c = {}; a.forEach((s) => (c[s] = (c[s] || 0) + 1)); return +Object.entries(c).sort((x, y) => y[1] - x[1] || y[0] - x[0])[0][0]; };
@@ -349,6 +351,7 @@ function buildHome() {
   });
   const mu = byU(o, 'tmpjda1'); setOn(mu, 'music'); mu.alpha = st.music ? 1 : 0.45;
   setOn(byU(o, '5ws5qbc'), 'settings');
+  if (TRY) o.push(setOn(mk('ui-paper', 366, 40, { w: 216, h: 110, text: 'お試し中', st: 'body', ts: 28, fix: 1, uid: 'tryB' }), 'clock')); // お試しモードの印。押すと、時間を変える窓
   setScreens('ホーム', 0);
   if (wide()) { // 広い画面：日数は左上のはし、音符と歯車は右上のはし、下の板は窓の下に
     ['bdv3xe8', 'zsukbrw'].forEach((u) => move(byU(o, u), -E.ox)); ['tmpjda1', '5ws5qbc'].forEach((u) => move(byU(o, u), E.ox));
@@ -1304,6 +1307,7 @@ const ACT = {
   go(p) { if (p === 'クエストを書く') newDraft(); go(p); },
   talk, house: houseTalk, gob: gobTalk, music() { st.music = !st.music; save(); Music.set(st.music); refresh(); },
   settings() { openSettings(); },
+  clock() { openDemo(); },
   gold() { const r = pick(RKEYS), n = 2 + Math.floor(Math.random() * 2); st.res[r] += n; st.gold = addDays(st.today, 2 + Math.floor(Math.random() * 3)); save(); openTalk(resting() ? [L(`（光る石から、${RES[r].name}が${n}つ出てきた）`, 'calm')] : [L(`あ、光ってる石！\n${RES[r].name}が${n}つとれたよ。`, 'wow'), L('また何日かしたら、\n見つかるかも。', 'smile')]); refresh(); },
   tab(k) { st.tab = k; st.wkOff = 0; E.scroll = 0; refresh(); },
   wkMove(d) { st.wkOff = d ? (st.wkOff || 0) + d : 0; refresh(); },
@@ -1480,7 +1484,7 @@ function openMusic() {
 function openSettings() {
   const lv = bondLv(), hearts = '♥'.repeat(lv) + '♡'.repeat(Math.max(0, BOND.length - lv));
   const B = (CAN_SYNC ? [['acct', authed() ? 'ログイン中' : 'ログイン']] : []).concat([['music', '音楽'], ['sfx', `効果音：${st.sfx === false ? 'オフ' : 'オン'}`], ['aiT', `手紙に題名を使う：${st.aiTitles === false ? 'オフ' : 'オン'}`]])
-    .concat(DEMO ? [['demo', 'デモ：時間をうごかす'], ['sample', 'お試しの記録を入れる'], ['aiTry', 'デモ：AIの手紙'], ['tint', 'デモ：時間帯の色']] : [], [['reset', 'すべて消す'], ['close', '閉じる']]);
+    .concat(DEMO ? [['demo', 'デモ：時間をうごかす'], ['sample', 'お試しの記録を入れる'], ['aiTry', 'デモ：AIの手紙'], ['tint', 'デモ：時間帯の色']] : [['demo', '時間を変える']], TRY ? [] : [['reset', 'すべて消す']], [['close', '閉じる']]);
   modal({ title: '設定', text: `なかよし度　${hearts}` + (window.TODO_VER ? `\n版　${window.TODO_VER}` : ''), buttons: B.map(([k, text]) => ({ text, wide: true, red: k === 'reset', yellow: k === 'close' })), h: 1000 });
   modal.cur.done = (i) => {
     const k = B[i][0];
@@ -1488,7 +1492,7 @@ function openSettings() {
     if (k === 'tint') { closeModal(); return openTint(); }
     if (k === 'music') { closeModal(); return openMusic(); }
     if (k === 'sfx') { st.sfx = st.sfx === false; save(); closeModal(); return openSettings(); }
-    if (k === 'demo') { closeModal(); return openDemo(); }
+    if (k === 'demo') { closeModal(); return DEMO || TRY ? openDemo() : tryStart(); }
     if (k === 'aiT') { st.aiTitles = st.aiTitles === false; save(); closeModal(); return openSettings(); }
     if (k === 'aiTry') { closeModal(); const wk = weekOf(addDays(st.today, -7)); if (st.ai) delete st.ai['w:' + wk]; return openWeek(weekOf(addDays(st.today, -7))); }
     if (k === 'sample') { sampleData(); closeModal(); return say('日誌に、お試しの記録を入れたよ。', 'smile', 3000); }
@@ -1496,14 +1500,29 @@ function openSettings() {
     closeModal();
   };
 }
-// デモ：時間・曜日を動かして、相棒のくらしやお客さんを確かめる（本番にはない）
+const TRY_KEYS = ['todo.try', 'todo.try.state', 'todo.try.sync', 'todo.try.kept', 'todo.clock'];
+function tryStart() {
+  modal({ title: '時間を変える', text: '今の記録のコピーで試します。\n試した内容は残りません。\n終わると、元の記録にもどります。', buttons: [{ text: '始める', yellow: true }, { text: 'キャンセル' }], h: 560 });
+  modal.cur.done = async (i) => {
+    closeModal(); if (i !== 0 || frozen) return; save(); if (authed() && isDirty()) await Promise.race([syncPush(), new Promise((r) => setTimeout(r, 2500))]);
+    try { TRY_KEYS.forEach((k) => localStorage.removeItem(k)); localStorage.setItem('todo.try.state', JSON.stringify({ ...st, dayOff: 0 })); localStorage.setItem('todo.try.open', '1'); localStorage.setItem('todo.try', '1'); } catch (e) { TRY_KEYS.forEach((k) => localStorage.removeItem(k)); return notice('お試しを始められませんでした\n空き容量をご確認ください', 3600); }
+    location.reload();
+  };
+}
+function tryEnd() {
+  modal({ title: 'お試しを終わる', text: '試した内容は消えて、\n元の記録にもどります。', buttons: [{ text: '終わる', yellow: true }, { text: 'キャンセル' }], h: 500 });
+  modal.cur.done = (i) => { closeModal(); if (i !== 0) return openDemo(); frozen = true; try { TRY_KEYS.forEach((k) => localStorage.removeItem(k)); } catch (e) {} location.reload(); };
+}
+if (TRY && lsGet('todo.try.open')) { try { localStorage.removeItem('todo.try.open'); } catch (e) {} setTimeout(openDemo, 2600); } // お試しを始めた直後だけ、時間を変える窓を開く
+// 時間・曜日を動かして、相棒のくらしやお客さんを確かめる（テスト版と、本番のお試しモード）
 function openDemo() {
   const d = now(), x = lifeNow(), v = visitNow(), sp = CLK.sp || 1;
   const t = `${d.getMonth() + 1}/${d.getDate()}（${WD[d.getDay()]}）${p2(d.getHours())}:${p2(d.getMinutes())}`;
-  modal({ title: 'デモ', text: `いま　${t}\n相棒　${x ? x.name : 'ひま'}\nお客さん　${v ? v.name : 'だれもいない'}\n速さ　${sp > 1 ? `早送り ×${sp}` : 'ふつう'}`, buttons: [
+  modal({ title: TRY ? '時間を変える' : 'デモ', text: `いま　${t}\n相棒　${x ? x.name : 'ひま'}\nお客さん　${v ? v.name : 'だれもいない'}\n速さ　${sp > 1 ? `早送り ×${sp}` : 'ふつう'}`, buttons: [
     { text: '－1時間' }, { text: '＋1時間' }, { text: '＋10分' }, { text: '次の日へ' },
-    { text: sp > 1 ? 'ふつうの速さにする' : '早送り（1時間が1分）', wide: true }, { text: '話しかけた回数を0に', wide: true }, { text: '本当の時間にもどす', wide: true }, { text: '閉じる', wide: true, yellow: true }], h: 1000 });
+    { text: sp > 1 ? 'ふつうの速さにする' : '早送り（1時間が1分）', wide: true }, { text: '話しかけた回数を0に', wide: true }, { text: TRY ? 'お試しを終わる' : '本当の時間にもどす', wide: true }, { text: '閉じる', wide: true, yellow: true }], h: 1000 });
   modal.cur.done = (i) => {
+    if (TRY && i === 6) { closeModal(); return tryEnd(); }
     const before = st.today;
     if (i === 0) { clkSet(-3600e3); if (todayKey() < before) clkSet(3600e3); } // 前の日にはもどらない（記録がこわれないように）
     if (i === 1) clkSet(3600e3);
@@ -1583,8 +1602,8 @@ function openTint() {
 // SM：この端末のメモ { tok：ログインのしるし, base：倉庫の記録の時刻（最後にそろえた時）, h：その時の記録のしるし（ハッシュ）, at：最後にしまった時刻 }
 // uid：この端末の記録の持ち主（ログアウトしても残す）, pend：送ったけれど、返事をまだ聞いていない保存 [{ ts, h }], exp：ログインが切れた
 // 「まだしまっていない変更がある」＝ いまの記録のしるしが h とちがう
-const SYNC_KEY = 'todo.sync';
-const CAN_SYNC = /^https?:$/.test(location.protocol) &&
+const SYNC_KEY = TRY ? 'todo.try.sync' : 'todo.sync'; // お試しモードは、ログインしていない状態で動く
+const CAN_SYNC = !TRY && /^https?:$/.test(location.protocol) &&
    !!window.PublicKeyCredential && (/\.workers\.dev$/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
 let SM = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (e) { return {}; } })(), syncT = null, syncBusy = false, openClean = false, openCore = '', smRaw = lsGet(SYNC_KEY);
 if (window.TODO_FBJS && SM.tok && !/^fb:/.test(SM.tok)) SM = {}; // 前のログイン（パスキー）のしるしは、Firebase では使えない
