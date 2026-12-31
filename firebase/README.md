@@ -5,7 +5,7 @@
 | `fb-src.js` | つなぎのプログラム。直したら、下の手順で組み立てる |
 | `firestore.rules` | だれが記録を読み書きできるか。Firebase の画面の「Firestore Database」→「ルール」に貼って「公開」 |
 
-いまは**テスト版（/test/）だけ**が Firebase を使う。本番は Cloudflare の倉庫（`worker/sync.js`）のまま。
+本番もテスト版（/test/）も Firebase を使う。記録の場所は、本番が `users`、テスト版が `test`。前の保存先（`worker/sync.js`）は、パスキーからの移行のために残している。
 
 組み立て（`design/island-editor/fb.js` ができる）：
 

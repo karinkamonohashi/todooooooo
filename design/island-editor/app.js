@@ -1631,8 +1631,10 @@ function openTint() {
 const SYNC_KEY = TRY ? 'todo.try.sync' : 'todo.sync'; // お試しモードは、ログインしていない状態で動く
 const CAN_SYNC = !TRY && /^https?:$/.test(location.protocol) &&
    !!window.PublicKeyCredential && (/\.workers\.dev$/.test(location.hostname) || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
-let SM = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (e) { return {}; } })(), syncT = null, syncBusy = false, openClean = false, openCore = '', smRaw = lsGet(SYNC_KEY);
-if (window.TODO_FBJS && SM.tok && !/^fb:/.test(SM.tok)) SM = {}; // 前のログイン（パスキー）のしるしは、Firebase では使えない
+let SM = (() => { try { return JSON.parse(localStorage.getItem(SYNC_KEY)) || {}; } catch (e) { return {}; } })(), syncT = null, syncBusy = false, openClean = false, oldClean = false, openCore = '', smRaw = lsGet(SYNC_KEY);
+// 前のログイン（パスキー）のしるしは、Firebase では使えない。前の保存先から最後の記録を取ってくるまで、別にとっておく（movePasskey）
+const OLD_KEY = 'todo.sync.old'; let oldSM = null;
+if (window.TODO_FBJS) { try { if (SM.tok && !/^fb:/.test(SM.tok)) { localStorage.setItem(OLD_KEY, JSON.stringify(SM)); SM = {}; localStorage.setItem(SYNC_KEY, smRaw = '{}'); } oldSM = JSON.parse(lsGet(OLD_KEY)); } catch (e) {} if (SM.tok && !/^fb:/.test(SM.tok)) SM = {}; }
 if (/^fb:/.test(SM.tok || '') && !SM.uid) SM.uid = SM.tok.slice(3);
 const authed = () => !!SM.tok && !SM.exp;
 const fnv = (t) => { let h = 2166136261; for (let i = 0; i < t.length; i++) { h ^= t.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36) + ':' + t.length; };
@@ -1735,7 +1737,7 @@ function setOwner(uid) {
   if (!lsWrite(JSON.stringify(st))) return false; try { localStorage.removeItem('todo.of.' + uid); } catch (e) {}
   homeLines = []; go('ホーム'); return true;
 }
-// ── Firebase（いまはテスト版だけ）── ログインは Google、記録は Firestore。部品（fb.js）は大きいので、要る時だけ読みこむ
+// ── Firebase ── ログインは Google、記録は Firestore。部品（fb.js）は大きいので、要る時だけ読みこむ
 const FBJS = window.TODO_FBJS || '', FB_BACK = 'todo.fbback'; let fbP = null, fbBusy = false;
 const fb = () => fbP || (fbP = new Promise((ok, no) => { const s = document.createElement('script'); s.src = FBJS; s.onload = () => (window.TODO_FB ? ok(window.TODO_FB) : no(new Error('fb'))); s.onerror = () => no(new Error('fb')); document.head.appendChild(s); }).catch((e) => { fbP = null; throw e; }));
 const standalone = () => navigator.standalone === true || matchMedia('(display-mode: standalone)').matches;
@@ -1745,13 +1747,32 @@ async function fbApi(path, body) {
   if (path === '/api/sync/get') return limit(F.get(uid)); if (path === '/api/sync/put') return new Blob([body.state]).size > 1040000 ? { ok: false, status: 413 } : limit(F.put(uid, body)); // Firestore は1件 約1MBまで
   if (path === '/api/auth/logout') { await F.logout().catch(() => {}); return { ok: true }; } return { ok: false, status: 404 };
 }
+// パスキーから Google への引っこし：この端末が最後にそろえたあと、ほかの端末で変わっていたら、前の保存先（worker/sync.js）の新しい記録にそろえてから、Google ログインをすすめる
+// 前の保存先の記録は消さない。この端末でも変えていた時は、この端末の記録を使い、前の保存先の記録は控えにする
+let moving = null;
+function movePasskey() { return moving || (moving = moveOnce().finally(() => { moving = null; })); }
+async function moveOnce() {
+  const old = oldSM; if (!old || !old.tok || frozen || authed()) return true;
+  const ac = new AbortController(), t = setTimeout(() => ac.abort(), 12000);
+  const r = await fetch('/api/sync/get', { method: 'POST', headers: { 'content-type': 'application/json', authorization: 'Bearer ' + old.tok }, body: '{}', signal: ac.signal }).then((x) => x.json().then((j) => ({ ok: x.ok, status: x.status, ...j }))).catch(() => ({ ok: false, status: 0 })).finally(() => clearTimeout(t));
+  if (authed()) return true; if (!r.ok && r.status !== 401) return false; // つながらない時は、つぎに開いた時にもう一度
+  if (r.ok && r.state && r.ts !== old.base && !(old.pend || []).some((x) => x.ts === r.ts)) {
+    let s = null; try { s = JSON.parse(r.state); } catch (e) {}
+    if (s && s.v === 1) {
+      if ((oldClean && core(st) === openCore) || !hasRecords()) { keepCopy(st, 'move'); st = s; fixQuests(); rollover(); if (!lsWrite(JSON.stringify(st))) return false; homeLines = []; openCore = core(st); go(E.S ? E.S.name : 'ホーム'); }
+      else keepCopy(r.state, 'move');
+    }
+  }
+  oldSM = null; try { localStorage.removeItem(OLD_KEY); } catch (e) {} return true;
+}
+async function askGoogle() { if (!oldSM || authed()) return; const ok = await movePasskey(); if (ok && !modal.cur && !authed()) openAccount('ログイン方法が\nGoogleに変わりました。\nデータはこのデバイスに残っています。'); }
 async function fbLogin() {
   closeModal(); if (fbBusy) return;
   const F = window.TODO_FB; if (!F) { fb().catch(() => {}); return notice('読み込み中です\nもう一度お試しください', 3600); } // 窓は、押した直後でないと開けない
   fbBusy = true; notice('Googleでログイン中…', 0);
   try {
     if (standalone()) { try { localStorage.setItem(FB_BACK, String(Date.now())); } catch (e) {} return await F.login(true); }
-    const uid = await F.login(false); notice('データを同期中…', 0); await loggedIn('fb:' + uid, uid);
+    const uid = await F.login(false); notice('データを同期中…', 0); await movePasskey(); await loggedIn('fb:' + uid, uid);
   } catch (e) { fbFail(e); } finally { fbBusy = false; }
 }
 function fbFail(e) {
@@ -1763,12 +1784,12 @@ function fbFail(e) {
 async function fbBack() {
   let t = 0; try { t = +localStorage.getItem(FB_BACK) || 0; localStorage.removeItem(FB_BACK); } catch (e) {} if (!t || Date.now() - t > 15 * 60e3) return;
   notice('ログイン中…', 0);
-  try { const F = await fb(), uid = await F.back(); if (uid) await loggedIn('fb:' + uid, uid); else unnote(); } catch (e) { fbFail(e); }
+  try { const F = await fb(), uid = await F.back(); if (uid) { await movePasskey(); await loggedIn('fb:' + uid, uid); } else unnote(); } catch (e) { fbFail(e); }
 }
-function openAccount() {
+function openAccount(why) {
   if (!authed() && FBJS) {
     fb().catch(() => {}); // 押される前に、部品を読んでおく
-    modal({ title: 'ログイン', text: 'ログインすると、ほかのデバイスでも\n同じデータを利用できます。', buttons: [{ text: 'Googleでログイン', wide: true }, { text: 'キャンセル', wide: true, yellow: true }], h: 900 });
+    modal({ title: 'ログイン', text: typeof why === 'string' ? why : 'ログインすると、ほかのデバイスでも\n同じデータを利用できます。', buttons: [{ text: 'Googleでログイン', wide: true }, { text: 'キャンセル', wide: true, yellow: true }], h: 900 });
     modal.cur.done = (i) => { if (i === 0) fbLogin(); else closeModal(); };
     return;
   }
@@ -1791,7 +1812,7 @@ document.addEventListener('visibilitychange', () => { if (!document.hidden) tabC
 addEventListener('storage', (e) => { if (!frozen && (!e.key || /todo\.(state|sync)$/.test(e.key))) tabCheck(); }); // ほかのタブで変わったら、すぐ取りこむ
 
 /* ================= つなぐ ================= */
-load(); try { openClean = !!SM.tok && fnv(lsRaw || '') === SM.h; } catch (e) {} rollover(); st.quests.forEach((q) => { if (!q.created) q.created = st.today; }); st.opens = st.openDay === st.today ? (st.opens || 0) + 1 : 1; st.openDay = st.today; openCore = core(st); save(); if (frozen) setTimeout(() => notice('アプリを最新版に更新してください', 0), 1500); if (authed()) setTimeout(syncPull, 800); if (CAN_SYNC && FBJS) setTimeout(fbBack, 600); // 開いただけ（日付の切りかえなど）の変更は、ほかの端末の記録より弱い
+load(); try { openClean = !!SM.tok && fnv(lsRaw || '') === SM.h; oldClean = !!oldSM && (oldSM.core ? fnv(core(st)) === oldSM.core : fnv(lsRaw || '') === oldSM.h); } catch (e) {} rollover(); st.quests.forEach((q) => { if (!q.created) q.created = st.today; }); st.opens = st.openDay === st.today ? (st.opens || 0) + 1 : 1; st.openDay = st.today; openCore = core(st); if (oldClean) { oldSM.core = fnv(openCore); try { localStorage.setItem(OLD_KEY, JSON.stringify(oldSM)); } catch (e) {} } save(); if (frozen) setTimeout(() => notice('アプリを最新版に更新してください', 0), 1500); if (authed()) setTimeout(syncPull, 800); if (CAN_SYNC && FBJS) { setTimeout(fbBack, 600); setTimeout(askGoogle, 2500); } // 開いただけ（日付の切りかえなど）の変更は、ほかの端末の記録より弱い
 window.ISE_APP = {
   peace: true,
   // 広い画面で、縦にどれだけ見せるか（小さいほど大きく映る。スマホの1画面は1688）。中身が画面いっぱいになるように、ページごとに決める

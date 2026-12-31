@@ -14,14 +14,14 @@
 
 | 環境 | 説明 |
 | :-- | :-- |
-| 本番 | https://todooo.sakaida0226.workers.dev/ 。パスキーでログインする |
+| 本番 | https://todooo.sakaida0226.workers.dev/ 。Google でログインする |
 | テスト版 | https://todooo.sakaida0226.workers.dev/test/ 。Google でログインする。設定から、時刻の変更や見本の記録の追加ができる |
 | ローカル | `build-pwa.py` でビルドし、`npx wrangler dev` で起動する。`http://localhost:8787/` |
 | ローカル (画面のみ) | `design/island-editor` で `python3 -m http.server 8000` を実行する。アプリは `/app.html`、エディタは `/index.html` |
 
 - `build-pwa.py` は、本番版とテスト版を一度にビルドする
 - `wrangler dev` で手紙を生成するには、Cloudflare へのログインが必要
-- パスキーは `localhost` で使える。`127.0.0.1` では使えない
+- ログインは `localhost` で試せる。本番の記録と混ざらないよう、`/test/` で確認する
 
 ## デプロイ
 
@@ -59,8 +59,8 @@ todooooooo/
 │   └── mock-*/                       - 画面の試作
 ├── worker/
 │   ├── index.js                      - Worker の入口、手紙の生成
-│   └── sync.js                       - パスキー認証と記録の保存
-├── firebase/                         - テスト版のログインと記録
+│   └── sync.js                       - 以前の保存先 (パスキー認証)
+├── firebase/                         - ログインと記録の保存
 ├── tests/                            - 自動テスト
 ├── docs/                             - 詳細な説明 (readme/ は画像と、構成図の生成スクリプト)
 ├── assets-src/                       - 配布元から取得した素材

@@ -18,10 +18,9 @@ const N = {
   ed: { x: 1580, y: 150, ic: L('map'), t: '島づくりエディタ', s: '画面のレイアウトを作る' },
   gem: { x: 1420, y: 370, ic: L('sparkles'), t: 'Gemma 3 12B', s: 'ふりかえりの手紙' },
   lla: { x: 1580, y: 370, ic: L('sparkles'), t: 'Llama 3.3 70B', s: 'うまくいかない時の予備' },
-  pk: { x: 200, y: 640, ic: L('scan-face'), t: 'パスキー', s: 'Face ID でログイン' },
-  pwa: { x: 340, y: 640, ic: L('smartphone'), t: 'ホーム画面に追加', s: '全画面・オフライン' },
-  auth: { x: 860, y: 640, ic: L('key-round'), t: 'auth', s: 'パスキー・ログインの印' },
-  rec: { x: 1000, y: 640, ic: L('database'), t: 'u:<id>', s: '人ごとの記録' },
+  pwa: { x: 260, y: 640, ic: L('smartphone'), t: 'ホーム画面に追加', s: '全画面・オフライン' },
+  auth: { x: 550, y: 640, ic: S('google', '#4285F4'), t: 'Authentication', s: 'Google ログイン' },
+  rec: { x: 700, y: 640, ic: L('database'), t: 'Cloud Firestore', s: '人ごとの記録' },
   ts: { x: 1220, y: 640, ic: L('swords'), t: 'Tiny Swords', s: '島・人・UI の絵' },
   font: { x: 1360, y: 640, ic: L('type'), t: '梅干雑メモ', s: '起動画面の題・記号' },
   snd: { x: 1500, y: 640, ic: L('music'), t: 'BGM・効果音', s: '時間帯で変わる曲' },
@@ -31,8 +30,8 @@ const G = [
   { x: 900, y: 62, w: 240, h: 428, c: 'cf', ic: S('cloudflare', '#F38020', 18), t: 'Cloudflare・公開' },
   { x: 1300, y: 62, w: 370, h: 208, c: 'gray', ic: S('github', 'var(--gh)', 18), t: '開発' },
   { x: 1300, y: 282, w: 370, h: 208, c: 'cf', ic: S('cloudflare', '#F38020', 18), t: 'Cloudflare・Workers AI' },
-  { x: 110, y: 502, w: 320, h: 258, c: 'blue', ic: L('smartphone'), t: '端末の機能', dash: 1 },
-  { x: 760, y: 502, w: 340, h: 258, c: 'cf', ic: S('cloudflare', '#F38020', 18), t: 'Durable Objects（SQLite）' },
+  { x: 150, y: 502, w: 220, h: 258, c: 'blue', ic: L('smartphone'), t: '端末の機能', dash: 1 },
+  { x: 450, y: 502, w: 350, h: 258, c: 'or', ic: S('firebase', '#DD2C00', 18), t: 'Firebase' },
   { x: 1130, y: 502, w: 460, h: 258, c: 'or', ic: L('package'), t: '素材（dist-pwa に同梱）', dash: 1 },
 ];
 const T = 60, h = T / 2;
@@ -57,9 +56,8 @@ const bus = (fromX, fromY, busY, xs, label, lx) => {
   out.push([[[0, 0], [0, 0]], 'none', label, [lx, busY + 18]]);
   return out;
 };
-E.push(...bus(N.app.x, 370 + h + 58, 548, [N.pk.x, N.pwa.x], 'ログイン・PWA', 255));
-E.push(...bus(N.wk.x, 370 + h + 58, 548, [N.auth.x, N.rec.x], 'ログイン・保管', 930));
-E.push(...bus(N.wk.x, 548, 548, [N.ts.x, N.font.x, N.snd.x], '絵・文字・音', 1290));
+E.push(...bus(N.app.x, 370 + h + 58, 548, [N.pwa.x, N.auth.x, N.rec.x], 'ログイン・同期', 625));
+E.push(...bus(N.wk.x, 370 + h + 58, 548, [N.ts.x, N.font.x, N.snd.x], '絵・文字・音', 1290));
 
 function html(dark) {
   const v = dark
