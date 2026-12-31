@@ -3,7 +3,7 @@
 
 - index.html：app.html に、ホーム画面用の設定（全画面・アイコン・オフライン）を足したもの
 - いまはデモ版（設定にお試し用のボタンあり）。本番にするときは PROD = True に
-- アイコンは相棒の顔（faces.png の smile）を海の色の上に
+- アイコンは相棒の顔（faces.png の nico）を海の色の上に
 
 使い方：python3 tools/build-pwa.py  → ../../dist-pwa/ ができる
 """
