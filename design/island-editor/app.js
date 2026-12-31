@@ -164,6 +164,7 @@ function rollover() {
   const t = todayKey(); if (st.today === t) return false;
   const prev = st.today; delete st.undo;
   if (!st.start) st.start = t;
+  if (prev && addDays(prev, 7) <= t) st.back = t; // 1週間ぶり
   if (prev) {
     const newWeek = weekOf(prev) !== weekOf(t);
     if (newWeek && weekUsed(weekOf(prev))) st.inbox.push({ k: 'weekLetter' });
@@ -257,7 +258,8 @@ function clearTalk(c) {
   const x = lifeNow(), asleep = !!(x && x.k === 'sleep'), n = st.log.filter((l) => l.date === st.today && l.genre !== 'rest').length, old = st.clearSaid || [], rest = c.genre === 'rest', star = Math.max(1, Math.min(8, c.star || 1));
   const all = TALKS.filter((t) => t.s === 'clear' && canSay(t)), by = (f) => all.filter((t) => f(t.q || {})), fresh8 = (a) => a.filter((t) => !old.includes(t.i));
   let ok = asleep ? by((q) => q.sleep) : rest ? by((q) => q.g === 'rest') : c.late ? by((q) => q.late) : by((q) => q.star === star);
-  if (!asleep && !rest && !c.late && Math.random() < 0.3) { const more = fresh8(by((q) => !q.star && !q.sleep && !q.late && (!q.g || q.g === c.genre) && (!q.n || n >= q.n) && (!q.rep || c.rep))); if (more.length) ok = more; }
+  if (!asleep && !rest && !c.late && Math.random() < 0.3) { const more = fresh8(by((q) => !q.star && !q.sleep && !q.late && (!q.g || q.g === c.genre) && (!q.n || (q.n < 5 && n >= q.n)) && (!q.rep || c.rep))); if (more.length) ok = more; }
+  if (!asleep && !rest && !c.late && n >= 5) { const five = fresh8(by((q) => q.n === 5)); if (five.length) ok = five; }
   const f = fresh8(ok), g = ok.filter((t) => t.i !== old[old.length - 1]), t = pick(f.length ? f : g.length ? g : ok); if (!t) return null;
   st.clearSaid = old.filter((i) => i !== t.i).concat(t.i).slice(-8); save(); return pages(t);
 }
@@ -274,6 +276,8 @@ function nextLines() {
   if (resting()) return pickTalk(short ? ['rest', 'poke'] : ['rest'], short);
   const out = palOut(), done = (st.cleared || []).some((c) => c.genre !== 'rest'); if ((st.cleared || []).length) { st.cleared = []; save(); }
   const scenes = !out ? ['home'] : x && x.act === 'work' ? ['work'] : x && x.k === 'coffee' ? ['morning'] : x && x.k === 'stars' ? ['night', 'season', 'thread'] : ['idle', 'season', 'thread'];
+  if (st.back) { delete st.back; st.greeted = st.today; save(); return pickTalk(['back']); }
+  if (hourF() >= 20 && !logsOn(st.today).length && TALKS.some((t) => t.s === 'none' && canSay(t))) { st.greeted = st.today; return pickTalk(['none']); }
   if (st.greeted !== st.today) { // その日はじめて：あいさつと、その時間の話を1つ
     const hi = TALKS.filter((t) => t.s === 'hello' && canSay(t)); if (hi.length) { st.greeted = st.today; save(); const t = pick(hi), a = sayTalk(t); return t.l ? a : a.concat(pickTalk(scenes)); } }
   if (out && done && TALKS.some((t) => t.s === 'paper' && canSay(t)) && Math.random() < 0.25) return pickTalk(['paper']);
@@ -1349,7 +1353,7 @@ const ACT = {
     modal({ title: resting ? 'おやすみ中' : '今日は休む？', text, buttons: btns });
     modal.cur.done = (i) => {
       const b = btns[i].text; closeModal();
-      if (b === '休む') { st.restDays[t] = true; if (st.restGift !== t) { st.res.m += 1; st.restGift = t; } closeTalk(); save(); refresh(); say('じゃあ、僕も家にいる。\n肉、1つ置いとくね。', 'calm', 3000); }
+      if (b === '休む') { st.restDays[t] = true; if (st.restGift !== t) { st.res.m += 1; st.restGift = t; } closeTalk(); save(); refresh(); sayPages([{ t: 'もちろん〜！', f: 'happy' }, { t: '好きなことしていい\n1日にしてね', f: 'nico' }], '肉、1つ置いとくね。'); }
       else if (b === 'おやすみをやめる') unrest();
     };
   },
