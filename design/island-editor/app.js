@@ -461,8 +461,8 @@ function buildBoardPC() {
   const { tpl, keep } = boardBase(), L = -E.ox + 50, R = 780 + E.ox - 50, RX = R - 732, LR = RX - 40; // L・R：左右のはし　RX：右の板の左はし　LR：左の板の右はし
   const drop = ['3drscuh', 'qj09llt', 'lajova2'], out = keep.filter((o) => !drop.includes(o.uid)), wood0 = byU(keep, 'lajova2'), bag = st.tab === 'later', off = resting();
   // 上の1段
-  ['a05h1aa', '163fklz'].forEach((u) => move(byU(out, u), L - 24, 14)); Object.assign(byU(out, 'x7t1uuo'), { x: L + 318, w: LR - L - 318, y: 34 });
-  [['topWrite', 0], ['topNote', 318], ['vfvevm8', 534]].forEach(([u, dx]) => Object.assign(byU(out, u), { x: RX + dx, y: 36 }));
+  ['a05h1aa', '163fklz'].forEach((u) => move(byU(out, u), L - 24, 14)); Object.assign(byU(out, 'x7t1uuo'), { x: L + 254, w: LR - L - 254, y: 26 });
+  [['topWrite', 0], ['topNote', 318], ['vfvevm8', 534]].forEach(([u, dx]) => Object.assign(byU(out, u), { x: RX + dx, y: 28 }));
   const Y = 226, list = boardList(bag ? 'later' : 'today'), plan = boardList('week'), empty = !bag && !list.length, W = LR - L, cols = Math.floor((W - 389) / 339) + 1, gap = cols > 1 ? Math.min(400, (W - 389) / (cols - 1)) : 0;
   const X = L + 22 + Math.round((W - 44 - 345 - gap * (cols - 1)) / 2), rows = Math.ceil((empty ? 1 : list.length) / cols), wt = weekTable(), PY = Y + wt.h + 30, prow = Math.ceil(plan.length / 2);
   const bottom = Math.max(VHT() - 36, Y + rows * 532 + 60, PY + prow * 532 + 60), H = bottom - 118; // 2枚の板の下のはしは、そろえる（36：紙が少ない時にスクロールが出ない余白）
@@ -850,8 +850,9 @@ function buildJournal() {
   if (unread) { const b = deep(byU(tpl, 'u7r6u3s')); b.y = r0.y + 14; setOn(b, 'letter', prevM); out.push(b); }
   if (PC) {
     const line = (y, x, w, k) => mk('ui-text', x, y, { w, h: 4, dim: 'rgba(74,53,39,.28)', uid: 'jln' + k }), book = (x, y, w, h) => mk('ui-text', x, y, { w, h, book: 1, uid: 'jbook', on: 'noop' });
-    const T = rows > 5 ? -14 : 8, BW = PW * 2 + 56, BX = 390 - BW / 2, BY = 166, LX = BX + 24 + PW / 2 - 416, RX = BX + BW / 2 + 46, top = BY + 34, day = out.filter((o) => o.y >= y0 && o.y < my - 4), mon = out.filter((o) => o.y >= my - 4 && o !== r0 && o.uid !== 'u7r6u3s'), BH = Math.max(1046, 34 + ph + mh + 70);
-    out.forEach((o) => { if (o.uid === 'ha1u46s' || day.includes(o) || mon.includes(o)) return; if (o === r0 || o.uid === 'u7r6u3s') return move(o, BX + 24 + PW / 2 - 390, BY + BH - 134 - r0Y); if (['i7en0g2', '229wk6w'].includes(o.uid)) return move(o, edgeL() + 21, 0); move(o, LX, T); });
+    // 本は画面の上下の真ん中に。題名のリボンは、本のふちに重ねる（上に置くと、そのぶん本が下がって見える）
+    const BY = Math.max(96, Math.round((VHT() - 1046) / 2)), T = (rows > 5 ? -14 : 8) + BY - 166, BW = PW * 2 + 56, BX = 390 - BW / 2, LX = BX + 24 + PW / 2 - 416, RX = BX + BW / 2 + 46, top = BY + 34, day = out.filter((o) => o.y >= y0 && o.y < my - 4), mon = out.filter((o) => o.y >= my - 4 && o !== r0 && o.uid !== 'u7r6u3s'), BH = Math.max(1046, 34 + ph + mh + 70);
+    out.forEach((o) => { if (day.includes(o) || mon.includes(o)) return; if (o.uid === 'ha1u46s') return move(o, 0, BY - 74 - o.y); if (o === r0 || o.uid === 'u7r6u3s') return move(o, BX + 24 + PW / 2 - 390, BY + BH - 134 - r0Y); if (['i7en0g2', '229wk6w'].includes(o.uid)) return; move(o, LX, T); });
     day.forEach((o) => move(o, RX - 40, top - y0)); mon.forEach((o) => move(o, RX - 40, top + ph + 14 - my));
     out.unshift(book(BX, BY, BW, BH), line(top + ph, RX + 26, DW - 46, 0)); setScreens('冒険日誌', BY + BH + 50); return out;
   }
@@ -1046,7 +1047,16 @@ function typeScale(o) { if (!o.text || o.text === ' ' || o.tsDone) return; const
 // 矢印：「次・前」は緑の1種類（左向きは反転）。「もどる」だけは赤い曲がった矢印（BACK）
 // 四角いボタンにのった矢印・×は、ボタンの面のまんなかに。横長の「島にもどる」は、左に矢印・残りのまんなかに字（どちらも枠の内側）
 const ART_C = { 'ui-icon07': [32.5, 33.5], 'ui-icon08': [31, 33], 'ui-icon09': [31.5, 32.5] }; // 絵の、見えている部分のまんなか（64四方の中で）
-const BACK = new Set(['229wk6w', 'i3snj37', '7yjrlhw', '163fklz']); // 日誌・紙・メモ・ショップ・掲示板の「もどる」
+const BACK = new Set(['229wk6w', 'i3snj37', '7yjrlhw', '163fklz', 'gonfhk9']); // 日誌・紙とメモ・ショップ・掲示板・クエストを書くの「もどる」
+// 広い画面の「もどる」は、どのページでも同じ形・同じ大きさ・同じ場所（窓の左上）に。ページごとに映す倍率がちがうので、掲示板（見える高さ1440）にそろえて直す
+const BACK_BTN = { 'i7en0g2': '229wk6w', 'o152pvz': 'i3snj37', 'yg8qtdu': '7yjrlhw', 'a05h1aa': '163fklz', 'vuzvcrc': 'gonfhk9' }; // ボタン：のっている矢印
+function backFix(objs) {
+  if (!wide()) return; const k = VHT() / 1440;
+  Object.entries(BACK_BTN).forEach(([b, a]) => { const B = objs.find((o) => o.uid === b), A = objs.find((o) => o.uid === a); if (!B || !A) return;
+    if (b === 'o152pvz' && shot && E.S.name === 'クエストの紙') { B.hide = A.hide = true; return; } // 紙は前の画面に浮いていて、外側を押せば閉じる。ボタンは出さない（Esc では今までどおり閉じる）
+    Object.assign(B, { id: 'ui2-btn3-blue', x: Math.round(43 * k - E.ox), y: Math.round(26 * k), w: Math.round(236 * k), h: Math.round(78 * k), text: 'もどる', st: 'btn', ts: Math.round(30 * k), tsDone: 1 }); delete B.s;
+    Object.assign(A, { id: 'ui-icon08', x: B.x + 10, y: B.y, s: 0.7 }); });
+}
 function arrowFix(objs) {
   const btns = objs.filter((o) => /^ui2-btn/.test(o.id) && !o.hide);
   objs.slice().forEach((o) => {
@@ -1073,7 +1083,7 @@ function refresh() {
   // 動きの途中の値を引きつぐ
   const old = new Map(E.S.objs.map((o) => [o.uid, o]));
   ANIMS.forEach((a) => { const o = objs.find((x) => x.uid === a.uid), p = old.get(a.uid); if (o && p) Object.keys(a.props).forEach((k) => (o[k] = p[k])); });
-  arrowFix(objs); if (FX && FX.mark) FX.mark(objs);
+  backFix(objs); arrowFix(objs); if (FX && FX.mark) FX.mark(objs);
   lastVh = VHT(); lastW = E.cv.width;
   E.S.objs = objs; E.fixPage(E.S); E.scroll = E.scroll; stepAnims(performance.now()); // 出てくる物は、最初の1こまから動きのはじめの形で（一瞬ぜんぶ見えてから消えるチカチカを防ぐ）
   save();
