@@ -188,8 +188,9 @@ Python 3 と Node.js が必要です。
 | `node tests/sync.test.cjs` | 記録の同期。競合、圏外、応答の途絶を含む35項目 (サーバーは模擬) |
 | `node tests/talks.test.cjs` | セリフの出し分け。1年分を早送りして確認 |
 | `node tests/clear.test.cjs` | クエストのクリアと記録。スマホとPCの画面サイズで確認 |
+| `node tests/music.test.cjs` | 音楽のオンとオフ。読み込み中の操作、連打、アプリを閉じたときの停止を確認 |
 
-`talks` と `clear` は、ビルド後に実行します。Playwright が必要です。
+`talks`、`clear`、`music` は、ビルド後に実行します。Playwright が必要です。
 
 ## 今後の予定
 
