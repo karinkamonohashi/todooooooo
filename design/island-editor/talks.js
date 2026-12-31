@@ -102,7 +102,6 @@ const TALKS = [
   {"i":"pal-poke-01","s":"poke","l":0,"x":[["pal","normal","ん？"]]},
   {"i":"pal-poke-02","s":"poke","l":0,"x":[["pal","smile","なになに？"]]},
   {"i":"pal-poke-03","s":"poke","l":0,"x":[["pal","nico","はいはい\nいるよ！"]]},
-  {"i":"pal-poke-04","s":"poke","l":0,"x":[["pal","blush","くすぐったいよ！"]]},
   {"i":"pal-poke-08","s":"poke","l":0,"x":[["pal","laugh","なんにも出ないよ？"]]},
   {"i":"pal-poke-09","s":"poke","l":0,"x":[["pal","wow","え、僕？？"]]},
   {"i":"pal-poke-06","s":"poke","l":1,"x":[["pal","normal","今まき数えてたのに！"],["pal","sulk","いち、に\nどこまで数えたっけ"]]},

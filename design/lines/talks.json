@@ -104,7 +104,6 @@
 {"id":"pal-poke-01","who":"pal","scene":"poke","layer":"何度でも","cond":"","lines":[{"who":"pal","face":"normal","t":"ん？"}]},
 {"id":"pal-poke-02","who":"pal","scene":"poke","layer":"何度でも","cond":"","lines":[{"who":"pal","face":"smile","t":"なになに？"}]},
 {"id":"pal-poke-03","who":"pal","scene":"poke","layer":"何度でも","cond":"","lines":[{"who":"pal","face":"nico","t":"はいはい\nいるよ！"}]},
-{"id":"pal-poke-04","who":"pal","scene":"poke","layer":"何度でも","cond":"","lines":[{"who":"pal","face":"blush","t":"くすぐったいよ！"}]},
 {"id":"pal-poke-08","who":"pal","scene":"poke","layer":"何度でも","cond":"","lines":[{"who":"pal","face":"laugh","t":"なんにも出ないよ？"}]},
 {"id":"pal-poke-09","who":"pal","scene":"poke","layer":"何度でも","cond":"","lines":[{"who":"pal","face":"wow","t":"え、僕？？"}]},
 {"id":"pal-poke-06","who":"pal","scene":"poke","layer":"14日に1回","cond":"","lines":[{"who":"pal","face":"normal","t":"今まき数えてたのに！"},{"who":"pal","face":"sulk","t":"いち、に\nどこまで数えたっけ"}]},
