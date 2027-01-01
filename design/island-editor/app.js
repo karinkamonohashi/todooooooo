@@ -951,11 +951,11 @@ function sayPages(ps, end = '') { const [p, ...more] = ps; say(more.length ? p.t
 function sayClear(c) { if (!c.word && !c.loot) return refresh(); sayPages(c.word || [{ t: '', f: 'normal' }], lootLine(c)); }
 function say(text, face = 'nico', ms = 2600, next = null) {
   if (!text || homeOpen) return;
-  bubble(text, face, ms, E.S.name === 'ホーム' ? 1130 + VHT() - PH : VHT() - 230, next);
+  bubble(text, face, ms, E.S.name === 'ホーム' ? 1174 + VHT() - PH : VHT() - 276, next);
 }
+// 相棒の言葉は、話しかけた時の会話の窓（buildHome の rigruat と ebdx93h）と同じ枠・字・顔の大きさで出す
 function bubble(text, face, ms, y, next) {
-  const h = text.split('\n').length > 2 ? 206 : 170; y -= h - 170; // 3行の時は、上にのばす
-  BUB = [mk(FACE[face] || FACE.nico, 24, y - 10 + (h - 170) / 2, { s: 0.62, fix: 1, uid: 'bubA' }), mk('ui-paper', 190, y, { w: 560, h, text, st: 'body', ts: 30, fix: 1, uid: 'bubP', hand: 1 })];
+  BUB = [mk('ui-paper-sp', 50, y, { w: 680, h: 216, fix: 1, uid: 'bubP' }), TXT(154, y + 12, 530, 192, fold(text, DLG_CH), { ts: DLG_TS, tc: '#f3e7c4', font: 'umeboshi', fix: 1, uid: 'bubT', hand: 1 }), mk(FACE[face] || FACE.nico, -36, y - 43, { s: 0.9, fix: 1, uid: 'bubA' })];
   BUB.forEach((o) => anim(o.uid, { dy: [40, 0], alpha: [0, 1] }, 260));
   clearTimeout(bubT); bubT = setTimeout(() => { if (next) return next(); BUB.forEach((o) => anim(o.uid, { alpha: [1, 0] }, 300)); setTimeout(() => { BUB = []; refresh(); }, 320); }, ms);
   refresh();
@@ -1230,7 +1230,7 @@ function houseTalk() { if (homeOpen) return talkStep(); openTalk(nextLines()); r
 function gobTalk() { if (homeOpen) return talkStep(); const v = visitNow(); if (v) openTalk(visitLines(v)); refresh(); }
 function clearQuest() {
   const q = st.quests.find((x) => x.id === cur); if (!q || FX) return; // 消えるあいだの連打は1回だけ
-  // 相棒が小さな吹き出しで一言いい、おみやげがあれば続けて教える（クリアの画面もハンコも出さない）
+  // 相棒がいつもの会話の窓で一言いい、おみやげがあれば続けて教える（クリアの画面もハンコも出さない）
   const old = { ...st, quests: st.quests.map((x) => ({ ...x })), log: st.log.slice(), cleared: (st.cleared || []).slice(), undo: (st.undo || []).slice() };
   clr = { qid: q.id, title: q.title, genre: q.genre, star: q.star, chosen: false }; settle(clr, q.star); save(); // 書いたときの★のまま
   hush = performance.now() + (calm() ? 0 : 900); FX = clearFx(q.id, clr); FX.show = old; FX.mark(E.S.objs);
