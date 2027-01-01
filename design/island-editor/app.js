@@ -806,6 +806,13 @@ function writeWide(o, pp) {
 
 // ---- 冒険日誌 ----
 const CAL_DEL = /^(\d{1,2})$/;
+// 月の記録の棒の長さ（0〜100）：今月ためた★の量。★20で満タン。20を超えたジャンルがあれば、一番多いものを満タンにして比べる
+const BAR_FULL = 20;
+function monthBars(ym) {
+  const s = Object.fromEntries(WORK.map((k) => [k, 0]));
+  st.log.forEach((l) => { if (l.date.startsWith(ym) && l.genre in s) s[l.genre] += l.star; });
+  const full = Math.max(BAR_FULL, ...Object.values(s)); WORK.forEach((k) => { s[k] = s[k] / full * 100; }); return s;
+}
 function monthShare(ym) {
   const s = Object.fromEntries(WORK.map((k) => [k, 0]));
   st.log.forEach((l) => { if (l.date.startsWith(ym) && l.genre !== 'rest') s[l.genre] += l.star; });
@@ -858,8 +865,8 @@ function buildJournal() {
   else if (st.restDays[st.jsel]) { out.push(mk(FACE.content, 62, y0 + 106, { s: 0.42, uid: 'rlf' })); out.push(TXT(192, y0 + 122, DW - 204, 96, pickBy(st.jsel, RESTED), { st: 'body', ts: 28, ta: 'left', uid: 'rln', hand: 1 })); }
   else if (st.jsel < st.today && quietOn(st.jsel)) { const D = dayDiary(st.jsel); out.push(mk(D.face, 62, y0 + 106, { s: 0.42, uid: 'rlf' })); out.push(TXT(192, y0 + 122, DW - 204, 96, D.text, { st: 'body', ts: 28, ta: 'left', uid: 'rln', hand: 1 })); }
   else out.push(TXT(72, y0 + 110, DW - 84, 120, st.jsel > st.today ? 'まだ先の日' : st.jsel === st.today ? '今日はまだ記録なし' : '記録なし', { st: 'body', uid: 'rln', hand: 1 }));
-  // 月の記録：★の割合（数は出さない）
-  const my = y0 + ph + (PC ? 20 : 76), dy = my - 1544, share = monthShare(st.jm);
+  // 月の記録：ためた★の量（数は出さない）
+  const my = y0 + ph + (PC ? 20 : 76), dy = my - 1544, bars = monthBars(st.jm);
   month.forEach((o) => { const c = deep(o); c.y += dy; out.push(c); });
   byU(out, 'jscdyp2').text = `${M}月の記録`;
   // ジャンルの数だけ行を作る（ひな形の1行目をくり返す）
@@ -868,7 +875,7 @@ function buildJournal() {
   byU(out, 'jscdyp2').y += 14; byU(out, 'jscdyp2').x = 66; // 紙のふちから、上下左右を同じだけあける
   const y1 = rowT[0].y + 22;
   WORK.forEach((k, i) => { const [ic, tx, bar] = i ? rowT.map((o) => ({ ...deep(o), uid: o.uid + i })) : rowT; ic.x = 64; ic.y = y1 + i * step; tx.y = bar.y = y1 + 2 + i * step; ic.id = GENRES[k].icon; ic.s = 0.9 * (GENRES[k].is || 1); tx.text = GENRES[k].name; tx.w = 150; bar.x = 300; bar.w = DW - (PC ? 246 : 318);
-    bar.val = share.find((x) => x[0] === k)[1];
+    bar.val = bars[k];
     if (i) out.push(ic, tx, bar); });
   const mp = byU(out, '599azya'), mh = y1 - mp.y + (WORK.length - 1) * step + (PC ? 70 : 107); if (PC) out.splice(out.indexOf(mp), 1); else { mp.h = mh; mp.w = DW; }
   // ふりかえり
