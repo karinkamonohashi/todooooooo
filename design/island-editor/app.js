@@ -18,6 +18,8 @@ const GENRES = { // is：絵の大きさの補正（人の顔の絵は160四方�
 };
 let fromHome = false; // クエストの紙を、島の「今日のクエスト」から開いた時
 const gIco = (k, x, y, s, extra = {}) => mk(GENRES[k].icon, x, y, { ...extra, s: s * (GENRES[k].is || 1) }); // ジャンルの絵
+const GTEX = (() => { const rib = (y) => ['ui-atlas1', 642, y + 34, 64, 56]; // 月の記録の円の布：リボン・木の板・紙の素材から、柄だけの所
+  return { work: rib(128), study: rib(0), life: ['ui-atlas2', 1572, 958, 128, 128], body: ['ui-atlas2', 1768, 764, 128, 128], people: rib(384), hobby: rib(256), other: rib(512), none: ['ui-atlas2', 192, 580, 64, 64] }; })();
 const GKEYS = Object.keys(GENRES);
 const WORK = GKEYS.filter((k) => k !== 'rest'); // 力を使うジャンル（休みは★をつけず、割合にも入れない）
 const RES = { g: { name: '金', icon: 'ui-icon03' }, w: { name: '木', icon: 'ui-icon02' }, m: { name: '肉', icon: 'ui-icon04' } };
@@ -806,10 +808,10 @@ function writeWide(o, pp) {
 
 // ---- 冒険日誌 ----
 const CAL_DEL = /^(\d{1,2})$/;
+function monthStars(ym) { const s = Object.fromEntries(WORK.map((k) => [k, 0])); st.log.forEach((l) => { if (l.date.startsWith(ym) && l.genre in s) s[l.genre] += l.star; }); return s; }
 function monthShare(ym) {
-  const s = Object.fromEntries(WORK.map((k) => [k, 0]));
-  st.log.forEach((l) => { if (l.date.startsWith(ym) && l.genre !== 'rest') s[l.genre] += l.star; });
-  const tot = WORK.reduce((a, k) => a + s[k], 0); return WORK.map((k) => [k, tot ? Math.round((s[k] / tot) * 100) : 0]);
+  const s = monthStars(ym), tot = Object.values(s).reduce((a, b) => a + b, 0);
+  return WORK.map((k) => [k, tot ? Math.round((s[k] / tot) * 100) : 0]);
 }
 // 日誌：何も残っていない日は、キャラたちのひとこと日記。休むと決めた日だけ、休みを肯定する言葉
 const RESTED = ['今日は休み。\n布団から出なかった。', '休みの日。\nお昼まで寝てた。', '休みの日。\nお鍋いっぱい、スープを作った。', '今日は休み。\nひつじも寝てた。', '休みの日。\n布団をほした。'];
@@ -858,19 +860,19 @@ function buildJournal() {
   else if (st.restDays[st.jsel]) { out.push(mk(FACE.content, 62, y0 + 106, { s: 0.42, uid: 'rlf' })); out.push(TXT(192, y0 + 122, DW - 204, 96, pickBy(st.jsel, RESTED), { st: 'body', ts: 28, ta: 'left', uid: 'rln', hand: 1 })); }
   else if (st.jsel < st.today && quietOn(st.jsel)) { const D = dayDiary(st.jsel); out.push(mk(D.face, 62, y0 + 106, { s: 0.42, uid: 'rlf' })); out.push(TXT(192, y0 + 122, DW - 204, 96, D.text, { st: 'body', ts: 28, ta: 'left', uid: 'rln', hand: 1 })); }
   else out.push(TXT(72, y0 + 110, DW - 84, 120, st.jsel > st.today ? 'まだ先の日' : st.jsel === st.today ? '今日はまだ記録なし' : '記録なし', { st: 'body', uid: 'rln', hand: 1 }));
-  // 月の記録：★の割合（数は出さない）
-  const my = y0 + ph + (PC ? 20 : 76), dy = my - 1544, share = monthShare(st.jm);
+  // 月の記録：ためた★の割合を円で（多い順に、上から右まわり。数は出さない）
+  const my = y0 + ph + (PC ? 20 : 76), dy = my - 1544, share = Object.entries(monthStars(st.jm)).filter((x) => x[1]).sort((a, b) => b[1] - a[1]);
   month.forEach((o) => { const c = deep(o); c.y += dy; out.push(c); });
   byU(out, 'jscdyp2').text = `${M}月の記録`;
-  // ジャンルの数だけ行を作る（ひな形の1行目をくり返す）
-  const rowT = ['5zc5454', 'xuzt6vn', '13bq1o1'].map((u) => byU(out, u)), step = PC ? Math.min(86, Math.max(58, Math.floor((848 - ph) / WORK.length))) : 86;
-  ['uruxdwo', 'tb3f15v', 'y0mcw50', '4eg7of9', '5xd3461', 'du2awlo'].forEach((u) => out.splice(out.indexOf(byU(out, u)), 1));
+  ['5zc5454', 'xuzt6vn', '13bq1o1', 'uruxdwo', 'tb3f15v', 'y0mcw50', '4eg7of9', '5xd3461', 'du2awlo'].forEach((u) => out.splice(out.indexOf(byU(out, u)), 1)); // ひな形の棒は使わない
   byU(out, 'jscdyp2').y += 14; byU(out, 'jscdyp2').x = 66; // 紙のふちから、上下左右を同じだけあける
-  const y1 = rowT[0].y + 22;
-  WORK.forEach((k, i) => { const [ic, tx, bar] = i ? rowT.map((o) => ({ ...deep(o), uid: o.uid + i })) : rowT; ic.x = 64; ic.y = y1 + i * step; tx.y = bar.y = y1 + 2 + i * step; ic.id = GENRES[k].icon; ic.s = 0.9 * (GENRES[k].is || 1); tx.text = GENRES[k].name; tx.w = 150; bar.x = 300; bar.w = DW - (PC ? 246 : 318);
-    bar.val = share.find((x) => x[0] === k)[1];
-    if (i) out.push(ic, tx, bar); });
-  const mp = byU(out, '599azya'), mh = y1 - mp.y + (WORK.length - 1) * step + (PC ? 70 : 107); if (PC) out.splice(out.indexOf(mp), 1); else { mp.h = mh; mp.w = DW; }
+  const y1 = byU(out, 'jscdyp2').y + 72, PD = 372, px = 62, pc = PD / 2, LX0 = px + PD + (PC ? 64 : 36);
+  out.push(mk('ui-text', px, y1, { w: PD, h: PD, pie: { parts: share.length ? share.map(([k, v]) => [GTEX[k], v]) : [[GTEX.none, 1]] }, uid: 'pie' }));
+  { let a = 0; const tot = share.reduce((n, x) => n + x[1], 0); // 絵は、入る広さがあるところだけに置く
+    share.forEach(([k, v]) => { const m = ((a + v / 2) / tot) * 2 * Math.PI, R = share.length > 1 ? pc * 0.58 : 0; a += v; if (v / tot >= 0.1) out.push(gIco(k, px + pc + Math.sin(m) * R - 32, y1 + pc - Math.cos(m) * R - 32, 1, { uid: 'pi' + k })); }); }
+  [...share.map((x) => x[0]), ...WORK.filter((k) => !share.some((x) => x[0] === k))].forEach((k, i) => { const y = y1 + i * 54 - 8, alpha = share.some((x) => x[0] === k) ? 1 : 0.4;
+    out.push(mk('ui-text', LX0, y + 17, { w: 30, h: 30, pie: { parts: [[GTEX[k], 1]], square: 1 }, alpha, uid: 'pc' + k }), gIco(k, LX0 + 40, y, 1, { alpha, uid: 'pl' + k }), TXT(LX0 + 112, y, 130, 64, GENRES[k].name, { ts: 30, tc: '#4a3527', ta: 'left', pad: 0, alpha, uid: 'pt' + k })); });
+  const mp = byU(out, '599azya'), mh = y1 - mp.y + PD + (PC ? 20 : 46); if (PC) out.splice(out.indexOf(mp), 1); else { mp.h = mh; mp.w = DW; }
   // ふりかえり
   const prevM = (() => { const d = new Date(Y, M - 2, 1); return `${d.getFullYear()}-${p2(d.getMonth() + 1)}`; })();
   const unread = st.jm === st.today.slice(0, 7) && st.monthSeen !== prevM && st.log.some((l) => l.date.startsWith(prevM));
