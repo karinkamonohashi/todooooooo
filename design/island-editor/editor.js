@@ -526,6 +526,7 @@ function drawUIInner(o, c, alpha) {
   else if (!c.virtual) { const a = c.anims.idle; ctx.drawImage(IMG[a.src], a.ox || 0, a.oy || 0, c.fw, c.fh, b.x, b.y, b.w, b.h); }
   if (o.dim) { ctx.fillStyle = o.dim; ctx.fillRect(b.x, b.y, b.w, b.h); }
   if (o.book) drawBook(b, o.book);
+  if (o.pie) ctx.drawImage(pieOf(b.w, o.pie), b.x, b.y);
   if (o.hl) { ctx.fillStyle = o.hl; ctx.beginPath(); ctx.roundRect ? ctx.roundRect(b.x, b.y, b.w, b.h, 18) : ctx.rect(b.x, b.y, b.w, b.h); ctx.fill(); }
   if (c.virtual && mode === 'place' && o === sel) { ctx.strokeStyle = 'rgba(255,255,255,.5)'; ctx.setLineDash([4, 4]); ctx.strokeRect(b.x + 0.5, b.y + 0.5, b.w - 1, b.h - 1); }
   ctx.restore();
@@ -556,6 +557,25 @@ function tinted(src, x, y, w, h, col) {
   const cv2 = document.createElement('canvas'); cv2.width = w; cv2.height = h; const g = cv2.getContext('2d'); g.drawImage(IMG[src], x, y, w, h, 0, 0, w, h);
   g.globalCompositeOperation = 'multiply'; g.fillStyle = col; g.fillRect(0, 0, w, h); g.globalCompositeOperation = 'destination-in'; g.drawImage(IMG[src], x, y, w, h, 0, 0, w, h);
   TINTED.set(key, cv2); return cv2;
+}
+// 円グラフ：中身もふちも素材の絵を切って使う（ドットの大きさは素材と同じ）。parts は [素材の場所, 割合]。square なら同じ布の四角い見本
+const PIES = new Map(), PIE_RIM = ['ui-atlas3', 816, 1262, 64, 16], PIE_INK = [22, 28, 46, 255]; // ふち：ゲージの木の枠（下がわ）
+const cutPx = ([src, x, y, w, h]) => { const c = document.createElement('canvas'); c.width = w; c.height = h; const g = c.getContext('2d'); g.drawImage(IMG[src], x, y, w, h, 0, 0, w, h); return { w, h, d: g.getImageData(0, 0, w, h).data }; };
+function pieOf(D, { parts, square }) {
+  const key = JSON.stringify([D, parts, square]); if (PIES.has(key)) return PIES.get(key);
+  const cv2 = document.createElement('canvas'); cv2.width = cv2.height = D; const g = cv2.getContext('2d'), im = g.createImageData(D, D), N = D / 2, rim = cutPx(PIE_RIM), tx = parts.map((p) => cutPx(p[0])), turns = Math.round((2 * Math.PI * N) / rim.w);
+  const at = (t, x, y) => { const yy = y % (2 * t.h), i = ((yy < t.h ? yy : 2 * t.h - 1 - yy) * t.w + (x % t.w)) * 4; return t.d.subarray(i, i + 4); }; // たては折り返して、つぎ目を出さない
+  let sum = 0; const ends = parts.map((p) => (sum += p[1])), cuts = parts.length > 1 ? ends.map((e) => [Math.sin((e / sum) * 2 * Math.PI), -Math.cos((e / sum) * 2 * Math.PI)]) : [];
+  for (let y = 0; y < D; y++) for (let x = 0; x < D; x++) {
+    const dx = x - N + 0.5, dy = y - N + 0.5, r = Math.hypot(dx, dy), f = (Math.atan2(dx, -dy) / (2 * Math.PI) + 1) % 1; let c;
+    if (square) { const e = Math.min(x, y, D - 1 - x, D - 1 - y), e2 = Math.min(x, D - 1 - x) + Math.min(y, D - 1 - y); if (e2 < 3) continue; c = e < 3 || e2 < 7 ? PIE_INK : at(tx[0], x, y); }
+    else if (r >= N) continue;
+    else if (r >= N - rim.h) c = at(rim, Math.floor(f * turns * rim.w), rim.h - 1 - Math.floor(N - r));
+    else if (cuts.some(([a, b]) => dx * a + dy * b > -1 && Math.abs(dx * b - dy * a) < 1.5)) c = PIE_INK;
+    else { const n = ends.findIndex((e) => f * sum < e); c = at(tx[n < 0 ? tx.length - 1 : n], x, y); }
+    im.data.set(c, (y * D + x) * 4);
+  }
+  g.putImageData(im, 0, 0); if (PIES.size > 60) PIES.clear(); PIES.set(key, cv2); return cv2;
 }
 // 見開きの本（パソコンの日誌）：素材に無いので、同じ粗さ（4つで1ドット）のドット絵で描く
 function drawBook(b) {
