@@ -14,7 +14,7 @@ const DAY_START = 4; // 朝4時で日付が変わる
 const GENRES = { // is：絵の大きさの補正（人の顔の絵は160四方なので、0.4倍でほかの64四方の絵と同じ大きさ）
   work: { name: '仕事', icon: 'ui-icon05', res: 'g', face: 'ui-avatar06' }, study: { name: '勉強', icon: 'ui-gicon-book', res: 'g', face: 'ui-avatar14' }, life: { name: '暮らし', icon: 'ui-icon01', res: 'w', face: 'ui-avatar07' },
   body: { name: '健康', icon: 'ui-gicon-heart', res: 'w', face: 'ui-avatar03' }, people: { name: '交流', icon: 'ui-gicon-person', is: 0.4, res: 'm', face: 'ui-avatar20' }, hobby: { name: '趣味', icon: 'ui-icon12', res: 'm', face: 'ui-avatar09' },
-  rest: { name: '休み', icon: 'ui-gicon-sleep', is: 0.4, res: 'm', face: 'ui-avatar12' }, other: { name: 'その他', icon: 'ui-gicon-mushroom', res: 'w', face: 'ui-avatar17' },
+  rest: { name: '休み', icon: 'ui-gicon-sleep', is: 0.4, res: 'm', face: 'ui-avatar12' }, other: { name: 'その他', icon: 'ui-gicon-sheep', res: 'w', face: 'ui-avatar17' },
 };
 let fromHome = false; // クエストの紙を、島の「今日のクエスト」から開いた時
 const gIco = (k, x, y, s, extra = {}) => mk(GENRES[k].icon, x, y, { ...extra, s: s * (GENRES[k].is || 1) }); // ジャンルの絵

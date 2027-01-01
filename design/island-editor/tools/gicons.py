@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""ジャンルの絵（ts/gicons.png）を作る：本（勉強）・ハート（健康）・きのこ（その他）。64四方が3つ横に並ぶ。
+"""ジャンルの絵（ts/gicons.png）を作る：本（勉強）・ハート（健康）・ひつじ（その他）。64四方が3つ横に並ぶ。
 本とハートは、ほかのアイコンと同じ色（Tiny Swords から拾った色）と、同じ太さの紺のふちで描く。
-きのこは元の絵（gicons-mushroom.png、点の大きさ2）を、点の大きさ3にするだけ。"""
+ひつじは島の羊（ts/sheep.png）の1枚目を、大きさはそのままで、足もとの影だけ消す。"""
 import math, os
 from PIL import Image
 D = os.path.dirname(os.path.abspath(__file__)); TS = os.path.join(D, '..', 'ts')
@@ -68,11 +68,11 @@ def book():
             if X in (8, 55): px[X, Y] = INK
     return paste(outline(px))
 
-def mushroom():
-    m = Image.open(os.path.join(D, 'gicons-mushroom.png')).convert('RGBA'); m = m.resize((m.width // 2 * 3, m.height // 2 * 3), Image.NEAREST)
-    im = Image.new('RGBA', (64, 64)); im.paste(m, ((64 - m.width) // 2, (64 - m.height) // 2 + 1)); return im
+def sheep():
+    m = Image.open(os.path.join(TS, 'sheep.png')).convert('RGBA').crop((0, 0, 128, 128)); m.putalpha(m.getchannel('A').point(lambda a: 255 if a == 255 else 0)) # 影は半透明
+    m = m.crop(m.getbbox()); im = Image.new('RGBA', (64, 64)); im.paste(m, ((64 - m.width) // 2, (64 - m.height) // 2)); return im
 
 if __name__ == '__main__':
     out = Image.new('RGBA', (192, 64))
-    for i, im in enumerate((book(), heart(), mushroom())): out.paste(im, (i * 64, 0))
+    for i, im in enumerate((book(), heart(), sheep())): out.paste(im, (i * 64, 0))
     out.save(os.path.join(TS, 'gicons.png'), optimize=True)
